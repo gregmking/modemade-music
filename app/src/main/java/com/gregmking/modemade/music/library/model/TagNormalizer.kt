@@ -108,8 +108,21 @@ object TagNormalizer {
      * A search query's words, each folded by [searchKey]: "Dark Sid" -> ["dark", "sid"]. Marks
      * that remain (the vowel signs of Hindi, Tamil and other scripts) belong to their word.
      */
-    fun searchWords(query: String): List<String> =
-        searchKey(query).split(nonWordChars).filter { it.isNotEmpty() }
+    // Deliberately reject an oversized query, rather than silently matching only its prefix.
+    // Bound before normalization (NFD can expand text), and after folding before SQL construction.
+    internal const val MAX_SEARCH_QUERY_CHARS = 8_192
+    internal const val MAX_SEARCH_WORDS = 64
+    internal const val MAX_SEARCH_WORD_CHARS = 256
+
+    fun searchWords(query: String): List<String> {
+        if (query.length > MAX_SEARCH_QUERY_CHARS) return emptyList()
+        val words = searchKey(query).split(nonWordChars).filter { it.isNotEmpty() }
+        return words.takeIf(::validSearchWords).orEmpty()
+    }
+
+    internal fun validSearchWords(words: List<String>): Boolean =
+        words.isNotEmpty() && words.size <= MAX_SEARCH_WORDS &&
+            words.all { it.isNotEmpty() && it.length <= MAX_SEARCH_WORD_CHARS }
 
     /**
      * Case- and accent-insensitive identity used when grouping (not for display). Punctuation is

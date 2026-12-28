@@ -2,7 +2,7 @@
 
 An experimental open-source Android local music player, built to use different design languages without changing how music is indexed or played.
 
-**Status: Stage 4 vertical slice, under review.** The local library, permission/folder setup, real Media3 playback session, and Music/Now Playing screens are implemented in both visual flavors. This remains an experimental subset of [Refrain](https://github.com/gregmking/Refrain), not full feature parity, and no production releases are available. Physical-device playback and accessibility checks remain outstanding.
+**Status: Experimental local-playback vertical slice.** The local library, permission/folder setup, real Media3 playback session, and Music/Now Playing screens are implemented in both visual flavors. This remains an experimental subset of [Refrain](https://github.com/gregmking/Refrain), not full feature parity, and no production releases are available. Physical-device playback and accessibility checks remain outstanding.
 
 ## Direction
 

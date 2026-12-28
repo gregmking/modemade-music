@@ -74,4 +74,16 @@ class SearchQueryTest {
     fun matchesTheArtist() {
         assertEquals(listOf("Northbound"), find("quiet eng"))
     }
+
+    @Test fun oversizedClipboardAndManyTermsReturnNoMatches() {
+        assertEquals(emptyList<String>(), find("light " + "a".repeat(TagNormalizer.MAX_SEARCH_QUERY_CHARS)))
+        assertEquals(emptyList<String>(), find("light ".repeat(TagNormalizer.MAX_SEARCH_WORDS + 1)))
+        assertEquals(emptyList<String>(), find("a".repeat(TagNormalizer.MAX_SEARCH_WORD_CHARS + 1)))
+    }
+
+    @Test fun directSqlBuilderAlsoRejectsOversizedTerms() = runBlocking {
+        assertEquals(emptyList<SongEntity>(), db.songs().search(SearchQuery.build(SearchQuery.Kind.Song, List(2_000) { "light" }, 50)))
+        assertEquals(emptyList<SongEntity>(), db.songs().search(SearchQuery.build(SearchQuery.Kind.Song, listOf("a".repeat(100_000)), 50)))
+        assertEquals(listOf("Ça plane pour moi"), find("ÇA PLANE"))
+    }
 }

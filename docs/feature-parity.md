@@ -2,13 +2,14 @@
 
 Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), commit `711d7d3b56832b8f6f97a116242ef65b163a1960`. Existing Refrain and its user data remain independent. Items distinguish implementation scope from verification. Actual device behavior and full parity remain outstanding.
 
-## Initial vertical slice (source integrated; CI and review gate pending)
+## Initial vertical slice (source implementation present; see both-flavor CI for verification)
 
-- [ ] Port local music permissions and MediaStore scan pipeline; incremental indexing, changed/missing media handling, volume-aware content URIs and folder selection preservation.
-- [ ] Establish library data model, persistence and observable state; browse songs/artists/albums and select a playable track.
-- [ ] Media3 playback session, active track/queue and track selection, play/pause, seeking, queue transitions, audio focus and media notification; preserve paused restoration.
-- [ ] Library and Now Playing (including shared mini-player and controls) in both design flavors; shared actions, not duplicate state.
-- [ ] Unit regressions from the source for scanner/identity and queue behaviors; device playback/background and both-style screen review. Actual upgrade/skin-switch storage compatibility must be verified before signed publication.
+- [x] Port local music permissions and MediaStore scan pipeline; incremental indexing, changed/missing media handling, volume-aware content URIs and folder selection preservation.
+- [x] Establish library data model, persistence and observable state; browse songs/artists/albums and select a playable track.
+- [x] Media3 playback session, active track/queue and track selection, play/pause, seeking, queue transitions, audio focus and media notification; preserve paused restoration.
+- [x] Library and Now Playing (including shared mini-player and controls) in both design flavors; shared actions, not duplicate state.
+- [x] Source regression tests for scanning, identity, queue, search bounds, terminal playback controls and both-skin host rendering; CI runs both debug test suites and release lint/build.
+- [ ] Actual device playback/background, MediaStore/SD removal/replug, TalkBack and same-signer release upgrade/skin-switch storage compatibility before signed publication.
 
 ## Later parity (authorized follow-on work, not complete)
 

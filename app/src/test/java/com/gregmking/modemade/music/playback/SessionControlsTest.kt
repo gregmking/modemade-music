@@ -38,4 +38,13 @@ class SessionControlsTest {
                 "content://media/external/audio/media", "content://media/external/audio/media/123?foo=bar",
                 "content://media/external/audio/media/notanid")) assertFalse(invalid, isLocalAudioUri(invalid))
     }
+
+    @Test fun transportShowsPauseOnlyWhenToggleWouldPause() {
+        assertFalse(shouldShowPause(true, Player.STATE_ENDED, true))
+        assertTrue(shouldShowPause(true, Player.STATE_BUFFERING, true))
+        assertTrue(shouldShowPause(true, Player.STATE_READY, true))
+        assertTrue(shouldShowPause(true, Player.STATE_IDLE, true))
+        assertFalse(shouldShowPause(false, Player.STATE_READY, true))
+        assertFalse(shouldShowPause(true, Player.STATE_BUFFERING, false))
+    }
 }

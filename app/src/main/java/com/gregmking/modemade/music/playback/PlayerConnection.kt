@@ -199,6 +199,7 @@ class PlayerConnection @Inject constructor(
             interactionRevision = interactionRevision.value,
             positionMs = found.currentPosition.coerceAtLeast(0), durationMs = duration,
             playing = found.isPlaying, playWhenReady = found.playWhenReady,
+            showPause = shouldShowPause(found.playWhenReady, found.playbackState, found.mediaItemCount > 0),
             buffering = found.playbackState == Player.STATE_BUFFERING,
             shuffle = found.shuffleModeEnabled,
             repeat = when (found.repeatMode) {
