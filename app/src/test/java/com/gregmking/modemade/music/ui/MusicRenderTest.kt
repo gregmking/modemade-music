@@ -5,6 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -69,6 +73,7 @@ class MusicRenderTest {
         }
         settle()
         rule.onNodeWithText("Northline").assertIsDisplayed()
+        waitForCoverDecode()
         capture("albums-light")
         rule.onNodeWithText("Northline").performClick()
         settle()
@@ -91,6 +96,51 @@ class MusicRenderTest {
         rule.onNodeWithText("Still Water").performClick()
         settle()
         assertTrue(actions.commands.contains("queue:1"))
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h700dp-land-night-mdpi")
+    fun expandedDarkLibraryDetailAndPlayer() {
+        rule.mainClock.autoAdvance = false
+        val (library, playback) = sample()
+        rule.setContent {
+            ModemadeTheme(SelectedSkin, ThemeMode.Dark, dynamicColor = false) {
+                MusicScreen(library, playback, FakeMusicActions(), {}, {})
+            }
+        }
+        settle()
+        waitForCoverDecode()
+        capture("albums-expanded-dark")
+        rule.onNodeWithText("Northline").performClick()
+        settle()
+        rule.onNodeWithText("Still Water").assertIsDisplayed()
+        capture("album-detail-expanded-dark")
+        rule.onNodeWithContentDescription("Open Now Playing for Morning Light").performClick()
+        settle()
+        rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
+        capture("player-expanded-dark")
+    }
+
+    @Test fun largeTextLibraryAndPlayerCanReachSeek() {
+        rule.mainClock.autoAdvance = false
+        val (library, playback) = sample()
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.5f)) {
+                ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+                    MusicScreen(library, playback, FakeMusicActions(), {}, {})
+                }
+            }
+        }
+        settle()
+        capture("albums-large-text")
+        rule.onNodeWithContentDescription("Open Now Playing for Morning Light").performClick()
+        settle()
+        capture("player-large-text")
+        rule.onNodeWithContentDescription("Seek through track").performScrollTo()
+        settle()
+        rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
+        capture("controls-large-text")
     }
 
     @Test fun notificationWaitsForRealTrackThenOpensPlayerWithoutPlaying() {
@@ -130,8 +180,43 @@ class MusicRenderTest {
                 MusicScreen(MusicLibraryUiState(),PlaybackState(),FakeMusicActions(),{ requested = true },{})
             }
         }
-        rule.onNodeWithText("Allow audio access").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Allow audio access").assertIsDisplayed()
+        capture("permission-light")
+        rule.onNodeWithText("Allow audio access").performClick()
         rule.runOnIdle { assertTrue(requested) }
+    }
+
+    private fun sample(): Pair<MusicLibraryUiState, PlaybackState> {
+        val art = testArtwork()
+        val track = MusicTrackUi(1L,"Morning Light","Juniper Vale","Northline",10L,20L,252000L,
+            "content://test/1",art,0xFFB56A35.toInt(),1,1,art)
+        val next = track.copy(id=2L,title="Still Water",trackNo=2,uri="content://test/2")
+        val library = MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,foldersLoaded=true,
+            tracks=listOf(track,next),albums=listOf(MusicAlbumUi(10L,"Northline","Juniper Vale",20L,2,504000L,art,0xFFB56A35.toInt(),art)),
+            artists=listOf(MusicArtistUi(20L,"Juniper Vale",1,2,art)))
+        val playback = PlaybackState(connected=true,
+            queue=listOf(PlaybackTrack(1L,track.uri,track.title,track.artist,track.album,track.durationMs),
+                PlaybackTrack(2L,next.uri,next.title,next.artist,next.album,next.durationMs)),
+            playOrder=listOf(0,1),currentIndex=0,durationMs=252000L,positionMs=78000L,
+            playing=true,playWhenReady=true,canNext=true)
+        return library to playback
+    }
+
+    private fun waitForCoverDecode() {
+        // The fixture PNG contains a large solid yellow circle, distinct from either skin's
+        // fallback glyph. Wait for Coil's real local file decode to show those pixels.
+        rule.waitUntil(timeoutMillis = 10_000) {
+            val image = rule.onRoot().captureToImage().asAndroidBitmap()
+            var matches = 0
+            loop@ for (y in 0 until image.height step 12) for (x in 0 until image.width step 12) {
+                val c = image.getPixel(x,y)
+                if (android.graphics.Color.red(c) >= 245 && android.graphics.Color.green(c) in 210..230 &&
+                    android.graphics.Color.blue(c) in 130..165) {
+                    if (++matches >= 20) break@loop
+                }
+            }
+            matches >= 20
+        }
     }
 
     private fun settle() {

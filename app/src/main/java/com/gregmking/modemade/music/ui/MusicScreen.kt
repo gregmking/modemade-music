@@ -95,6 +95,7 @@ internal fun MusicScreen(
     onAppSettings: () -> Unit,
     notificationOpenRequest: Long = 0L,
     onNotificationOpenHandled: (Long) -> Unit = {},
+    playbackPosition: () -> Long = { playback.positionMs },
 ) {
     val navigation = rememberSaveable(saver = MusicNavigation.Saver) { MusicNavigation() }
     // A notification can arrive before the controller has restored its paused/current track.
@@ -121,11 +122,17 @@ internal fun MusicScreen(
     } else if (!library.onboarded) {
         MusicFolderSetupPage(library, actions)
     } else {
-        LaunchedEffect(playback.current?.id, playback.connected) {
-            if (playback.current == null) { navigation.playerOpen = false; navigation.queueOpen = false }
+        LaunchedEffect(navigation.playerOpen, playback.connected, playback.current?.id) {
+            // A restored Activity can remember that Now Playing was expanded before Media3
+            // reconnects. Do not reset it on that transient empty state.
+            if (navigation.playerOpen && playback.connected && playback.current == null) {
+                kotlinx.coroutines.delay(10_000)
+                navigation.playerOpen = false
+                navigation.queueOpen = false
+            }
         }
         BackHandler(navigation.canBack) { navigation.back() }
-        PlatformMusicContent(library, playback, actions, navigation)
+        PlatformMusicContent(library, playback, actions, navigation, playbackPosition)
     }
 }
 
@@ -213,12 +220,12 @@ internal fun MusicFolderList(library: MusicLibraryUiState, actions: MusicActions
 /** The skin implements the header, detail hero and player layout; routes and actions stay here. */
 @Composable
 internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: PlaybackState,
-    actions: MusicActions, nav: MusicNavigation, splitDetails: Boolean) {
+    actions: MusicActions, nav: MusicNavigation, splitDetails: Boolean, playbackPosition: () -> Long) {
     val current = playback.current
     if (nav.playerOpen && current != null) {
         val track = remember(library.tracks, current.id) { library.tracks.firstOrNull { it.id == current.id } }
         AppArtworkTheme(track?.seedArgb?.let { Color(it) }) {
-            PlatformMusicPlayer(library, playback, actions, nav)
+            PlatformMusicPlayer(library, playback, actions, nav, playbackPosition)
             if (nav.queueOpen) MusicQueuePanel(playback, library, actions) { nav.queueOpen = false }
         }
         return
@@ -260,7 +267,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                         onToggle = actions::togglePlaying, onOpen = { nav.playerOpen = true },
                         previous = LabeledAction(stringResource(R.string.ui_music_previous), actions::previous, playback.connected && playback.canPrevious),
                         next = LabeledAction(stringResource(R.string.ui_music_next), actions::next, playback.connected && playback.canNext),
-                        progress = { mediaFraction(playback.positionMs, playback.durationMs) }, interactionKey = current.id,
+                        progress = { mediaFraction(playbackPosition(), playback.durationMs) }, interactionKey = playback.interactionKey(),
                     )
                 }
             }

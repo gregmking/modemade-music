@@ -20,6 +20,11 @@ import com.gregmking.modemade.music.presentation.MusicTrackUi
 import java.util.Locale
 import kotlin.math.roundToLong
 
+/** A queue occurrence, not just the song's library ID, owns a gesture. */
+internal data class PlaybackInteractionKey(val trackId: Long, val canonicalIndex: Int, val revision: Long)
+internal fun PlaybackState.interactionKey(): PlaybackInteractionKey? =
+    current?.let { PlaybackInteractionKey(it.id, currentIndex, interactionRevision) }
+
 internal fun mediaFraction(positionMs: Long, durationMs: Long): Float? =
     if (durationMs <= 0L) null else (positionMs.toDouble() / durationMs.toDouble()).coerceIn(0.0,1.0).toFloat()
 
@@ -51,13 +56,13 @@ internal fun MusicPlayerTop(playback: PlaybackState, nav: MusicNavigation) {
 
 /** The only displayed position not owned by the library is a temporary thumb preview during touch. */
 @Composable
-internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation) {
+internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation,
+    position: () -> Long) {
     val track = playback.current ?: return
     val libraryTrack = remember(track.id, library.tracks) { library.tracks.firstOrNull { it.id == track.id } }
     val duration = playback.durationMs
-    var preview by remember(track.id) { mutableStateOf<Float?>(null) }
-    val displayed = if (duration > 0L && preview != null) ((preview ?: 0f) * duration).roundToLong().coerceIn(0L, duration)
-        else playback.positionMs.coerceAtLeast(0L)
+    val occurrence = playback.interactionKey()
+    var preview by remember(occurrence) { mutableStateOf<Float?>(null) }
     val liked = track.id in library.likedIds
     val repeatLabel = stringResource(when (playback.repeat) {
         RepeatMode.Off -> R.string.ui_music_repeat_off
@@ -82,17 +87,13 @@ internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: Playbac
         if (!playback.connected) AppButton(stringResource(R.string.ui_music_retry), actions::connectPlayback, kind = ButtonKind.Text)
         playback.error?.let { AppText(it, role = TextRole.Supporting, tone = TextTone.Error) }
         AppSeekBar(
-            position = { mediaFraction(playback.positionMs, duration) }, label = stringResource(R.string.ui_music_seek),
+            position = { mediaFraction(position(), duration) }, label = stringResource(R.string.ui_music_seek),
             onCommit = { if (duration > 0L) actions.seekTo((it * duration).roundToLong().coerceIn(0L, duration)) },
             enabled = playback.connected && duration > 0L,
             positionLabel = { mediaTime((it * duration).roundToLong()) }, playing = playback.playing,
-            interactionKey = track.id, onPreviewChange = { preview = it },
+            interactionKey = occurrence, onPreviewChange = { preview = it },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            AppText(mediaTime(displayed), role = TextRole.Numeric, tone = if (preview != null) TextTone.Accent else TextTone.Secondary)
-            AppText(if (duration > 0L) "−" + mediaTime((duration - displayed).coerceAtLeast(0L)) else stringResource(R.string.ui_music_unknown_duration),
-                role = TextRole.Numeric, tone = TextTone.Secondary)
-        }
+        MusicPlayerTimes(position, duration, preview)
         AppTransport(playing = playback.playWhenReady, toggleLabel = stringResource(if (playback.playWhenReady) R.string.ui_music_pause else R.string.ui_music_play),
             onToggle = actions::togglePlaying, enabled = playback.connected,
             before = LabeledAction(stringResource(R.string.ui_music_previous), actions::previous, playback.canPrevious),
@@ -108,6 +109,18 @@ internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: Playbac
                 trailing = { AppSymbol(UiSymbol.ChevronRight) }, artworkSize = 44.dp,
                 onClick = { nav.playerOpen = false; nav.queueOpen = false; nav.open(MusicRoute.Album, album.id) })
         }
+    }
+}
+
+@Composable
+private fun MusicPlayerTimes(position: () -> Long, duration: Long, preview: Float?) {
+    val displayed = if (duration > 0L && preview != null)
+        (preview * duration).roundToLong().coerceIn(0L, duration)
+    else position().coerceAtLeast(0L)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        AppText(mediaTime(displayed), role = TextRole.Numeric, tone = if (preview != null) TextTone.Accent else TextTone.Secondary)
+        AppText(if (duration > 0L) "−" + mediaTime((duration - displayed).coerceAtLeast(0L)) else stringResource(R.string.ui_music_unknown_duration),
+            role = TextRole.Numeric, tone = TextTone.Secondary)
     }
 }
 

@@ -26,8 +26,8 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 
 @Composable
-internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation) {
-    MusicLibraryScaffold(library, playback, actions, nav, splitDetails = true)
+internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long) {
+    MusicLibraryScaffold(library, playback, actions, nav, splitDetails = true, playbackPosition = playbackPosition)
 }
 
 @Composable
@@ -129,7 +129,7 @@ internal fun PlatformMusicMode(symbol: UiSymbol, active: Boolean) {
 }
 
 @Composable
-internal fun PlatformMusicPlayer(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation) {
+internal fun PlatformMusicPlayer(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long) {
     AppSurface(Modifier.fillMaxSize(), SurfaceTone.Page) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val width = maxWidth
@@ -145,19 +145,19 @@ internal fun PlatformMusicPlayer(library: MusicLibraryUiState, playback: Playbac
                         art(Modifier.size(minOf(maxWidth,maxHeight,440.dp)))
                     }
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(8.dp)) { MusicPlayerControls(library, playback, actions, nav) }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(8.dp)) { MusicPlayerControls(library, playback, actions, nav, playbackPosition) }
             } else if (compact) Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MusicPlayerTop(playback, nav)
                 art(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(1f))
-                MusicPlayerControls(library, playback, actions, nav)
+                MusicPlayerControls(library, playback, actions, nav, playbackPosition)
             } else Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MusicPlayerTop(playback, nav)
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
                     art(Modifier.size(minOf(maxWidth,maxHeight,480.dp)))
                 }
-                MusicPlayerControls(library, playback, actions, nav)
+                MusicPlayerControls(library, playback, actions, nav, playbackPosition)
             }
         }
     }
