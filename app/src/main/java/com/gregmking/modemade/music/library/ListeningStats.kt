@@ -140,6 +140,11 @@ class ListeningStats @Inject constructor(db: MusicDatabase) {
         }
     }
 
+    suspend fun hasRecap(year: Int, zone: ZoneId): Boolean {
+        val range = StatsRange.year(year, zone)
+        return dao.hasPlay(range.from, range.to)
+    }
+
     suspend fun summary(range: StatsRange, zone: ZoneId, top: Int = TOP): ListeningSummary = ListeningSummary(
         totals = dao.totals(range.from, range.to),
         topSongs = dao.topSongs(range.from, range.to, top),

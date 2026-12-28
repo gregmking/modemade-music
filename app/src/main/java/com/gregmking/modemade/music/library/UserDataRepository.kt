@@ -73,6 +73,7 @@ class UserDataRepository @Inject constructor(private val db: MusicDatabase) {
 
     fun playlist(id: Long): Flow<PlaylistEntity?> = dao.observePlaylist(id)
     fun tracks(playlistId: Long): Flow<List<PlaylistTrack>> = dao.observePlaylistTracks(playlistId)
+    fun slotIds(playlistId: Long): Flow<List<Long>> = dao.observePlaylistSongIds(playlistId)
     suspend fun playlistSongs(playlistId: Long): List<SongEntity> = tracks(playlistId).first().map { it.song }
     suspend fun playlistName(id: Long): String? = dao.playlist(id)?.name
 
@@ -106,9 +107,10 @@ class UserDataRepository @Inject constructor(private val db: MusicDatabase) {
      * are stored: the rest (deleted files, folders switched off) keep their places.
      * Returns whether the stored order changed.
      */
-    suspend fun reorderPlaylist(playlistId: Long, order: List<Int>): Boolean = withPlaylistEdit(playlistId, onBusy = { false }) {
+    suspend fun reorderPlaylist(playlistId: Long, order: List<Int>, expectedSlots: List<Long>? = null): Boolean = withPlaylistEdit(playlistId, onBusy = { false }) {
         db.withTransaction {
             val ids = dao.playlistSongIds(playlistId)
+            if (expectedSlots != null && (ids != expectedSlots || dao.playlist(playlistId) == null)) return@withTransaction false
             val reordered = reorderedSlots(ids, order) ?: return@withTransaction false
             if (reordered == ids) return@withTransaction false
             setPlaylistSongs(playlistId, reordered)
@@ -117,9 +119,10 @@ class UserDataRepository @Inject constructor(private val db: MusicDatabase) {
     }
 
     /** Removes the entry at stored [position] (a [PlaylistTrack.position], not a row index); returns its id, or null if missing/busy. */
-    suspend fun removeFromPlaylist(playlistId: Long, position: Int): Long? = withPlaylistEdit(playlistId, onBusy = { null }) {
+    suspend fun removeFromPlaylist(playlistId: Long, position: Int, expectedSlots: List<Long>? = null): Long? = withPlaylistEdit(playlistId, onBusy = { null }) {
         db.withTransaction {
             val ids = dao.playlistSongIds(playlistId).toMutableList()
+            if (expectedSlots != null && (ids != expectedSlots || dao.playlist(playlistId) == null)) return@withTransaction null
             if (position !in ids.indices) return@withTransaction null
             val removed = ids.removeAt(position)
             setPlaylistSongs(playlistId, ids)
@@ -146,6 +149,18 @@ class UserDataRepository @Inject constructor(private val db: MusicDatabase) {
         ids.add(position.coerceIn(0, ids.size), songId)
         setPlaylistSongs(playlistId, ids)
     }
+
+    /** Guard undo against edits made after the removal, including invisible slots. */
+    suspend fun insertIntoPlaylist(playlistId: Long, position: Int, songId: Long, expectedSlots: List<Long>): Boolean =
+        withPlaylistEdit(playlistId, onBusy = { false }) {
+            db.withTransaction {
+                val ids = dao.playlistSongIds(playlistId).toMutableList()
+                if (dao.playlist(playlistId) == null || ids != expectedSlots || position !in 0..ids.size) return@withTransaction false
+                ids.add(position, songId)
+                setPlaylistSongs(playlistId, ids)
+                true
+            }
+        }
 
     suspend fun renamePlaylist(id: Long, name: String) = dao.renamePlaylist(id, name.trim(), System.currentTimeMillis())
 

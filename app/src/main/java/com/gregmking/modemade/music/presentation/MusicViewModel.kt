@@ -297,11 +297,11 @@ class MusicViewModel @Inject constructor(
                                 })
                         }
                     } else {
-                        combine(userData.playlist(id), userData.tracks(id), userData.editingPlaylists, trackIndex) { playlist, tracks, editing, index ->
+                        combine(userData.playlist(id), userData.tracks(id), userData.editingPlaylists, trackIndex, userData.slotIds(id)) { playlist, tracks, editing, index, slots ->
                             playlist?.let {
                                 MusicPlaylistDetailUiState(id, it.name, loading = index == null,
                                     entries = playlistEntries(tracks, index.orEmpty()),
-                                    editable = true, editing = id in editing)
+                                    editable = tracks.all { slot -> slots.getOrNull(slot.position) == slot.song.id }, editing = id in editing, slotIds = slots)
                             }
                         }
                     }
@@ -412,6 +412,19 @@ class MusicViewModel @Inject constructor(
         }
     }
 
+    fun reorderPlaylist(id: Long, positions: List<Int>, expectedSlots: List<Long>, onResult: (Boolean) -> Unit = {}) {
+        if (id <= 0) { onResult(false); return }
+        action(false, onResult) { userData.reorderPlaylist(id, positions, expectedSlots) }
+    }
+    fun removePlaylistTrack(id: Long, position: Int, expectedSlots: List<Long>, onResult: (Long?) -> Unit = {}) {
+        if (id <= 0) { onResult(null); return }
+        action<Long?>(null, onResult) { userData.removeFromPlaylist(id, position, expectedSlots) }
+    }
+    fun undoRemovePlaylistTrack(id: Long, position: Int, songId: Long, expectedSlots: List<Long>, onResult: (Boolean) -> Unit = {}) {
+        if (id <= 0) { onResult(false); return }
+        action(false, onResult) { userData.insertIntoPlaylist(id, position, songId, expectedSlots) }
+    }
+
     // Live Room search invalidation follows the original implementation instead of stale list snapshots.
     private val searchQuery = MutableStateFlow("")
     private val rawSearch = liveSearchUi(
@@ -443,6 +456,18 @@ class MusicViewModel @Inject constructor(
 
     private val statsPeriod = MutableStateFlow(StatsPeriod.Week)
     private val recapYear = MutableStateFlow<Int?>(null)
+    val listeningHomeState: StateFlow<MusicListeningHomeUiState> =
+        combine(listeningStats.changes, today()) { _, date -> date }
+            .mapLatest { date ->
+                val zone = ZoneId.systemDefault()
+                val now = ZonedDateTime.now(zone)
+                val week = StatsRange.of(StatsPeriod.Week, now, WeekFields.of(Locale.getDefault()).firstDayOfWeek)
+                val latest = if (date.month == Month.DECEMBER) date.year else date.year - 1
+                val ready = latest.takeIf { (date.month == Month.DECEMBER || date.dayOfYear <= 7) &&
+                    listeningStats.hasRecap(it, zone) }
+                MusicListeningHomeUiState(listeningStats.minutes(week), ready)
+            }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), MusicListeningHomeUiState())
+
     val statsState: StateFlow<MusicStatisticsUiState> =
         combine(statsPeriod, recapYear, listeningStats.changes, today()) { period, year, _, date -> Triple(period, year, date) }
             .mapLatest { (period, year, date) ->
@@ -464,7 +489,7 @@ class MusicViewModel @Inject constructor(
                     weeklyMinutes = listeningStats.minutes(StatsRange.of(StatsPeriod.Week, now, firstDay)),
                     recapReadyYear = ready,
                 )
-            }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicStatisticsUiState())
+            }.flowOn(Dispatchers.IO).routeStatsState(viewModelScope, MusicStatisticsUiState())
 
     fun selectStatsPeriod(period: StatsPeriod) { statsPeriod.value = period }
     fun selectRecapYear(year: Int?) { recapYear.value = year }

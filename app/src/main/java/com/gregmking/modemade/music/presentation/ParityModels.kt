@@ -16,6 +16,7 @@ data class MusicPlaylistDetailUiState(
     val entries: List<MusicPlaylistEntryUi> = emptyList(),
     val editable: Boolean = false,
     val editing: Boolean = false,
+    val slotIds: List<Long> = emptyList(),
 )
 
 data class MusicGenreDetailUiState(val id: Long, val name: String, val tracks: List<MusicTrackUi>)
@@ -29,6 +30,8 @@ data class MusicCollectionsUiState(
     val genres: List<MusicGenreUi> = emptyList(),
     val rootFolder: String = "",
 )
+
+data class MusicListeningHomeUiState(val weeklyMinutes: Long? = null, val recapReadyYear: Int? = null)
 
 data class MusicStatisticsUiState(
     val period: StatsPeriod = StatsPeriod.Week,
