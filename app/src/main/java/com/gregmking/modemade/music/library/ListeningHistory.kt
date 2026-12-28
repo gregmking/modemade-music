@@ -174,7 +174,7 @@ internal class SongMatcher(songs: List<SongEntity>, keys: Map<Long, SongKeyEntit
             }
             matchingVersion(elsewhere, durationMs)?.let { return it.id }
         }
-        val key = if (normPath != null) "path:$normPath" else "names:$nameKey"
+        val key = if (normPath != null) "path:$normPath" else "names:$nameKey:${durationMs?.takeIf { it > 0 }?.let { (it + 500) / 1000 } ?: 0}"
         return -(TagNormalizer.stableId(key) and Long.MAX_VALUE) - 1
     }
 

@@ -40,10 +40,10 @@ class PlaylistImporter @Inject constructor(
         val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { readAtMost(it, MAX_BYTES) } }
             .getOrElse { if (it is kotlin.coroutines.cancellation.CancellationException) throw it else null } ?: return@withContext null
         val text = decode(bytes) ?: return@withContext null
-        val entries = M3u.entries(text)
+        val entries = try { M3u.entries(text) } catch (_: IOException) { return@withContext null }
         if (entries.isEmpty()) return@withContext null
         val ids = M3u.match(entries, db.songs().getAll()).filterNotNull()
-        val name = displayName(uri)?.substringBeforeLast('.')?.ifBlank { null } ?: context.getString(R.string.imported_playlist)
+        val name = importName(displayName(uri), context.getString(R.string.imported_playlist))
         val id = if (ids.isEmpty()) null else userData.createPlaylist(name, ids)
         ImportResult(id, name, ids.size, entries.size)
     }
@@ -63,6 +63,10 @@ class PlaylistImporter @Inject constructor(
     }.getOrNull()
 
     internal companion object {
+        internal fun importName(displayName: String?, fallback: String): String =
+            displayName?.takeIf { it.length <= 204 }?.substringBeforeLast('.')?.trim()
+                ?.takeIf { it.isNotBlank() && it.length <= 200 } ?: fallback
+
         /** Far more than any real playlist: 5 MiB is around 50,000 entries. */
         const val MAX_BYTES = 5 * 1024 * 1024
 
