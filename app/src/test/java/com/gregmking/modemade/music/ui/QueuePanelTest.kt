@@ -5,20 +5,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.music.SelectedSkin
@@ -126,19 +121,7 @@ class QueuePanelTest {
                 MusicParityQueuePanel(long, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
             }
         }
-        // The handle has no label of its own. It sits just before the first arrow.
-        val arrows = rule.onAllNodesWithContentDescription("Move earlier")
-        val first = arrows[0].fetchSemanticsNode().boundsInRoot
-        val rowHeight = arrows[1].fetchSemanticsNode().boundsInRoot.top - first.top
-        val handle = Offset(first.left - first.width / 2, first.center.y)
-        // Frames pass between touches, as they do under a finger, so the row redraws mid-drag.
-        fun touch(block: TouchInjectionScope.() -> Unit) {
-            rule.onAllNodes(isRoot()).onLast().performTouchInput(block)
-            rule.waitForIdle()
-        }
-        touch { down(handle) }
-        repeat(20) { touch { moveBy(Offset(0f, rowHeight * 1.2f / 20)) } }
-        touch { up() }
+        rule.dragFirstHandleDown(rows = 1.2f)
         rule.runOnIdle {
             // Song 1, second in the order, lands one place later, where song 2 was.
             assertEquals(listOf<Any?>(1, 2, 1L), calls.single { it.first == "moveQueue" }.second.take(3))
