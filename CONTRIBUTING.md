@@ -25,10 +25,10 @@ The two flavors currently render the same neutral placeholder, with a variant la
 ## Test
 
 ```sh
-./gradlew :app:lintMaterialRelease :app:lintNothingRelease :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest :app:testMaterialReleaseUnitTest :app:testNothingReleaseUnitTest :app:assembleMaterialDebug :app:assembleNothingDebug :app:assembleMaterialRelease :app:assembleNothingRelease :app:bundleMaterialRelease :app:bundleNothingRelease --console=plain
+./gradlew :app:lintMaterialRelease :app:lintNothingRelease :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest :app:assembleMaterialDebug :app:assembleNothingDebug :app:assembleMaterialRelease :app:assembleNothingRelease :app:bundleMaterialRelease :app:bundleNothingRelease --console=plain
 ```
 
-CI uses the same checks, validates the wrapper, and keeps failure reports. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources. Do not treat a successful unsigned build or unit test as physical-device playback validation.
+CI uses the same checks, validates the wrapper and all four packaged APK variant application IDs using `python3 tools/verify-apk-identities.py`, and keeps failure reports. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources. Do not treat a successful unsigned build or unit test as physical-device playback validation.
 
 ## Changes
 

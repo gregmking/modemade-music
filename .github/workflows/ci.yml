@@ -29,11 +29,12 @@ jobs:
           ./gradlew
           :app:lintMaterialRelease :app:lintNothingRelease
           :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest
-          :app:testMaterialReleaseUnitTest :app:testNothingReleaseUnitTest
           :app:assembleMaterialDebug :app:assembleNothingDebug
           :app:assembleMaterialRelease :app:assembleNothingRelease
           :app:bundleMaterialRelease :app:bundleNothingRelease
           --console=plain
+      - name: Check all packaged APK identities
+        run: python3 tools/verify-apk-identities.py
       - name: Keep reports
         if: failure()
         uses: actions/upload-artifact@v7
