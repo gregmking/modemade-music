@@ -47,6 +47,9 @@ class LibraryScanner @Inject constructor(
 ) {
     private val _state = MutableStateFlow<ScanState>(ScanState.Idle)
     val state: StateFlow<ScanState> = _state.asStateFlow()
+    // Existing active keys can be upgraded from their stored URI; historic orphan volumes
+    // are unknowable. Upgrade within the first successful transaction, before removing rows.
+    private var keysUpgraded = false
 
     /**
      * @param full manual Rescan: re-read every file's tags and re-extract every cover, for files
@@ -91,9 +94,18 @@ class LibraryScanner @Inject constructor(
             //    whole library.
             var touchedAlbums: Set<Long> = emptySet()
             db.withTransaction {
+                if (!keysUpgraded) upgradeLiveSongKeys(db)
                 newStoreFields.forEach { db.songs().setStoreFields(it.id, it.dateAdded, it.genre, it.uri.toString()) }
+                // The provider may begin returning volume-specific URIs without retagging the file.
+                val volumeChanges = newStoreFields.filter { SongKeys.volume(it.uri.toString()) != SongKeys.volume(stored[it.id]?.uri) }
+                if (volumeChanges.isNotEmpty()) {
+                    val changed = volumeChanges.map { it.id }.chunked(900).flatMap { db.songs().byIds(it) }
+                    writeSongKeys(db, changed)
+                }
                 if (read.isNotEmpty() || removed.isNotEmpty()) touchedAlbums = applyChanges(read, removed)
+                else if (!keysUpgraded || volumeChanges.isNotEmpty()) relinkSongs(db)
             }
+            keysUpgraded = true
 
             val t2 = System.currentTimeMillis()
             // Songs, albums and artists are browsable now; artwork fills in from here.
@@ -188,12 +200,6 @@ class LibraryScanner @Inject constructor(
         }.awaitAll().flatten()
     }
 
-    private fun keyOf(s: SongEntity) = SongKeyEntity(
-        s.id,
-        SongKeys.path(s.relativePath, s.fileName),
-        SongKeys.tags(s.relativePath, s.title, s.artist, s.album, s.durationMs),
-    )
-
     /**
      * Albums and artists are grouped from the whole library, since one new song can move others
      * (a second artist turns an album into a compilation), but only the songs, albums, artists
@@ -211,7 +217,7 @@ class LibraryScanner @Inject constructor(
 
         removed.chunked(900).forEach { db.songs().deleteByIds(it) }
         aggregates.songs.filter { storedSongs[it.id] != it }.chunked(500).forEach { db.songs().upsertAll(it) }
-        if (read.isNotEmpty()) db.userData().upsertKeys(read.map(::keyOf))
+        if (read.isNotEmpty()) writeSongKeys(db, read)
         relinkSongs(db)
 
         upsertChanged(aggregates.albums, storedAlbums, { it.id }, db.albums()::deleteByIds, db.albums()::upsertAll)
@@ -343,16 +349,55 @@ class LibraryScanner @Inject constructor(
     }
 }
 
+/** Preserve a known volume when a provider temporarily gives only the merged external alias. */
+private fun keyOf(s: SongEntity, previous: SongKeyEntity?): SongKeyEntity {
+    val volume = SongKeys.volume(s.uri) ?: previous?.pathKey?.let(SongKeys::volumeOf)
+    return SongKeyEntity(
+        s.id,
+        SongKeys.qualify(SongKeys.path(s.relativePath, s.fileName), volume),
+        SongKeys.qualify(SongKeys.tags(s.relativePath, s.title, s.artist, s.album, s.durationMs), volume),
+    )
+}
+
+/** Atomic, non-destructive key-format upgrade: never guess the volume of absent/orphaned songs. */
+internal suspend fun upgradeLiveSongKeys(db: MusicDatabase) {
+    val user = db.userData()
+    val old = user.allKeys().associateBy { it.songId }
+    val changed = db.songs().getAll().map { keyOf(it, old[it.id]) }.filter { old[it.songId] != it }
+    changed.chunked(500).forEach { user.upsertKeys(it) }
+}
+
+private suspend fun writeSongKeys(db: MusicDatabase, songs: List<SongEntity>) {
+    val user = db.userData()
+    val previous = songs.map { it.id }.chunked(900).flatMap { user.keysForIds(it) }.associateBy { it.songId }
+    val changed = songs.map { keyOf(it, previous[it.id]) }.filter { previous[it.songId] != it }
+    changed.chunked(500).forEach { user.upsertKeys(it) }
+}
+
 /**
  * Songs that likes, plays or playlists still name but that are gone: if one came back under a
- * new id (same file path, or same tags in the same folder), move what named it to the new id.
+ * new id (same file path, or same tags in the same folder and volume), move what named it.
+ *
+ * Legacy orphans have no volume proof. Their exact relative path alone is no longer enough:
+ * require matching tags in the same folder and a unique candidate. A path-only legacy orphan
+ * waits rather than risking a transfer to a different recording on another card.
  */
 internal suspend fun relinkSongs(db: MusicDatabase) {
     val user = db.userData()
-    for (old in user.orphanKeys()) {
-        val now = user.songsAtPath(old.pathKey).singleOrNull()
-            ?: user.songsWithTags(old.tagKey).singleOrNull()
-            ?: continue
+    val orphans = user.orphanKeys()
+    // Only old imports/old app databases need the legacy map. New known-volume keys use indexes.
+    val legacy = if (orphans.any { SongKeys.volumeOf(it.pathKey) == null && it.tagKey.isNotBlank() }) {
+        db.songs().getAll().groupBy { SongKeys.tags(it.relativePath, it.title, it.artist, it.album, it.durationMs) }
+    } else emptyMap()
+    for (old in orphans) {
+        val now = if (SongKeys.volumeOf(old.pathKey) != null) {
+            user.songsAtPath(old.pathKey).singleOrNull()
+                ?: user.songsWithTags(old.tagKey).singleOrNull()
+        } else {
+            val candidates = legacy[SongKeys.unqualified(old.tagKey)].orEmpty()
+            val exact = candidates.filter { SongKeys.path(it.relativePath, it.fileName) == old.pathKey }
+            if (exact.isNotEmpty()) exact.singleOrNull()?.id else candidates.singleOrNull()?.id
+        } ?: continue
         user.moveLike(old.songId, now)
         user.deleteLike(old.songId)
         user.movePlays(old.songId, now)

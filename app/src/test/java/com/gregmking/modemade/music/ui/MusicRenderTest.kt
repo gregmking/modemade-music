@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -196,10 +197,21 @@ class MusicRenderTest {
                 currentIndex = 0, playOrder = listOf(0), durationMs = 60000L)
         }
         settle()
-        rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        // The current-track emission triggers the navigation effect on a second composition.
+        // Prove we actually opened the restored player (without a command) before checking seek.
+        settle()
+        rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
+        rule.onNodeWithText("Restored").assertIsDisplayed()
         assertEquals(listOf(7L), handled)
         assertTrue(actions.commands.isEmpty())
+        capture("notification-player")
+        val seek = rule.onNodeWithContentDescription("Seek through track")
+        if (!seek.isDisplayed()) {
+            seek.performScrollTo()
+            settle()
+        }
+        seek.assertIsDisplayed()
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
         rule.onNodeWithContentDescription("Close Now Playing").performClick()
         settle()
         rule.onNodeWithContentDescription("Open Now Playing for Restored").assertIsDisplayed()

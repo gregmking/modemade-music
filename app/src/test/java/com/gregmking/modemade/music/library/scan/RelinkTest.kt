@@ -47,8 +47,10 @@ class RelinkTest {
         durationMs = 252_000,
     )
 
-    private fun key(s: SongEntity) = SongKeyEntity(
-        s.id, SongKeys.path(s.relativePath, s.fileName), SongKeys.tags(s.relativePath, s.title, s.artist, s.album, s.durationMs),
+    private fun key(s: SongEntity, legacy: Boolean = false) = SongKeyEntity(
+        s.id,
+        SongKeys.path(s.relativePath, s.fileName, s.uri.takeUnless { legacy }),
+        SongKeys.tags(s.relativePath, s.title, s.artist, s.album, s.durationMs, s.uri.takeUnless { legacy }),
     )
 
     /** [old] was in the library, liked, played and in the playlist; now only [now] is. */
@@ -59,7 +61,7 @@ class RelinkTest {
         user.insertPlay(PlayEntity(songId = old.id, playedAt = 1))
         user.insertPlaylistSongs(listOf(PlaylistSongEntity(playlist, 0, old.id)))
         db.songs().upsertAll(now.toList())
-        user.upsertKeys(now.map(::key))
+        user.upsertKeys(now.map { key(it) })
         relinkSongs(db)
     }
 
@@ -103,5 +105,91 @@ class RelinkTest {
         db.userData().like(LikedEntity(2, likedAt = 5))
         scanned(song(1, "01 Lanternlight.flac"), song(2, "01 Lanternlight.flac"))
         assertEquals(listOf(2L), liked())
+    }
+
+    @Test
+    fun removingCardWithSameRelativePath_doesNotTransferUserDataToPrimary() = runBlocking {
+        val primary = song(1, "Track.flac", title = "Primary recording")
+        val sd = song(2, "Track.flac", title = "Card recording").copy(uri = "content://media/ABCD-1234/audio/media/2")
+        val user = db.userData()
+        db.songs().upsertAll(listOf(primary, sd))
+        // Simulate an installed older database: both active keys were relative paths only.
+        user.upsertKeys(listOf(key(primary, legacy = true), key(sd, legacy = true)))
+        user.like(LikedEntity(sd.id, 1))
+        user.insertPlay(PlayEntity(songId = sd.id, playedAt = 1))
+        user.insertPlaylistSongs(listOf(PlaylistSongEntity(playlist, 0, sd.id)))
+        upgradeLiveSongKeys(db)
+        assertEquals("abcd-1234", SongKeys.volumeOf(user.allKeys().single { it.songId == sd.id }.pathKey))
+        db.songs().deleteByIds(listOf(sd.id))
+        relinkSongs(db)
+        assertEquals(listOf(sd.id), user.likedIds())
+        assertEquals(listOf(sd.id), user.playlistSongIds(playlist))
+        assertEquals(listOf(sd.id), user.allPlays().map { it.songId })
+        // The card's original recording returns under a new MediaStore id.
+        val returned = sd.copy(id = 23, uri = "content://media/abcd-1234/audio/media/23")
+        db.songs().upsertAll(listOf(returned))
+        user.upsertKeys(listOf(key(returned)))
+        relinkSongs(db)
+        assertEquals(listOf(23L), user.likedIds())
+        assertEquals(listOf(23L), user.playlistSongIds(playlist))
+        assertEquals(listOf(23L), user.allPlays().map { it.songId })
+    }
+
+    @Test fun identicalTagsOnOtherVolume_doNotStealKnownCardIdentity() {
+        val sd = song(1, "Track.flac").copy(uri = "content://media/abcd-1234/audio/media/1")
+        scanned(sd, song(2, "Track.flac"), song(3, "Renamed.flac"))
+        assertEquals(listOf(1L), liked())
+        assertEquals(listOf(1L), inPlaylist())
+    }
+
+    @Test fun trueRenameOnSameCardFollowsItsTags() {
+        val sd = song(1, "Track.flac").copy(uri = "content://media/abcd-1234/audio/media/1")
+        val now = song(2, "Renamed.flac").copy(uri = "content://media/ABCD-1234/audio/media/2")
+        scanned(sd, now, song(3, "Track.flac"))
+        assertEquals(listOf(2L), liked())
+    }
+
+    @Test fun legacyUnknownVolumeWithConflictingMetadataRemainsUnresolved() = runBlocking {
+        val old = song(1, "Track.flac", title = "Card recording")
+        val primary = song(2, "Track.flac", title = "Primary recording")
+        val user = db.userData()
+        user.upsertKeys(listOf(key(old, legacy = true), key(primary)))
+        user.like(LikedEntity(old.id, 1))
+        db.songs().upsertAll(listOf(primary))
+        relinkSongs(db)
+        assertEquals(listOf(old.id), user.likedIds())
+    }
+
+    @Test fun legacyUnknownVolumeWithTwoExactMatchesRemainsUnresolved() = runBlocking {
+        val old = song(1, "Track.flac")
+        val primary = song(2, "Track.flac")
+        val sd = song(3, "Track.flac").copy(uri = "content://media/abcd-1234/audio/media/3")
+        val user = db.userData()
+        user.upsertKeys(listOf(key(old, legacy = true), key(primary), key(sd)))
+        user.like(LikedEntity(old.id, 1))
+        db.songs().upsertAll(listOf(primary, sd))
+        relinkSongs(db)
+        assertEquals(listOf(old.id), user.likedIds())
+    }
+
+    @Test fun legacyPathOnlyDoesNotGuessAcrossVolumes() = runBlocking {
+        val old = song(1, "Track.flac")
+        val candidate = song(2, "Track.flac")
+        val user = db.userData()
+        user.upsertKeys(listOf(key(old, legacy = true).copy(tagKey = ""), key(candidate)))
+        user.like(LikedEntity(old.id, 1))
+        db.songs().upsertAll(listOf(candidate))
+        relinkSongs(db)
+        assertEquals(listOf(old.id), user.likedIds())
+    }
+
+    @Test fun genericExternalAliasDoesNotEraseKnownVolume() = runBlocking {
+        val sd = song(1, "Track.flac").copy(uri = "content://media/abcd-1234/audio/media/1")
+        db.songs().upsertAll(listOf(sd))
+        db.userData().upsertKeys(listOf(key(sd)))
+        val generic = sd.copy(uri = "content://media/external/audio/media/1")
+        db.songs().upsertAll(listOf(generic))
+        upgradeLiveSongKeys(db)
+        assertEquals("abcd-1234", SongKeys.volumeOf(db.userData().allKeys().single().pathKey))
     }
 }
