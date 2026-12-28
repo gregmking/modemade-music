@@ -39,18 +39,8 @@ internal fun MusicSongToolsPanel(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var screen by rememberSaveable(track.id) { mutableStateOf("menu") }
-    var pendingDelete by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val delete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val id = pendingDelete
-        pendingDelete = null
-        busy = false
-        if (id != null && result.resultCode == Activity.RESULT_OK) {
-            actions.onTrackDeleted(id)
-            onMessage(resources.getString(R.string.ui_parity_track_deleted))
-            onDismiss()
-        }
-    }
+    val requestDelete = LocalMusicParity.current?.requestDelete
     if (screen == "info") {
         val metadata by produceState<Pair<Boolean,MusicTrackMetadata?>>(false to null,track.id) {
             value = true to actions.metadata(track.id)
@@ -140,9 +130,9 @@ internal fun MusicSongToolsPanel(
                 if (request == null) {
                     busy = false; onMessage(resources.getString(R.string.ui_parity_delete_failed))
                 } else {
-                    pendingDelete = track.id
-                    try { delete.launch(IntentSenderRequest.Builder(request.intentSender).build()) }
-                    catch (_: Exception) { pendingDelete = null; busy = false; onMessage(resources.getString(R.string.ui_parity_delete_failed)) }
+                    val launched = requestDelete?.invoke(track.id,request)==true
+                    busy = false
+                    if(launched) onDismiss() else onMessage(resources.getString(R.string.ui_parity_delete_failed))
                 }
             }
         },onDismiss = { screen = "menu" })
@@ -162,6 +152,10 @@ private fun SongMetadataRows(metadata: MusicTrackMetadata) {
         add(stringResource(R.string.ui_parity_meta_duration) to mediaTime(track.durationMs))
         metadata.mime?.let { add(stringResource(R.string.ui_parity_meta_format) to it) }
         metadata.year?.let { add(stringResource(R.string.ui_parity_meta_year) to it.toString()) }
+        metadata.albumArtistTag?.let { add(stringResource(R.string.ui_parity_meta_album_artist) to it) }
+        metadata.trackNo?.let { add(stringResource(R.string.ui_parity_meta_track_no) to it.toString()) }
+        metadata.discNo?.let { add(stringResource(R.string.ui_parity_meta_disc_no) to it.toString()) }
+        metadata.addedSeconds?.let { add(stringResource(R.string.ui_parity_meta_added) to DateFormat.getDateTimeInstance().format(Date(it*1000L))) }
         metadata.genre?.let { add(stringResource(R.string.ui_parity_genres) to it) }
         metadata.sampleRateHz?.let { add(stringResource(R.string.ui_parity_meta_sample_rate) to stringResource(R.string.ui_parity_meta_hz,it)) }
         metadata.bitsPerSample?.let { add(stringResource(R.string.ui_parity_meta_depth) to stringResource(R.string.ui_parity_meta_bits,it)) }
