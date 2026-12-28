@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.core.content.FileProvider
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
+import com.gregmking.modemade.music.BuildConfig
 import com.gregmking.modemade.music.library.ListeningSummary
 import com.gregmking.modemade.music.library.StatsPeriod
 import com.gregmking.modemade.music.library.playedMinutes
@@ -252,18 +253,19 @@ internal fun MusicRecapScreen(
     val haptic=rememberUiHaptics()
     val latestHaptic by rememberUpdatedState(haptic)
     val surfaceSpec by rememberUpdatedState(Modemade.tokens.motion.surfaceSpec)
-    val advanceStory:(Int)->Unit=remember(pager,scope) { { delta ->
+    val advanceStory:(Int,Boolean)->Unit=remember(pager,scope) { { delta,fromButton ->
         if(!pager.isScrollInProgress) {
             val previous=pager.currentPage
             val target=(previous+delta).coerceIn(0,pager.pageCount-1)
             if(target!=previous) scope.launch {
                 if((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)==0f) pager.scrollToPage(target)
                 else pager.animateScrollToPage(target,animationSpec=surfaceSpec)
-                if(pager.currentPage==target) latestHaptic(UiHaptic.Select)
+                if(pager.currentPage==target && recapNeedsExplicitTick(BuildConfig.FLAVOR,fromButton)) latestHaptic(UiHaptic.Select)
             }
         }
     } }
-    BackHandler(pager.currentPage>0) { advanceStory(-1) }
+    val storyTap:(Int)->Unit=remember(advanceStory) { { delta -> advanceStory(delta,false) } }
+    BackHandler(pager.currentPage>0) { advanceStory(-1,false) }
     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppText(stringResource(R.string.ui_parity_recap_year,requestedYear),role = TextRole.Display,modifier = Modifier.semantics { heading() })
         AppText(stringResource(R.string.ui_parity_recap_page,pager.currentPage+1,pager.pageCount),role = TextRole.Numeric,tone = TextTone.Secondary)
@@ -272,7 +274,7 @@ internal fun MusicRecapScreen(
             val layer = rememberGraphicsLayer()
             var sharing by remember { mutableStateOf(false) }
             val seed = if (page == 2) topAlbum?.seedColor?.let { androidx.compose.ui.graphics.Color(it) } else topTrack?.seedArgb?.let { androidx.compose.ui.graphics.Color(it) }
-            Column(Modifier.fillMaxSize().recapStoryTaps(rtl,advanceStory).verticalScroll(rememberScrollState()),horizontalAlignment = Alignment.CenterHorizontally,
+            Column(Modifier.fillMaxSize().recapStoryTaps(rtl,storyTap).verticalScroll(rememberScrollState()),horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppArtworkTheme(seed) {
                     AppSurface(Modifier.widthIn(max=540.dp).fillMaxWidth().drawWithContent {
@@ -340,9 +342,9 @@ internal fun MusicRecapScreen(
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppButton(stringResource(R.string.ui_parity_previous_card),{ advanceStory(-1) },
+            AppButton(stringResource(R.string.ui_parity_previous_card),{ advanceStory(-1,true) },
                 Modifier.weight(1f),kind = ButtonKind.Secondary,enabled = pager.currentPage > 0)
-            AppButton(stringResource(R.string.ui_parity_next_card),{ advanceStory(1) },
+            AppButton(stringResource(R.string.ui_parity_next_card),{ advanceStory(1,true) },
                 Modifier.weight(1f),enabled = pager.currentPage < pager.pageCount-1)
         }
     }
@@ -414,3 +416,7 @@ internal fun Modifier.recapStoryTaps(rtl:Boolean,onStoryTap:(Int)->Unit):Modifie
             }
         }
     }
+
+// Nothing AppButton supplies its own Select haptic. Other entry points and Material buttons
+// need the actual successful-navigation tick from the app, not a duplicate on Nothing.
+internal fun recapNeedsExplicitTick(flavor:String,fromButton:Boolean):Boolean = !(flavor=="nothing" && fromButton)
