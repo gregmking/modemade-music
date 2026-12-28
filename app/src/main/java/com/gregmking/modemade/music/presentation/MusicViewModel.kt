@@ -470,14 +470,15 @@ class MusicViewModel @Inject constructor(
     fun selectRecapYear(year: Int?) { recapYear.value = year }
     fun statsArtworkPath(artKey: String?, large: Boolean = false): String? = if (large) this.large(artKey) else small(artKey)
 
-    private data class PlaybackSettings(val theme: ThemeMode, val lyrics: Boolean, val normalize: Boolean, val crossfade: Int)
+    private data class PlaybackSettings(val theme: ThemeMode, val lyrics: Boolean, val normalize: Boolean, val crossfade: Int, val wallpaperColors: Boolean?)
     val settingsState: StateFlow<MusicSettingsUiState> =
-        combine(combine(settings.themeMode, settings.lyricsOnline, settings.normalizeVolume, settings.crossfadeSeconds, ::PlaybackSettings),
+        combine(combine(settings.themeMode, settings.lyricsOnline, settings.normalizeVolume, settings.crossfadeSeconds, settings.wallpaperColors, ::PlaybackSettings),
             settings.lastSyncedAt, library.stats) { prefs, synced, stats ->
-            MusicSettingsUiState(prefs.theme, prefs.lyrics, prefs.normalize, prefs.crossfade, synced, stats)
+            MusicSettingsUiState(prefs.theme, prefs.lyrics, prefs.normalize, prefs.crossfade, synced, stats, prefs.wallpaperColors)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicSettingsUiState())
 
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { settings.setThemeMode(mode) } }
+    fun setWallpaperColors(enabled: Boolean?) { viewModelScope.launch { settings.setWallpaperColors(enabled) } }
     fun setLyricsOnline(enabled: Boolean) { viewModelScope.launch { settings.setLyricsOnline(enabled) } }
     fun setNormalization(enabled: Boolean) { viewModelScope.launch { settings.setNormalizeVolume(enabled) } }
     fun setCrossfadeSeconds(seconds: Int) { viewModelScope.launch { settings.setCrossfadeSeconds(seconds) } }
@@ -518,25 +519,31 @@ class MusicViewModel @Inject constructor(
     // Opening a second file cancels an unfinished resolution of the first.
     private var openFileJob: Job? = null
     fun openExternalFile(uri: Uri, declaredMime: String? = null, onResult: (Boolean) -> Unit = {}) {
+        openExternalFileResult(uri, declaredMime) { onResult(it != null) }
+    }
+    fun openExternalFileResult(uri: Uri, declaredMime: String? = null, onResult: (MusicExternalOpenResult?) -> Unit = {}) {
         openFileJob?.cancel()
         openFileJob = viewModelScope.launch {
             val opened = try {
                 fileOpener.open(uri, declaredMime)
             } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-            if (opened == null) { onResult(false); return@launch }
+            if (opened == null) { onResult(null); return@launch }
             library.refreshPermission()
             val indexed = opened.song
-            if (indexed != null && library.hasPermission.value) {
+            val previousRevision = playbackState.value.interactionRevision
+            val result = if (indexed != null && library.hasPermission.value) {
                 connection.play(PlayContext.Album(indexed.albumId), startSongId = indexed.id)
+                MusicExternalOpenResult(indexed.id, null, previousRevision)
             } else {
                 if (!ExternalAudioAccess.hasReadGrant(context, opened.uri)) {
-                    onResult(false); return@launch
+                    onResult(null); return@launch
                 }
                 connection.playFile(opened.uri, opened.name, opened.mime)
+                MusicExternalOpenResult(null, opened.uri.toString(), previousRevision)
             }
             // Resolver succeeded and a validated playback request was submitted. The actual
             // service timeline/error state, not this callback, confirms playback.
-            onResult(true)
+            onResult(result)
         }
     }
 
@@ -644,6 +651,9 @@ class MusicViewModel @Inject constructor(
         connection.removeQueueIndex(canonicalIndex, expectedId, queueRevision)
     }
     fun playQueueIndex(index: Int) = withPermission { connection.playQueueIndex(index) }
+    fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long) = withPermission {
+        connection.playQueueIndex(index, expectedId, queueRevision)
+    }
     fun clearUpNext() = withPermission { connection.clearUpNext() }
     fun togglePlaying() = withPlaybackAccess { connection.togglePlaying() }
     fun seekTo(positionMs: Long) = withPlaybackAccess { connection.seekTo(positionMs) }

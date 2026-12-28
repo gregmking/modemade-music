@@ -48,6 +48,14 @@ data class MusicSettingsUiState(
     val crossfadeSeconds: Int = 0,
     val lastSyncedAt: Long? = null,
     val libraryStats: LibraryStats? = null,
+    val wallpaperColors: Boolean? = null,
+)
+
+/** Validated request was dispatched; compare the service state before confirming actual playback. */
+data class MusicExternalOpenResult(
+    val expectedSongId: Long?,
+    val expectedExternalUri: String?,
+    val previousInteractionRevision: Long,
 )
 
 data class MusicTrackMetadata(

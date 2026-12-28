@@ -79,6 +79,15 @@ class SettingsRepository @Inject constructor(
         store.edit { it[ALBUMS_GRID] = grid }
     }
 
+    /** Null keeps the skin's own wallpaper-color default; explicit choices are portable. */
+    val wallpaperColors: Flow<Boolean?> = store.data.map { it[WALLPAPER_COLORS] }.distinctUntilChanged()
+
+    suspend fun setWallpaperColors(enabled: Boolean?) {
+        store.edit { prefs ->
+            if (enabled == null) prefs.remove(WALLPAPER_COLORS) else prefs[WALLPAPER_COLORS] = enabled
+        }
+    }
+
     val themeMode: Flow<ThemeMode> = store.data.map { prefs ->
         prefs[THEME]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.System
     }.distinctUntilChanged()
@@ -214,6 +223,7 @@ class SettingsRepository @Inject constructor(
         }
 
         private val THEME = stringPreferencesKey("theme")
+        private val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
         private val ONBOARDED = booleanPreferencesKey("onboarded")
         private val LAST_SYNCED = longPreferencesKey("last_synced_at")
         private val ALBUMS_GRID = booleanPreferencesKey("albums_grid")
@@ -234,7 +244,7 @@ class SettingsRepository @Inject constructor(
 
         /** What a backup file carries: every key of [store]. A new setting must be added here too. */
         // A backup must never transfer consent to optional network lookups.
-        private val BOOLEAN_CHOICES = listOf(ALBUMS_GRID, NORMALIZE)
+        private val BOOLEAN_CHOICES = listOf(ALBUMS_GRID, NORMALIZE, WALLPAPER_COLORS)
         private val INT_CHOICES = listOf(REPEAT_MODE, CROSSFADE)
         private val STRING_CHOICES = listOf(THEME, ARTIST_SORT, ALBUM_SORT, SONG_SORT)
 

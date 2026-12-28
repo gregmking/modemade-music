@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -120,5 +121,20 @@ class SettingsRepositoryTest {
         repo.setLyricsOnline(true)
         assertEquals(true, device.data.first()[consentKey])
         assertNull(settings.data.first()[consentKey])
+    }
+
+    @Test fun wallpaperPreferenceUsesSkinDefaultUntilExplicitAndIsPortable() = runTest {
+        val settings = PreferenceDataStoreFactory.create(scope = scope) { file("wallpaper-settings") }
+        val device = PreferenceDataStoreFactory.create(scope = scope) { file("wallpaper-device") }
+        val repo = SettingsRepository(settings, device)
+        assertNull(repo.wallpaperColors.first())
+        repo.setWallpaperColors(true)
+        assertEquals(true, repo.wallpaperColors.first())
+        assertEquals(true, repo.choices()["wallpaper_colors"])
+        repo.restoreChoices(mapOf("wallpaper_colors" to false))
+        assertEquals(false, repo.wallpaperColors.first())
+        repo.setWallpaperColors(null)
+        assertNull(repo.wallpaperColors.first())
+        assertFalse("wallpaper_colors" in repo.choices())
     }
 }
