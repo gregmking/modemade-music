@@ -200,12 +200,21 @@ class MusicParityRenderTest {
         rule.onNode(hasScrollAction()).performScrollToKey(3)
         settle()
         val actualSlot = (hasTestTag("playlist-slot-3") or hasAnyAncestor(hasTestTag("playlist-slot-3"))) and hasClickAction() and hasText("Same song")
-        rule.onNode(actualSlot).assertIsDisplayed().performClick()
+        // Invoke the actual accessibility click action rather than a physical center tap:
+        // Material's row center can belong to the nested drag/edit controls.
+        rule.onNode(actualSlot).assertIsDisplayed().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { click ->
+            assertTrue(click())
+        }
         settle()
         // The reflection proxy supplies java.lang.Integer for a stored position. Kotlin
         // otherwise infers List<Long> from mixed integral literals and widens 3 to 3L.
         val expected = listOf<Any?>(5L,3,1L)
-        assertEquals("Expected exactly the second stored occurrence; calls=$calls",listOf(expected),calls.filter { it.first=="playPlaylistSlot" }.map{it.second})
+        assertEquals("Accessibility click must play the second stored occurrence; calls=$calls",listOf(expected),calls.filter { it.first=="playPlaylistSlot" }.map{it.second})
+        // Also exercise actual pointer input on the primary text, not the reorder handle.
+        val title=(hasTestTag("playlist-slot-3") or hasAnyAncestor(hasTestTag("playlist-slot-3"))) and hasText("Same song",substring=false)
+        rule.onNode(title,useUnmergedTree=true).assertIsDisplayed().performTouchInput { click(center) }
+        settle()
+        assertEquals("Primary touch must play the same second occurrence; calls=$calls",listOf(expected,expected),calls.filter { it.first=="playPlaylistSlot" }.map{it.second})
     }
 
     @Test fun externalFilePlayerWorksWithoutLibraryPermission() {

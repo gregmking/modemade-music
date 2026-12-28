@@ -67,8 +67,10 @@ jobs:
         id: emulator
         shell: bash
         run: |
-          sdkmanager --install "emulator" "platform-tools" "system-images;android-34;aosp_atd;x86_64"
-          echo no | avdmanager create avd --force --name modemade-smoke --package "system-images;android-34;aosp_atd;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "emulator" "platform-tools" "system-images;android-34;aosp_atd;x86_64"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name modemade-smoke --package "system-images;android-34;aosp_atd;x86_64"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           mkdir -p smoke-logs
           nohup "$ANDROID_HOME/emulator/emulator" -avd modemade-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > smoke-logs/emulator.txt 2>&1 &
           timeout 300 adb -s emulator-5554 wait-for-device
