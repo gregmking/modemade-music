@@ -77,6 +77,7 @@ internal class MusicNavigation {
     fun open(route: MusicRoute, id: Long = 0L, path: String = "") {
         if (this.route == route && this.id == id && this.path == path) return
         this.route?.let { history.add(MusicDestination(it,this.id,this.path)) }
+        searchOpenRequest = 0L
         this.route = route; this.id = id; this.path = path
     }
     fun closeDetail() {
@@ -153,6 +154,9 @@ internal fun MusicScreen(
     } }
     val external = playback.current?.isExternal == true
     val permittedLibrary = library.permissionGranted && library.onboarded
+    LaunchedEffect(navigation.playerOpen,permittedLibrary) {
+        if(navigation.playerOpen || !permittedLibrary) navigation.searchOpenRequest=0L
+    }
     LaunchedEffect(shortcutRequest,permittedLibrary,library.loading,playback.connected) {
         if (shortcutRequest != null && permittedLibrary && !library.loading) {
             when (shortcutRequest) {
