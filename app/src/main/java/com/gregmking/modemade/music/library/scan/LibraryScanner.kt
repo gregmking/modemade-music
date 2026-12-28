@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +45,7 @@ class LibraryScanner @Inject constructor(
     private val tags: TagReader,
     private val art: ArtworkStore,
     private val pendingFolders: PendingFolderChoices,
+    private val index: MediaIndex,
 ) {
     private val _state = MutableStateFlow<ScanState>(ScanState.Idle)
     val state: StateFlow<ScanState> = _state.asStateFlow()
@@ -58,7 +60,9 @@ class LibraryScanner @Inject constructor(
     suspend fun scan(full: Boolean = false, onIndexed: suspend () -> Unit = {}): ScanResult = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         try {
-            val rows = queryChecked()
+            val (rows, indexVersion) = queryOneIndex()
+            val lastVersion = index.scannedVersion()
+            val rebuilt = lastVersion != null && indexVersion != null && lastVersion != indexVersion
 
             // 1. Folders: keep the user's choices, add newly seen folders with the default.
             val enabled = updateFolders(rows)
@@ -71,7 +75,9 @@ class LibraryScanner @Inject constructor(
                 old == null || old.dateModified != row.dateModified || old.size != row.size ||
                     old.durationMs != row.durationMs ||
                     // Moved or renamed: the id stays, but the path, folder and file-name title change.
-                    old.relativePath != row.relativePath || old.fileName != row.fileName
+                    old.relativePath != row.relativePath || old.fileName != row.fileName ||
+                    // In a rebuilt index the same id and path on another card is another file.
+                    (rebuilt && old.uri != row.uri.toString())
             }
             // Songs stored before dates added, genres or volume-specific URIs were kept just get those.
             val readIds = toRead.mapTo(HashSet()) { it.id }
@@ -95,6 +101,7 @@ class LibraryScanner @Inject constructor(
             var touchedAlbums: Set<Long> = emptySet()
             db.withTransaction {
                 if (!keysUpgraded) upgradeLiveSongKeys(db)
+                if (rebuilt) detachReusedIds(db, rows)
                 newStoreFields.forEach { db.songs().setStoreFields(it.id, it.dateAdded, it.genre, it.uri.toString()) }
                 // The provider may begin returning volume-specific URIs without retagging the file.
                 val volumeChanges = newStoreFields.filter { SongKeys.volume(it.uri.toString()) != SongKeys.volume(stored[it.id]?.uri) }
@@ -103,8 +110,10 @@ class LibraryScanner @Inject constructor(
                     writeSongKeys(db, changed)
                 }
                 if (read.isNotEmpty() || removed.isNotEmpty()) touchedAlbums = applyChanges(read, removed)
-                else if (!keysUpgraded || volumeChanges.isNotEmpty()) relinkSongs(db)
+                else if (rebuilt || !keysUpgraded || volumeChanges.isNotEmpty()) relinkSongs(db, index.expectedVolumes())
             }
+            // Only once the ids are safely moved: a scan cut short does it again.
+            if (indexVersion != null && indexVersion != lastVersion) index.setScannedVersion(indexVersion)
             keysUpgraded = true
 
             val t2 = System.currentTimeMillis()
@@ -119,6 +128,18 @@ class LibraryScanner @Inject constructor(
         } finally {
             _state.value = ScanState.Idle
         }
+    }
+
+    /** MediaStore's files and the version of the index they all came from, in case it's rebuilt meanwhile. */
+    private suspend fun queryOneIndex(): Pair<List<AudioRow>, String?> {
+        var version = index.version()
+        repeat(3) {
+            val rows = queryChecked()
+            val after = index.version()
+            if (after == version) return rows to version
+            version = after
+        }
+        throw IOException("MediaStore kept changing")
     }
 
     /**
@@ -218,7 +239,7 @@ class LibraryScanner @Inject constructor(
         removed.chunked(900).forEach { db.songs().deleteByIds(it) }
         aggregates.songs.filter { storedSongs[it.id] != it }.chunked(500).forEach { db.songs().upsertAll(it) }
         if (read.isNotEmpty()) writeSongKeys(db, read)
-        relinkSongs(db)
+        relinkSongs(db, index.expectedVolumes())
 
         upsertChanged(aggregates.albums, storedAlbums, { it.id }, db.albums()::deleteByIds, db.albums()::upsertAll)
         // Artist art isn't decided here: keep what's stored, and let refreshArt move it if needed.
@@ -375,18 +396,58 @@ private suspend fun writeSongKeys(db: MusicDatabase, songs: List<SongEntity>) {
 }
 
 /**
+ * After Android rebuilt its media index, an id in [rows] may be another file than the one that was
+ * liked, played or put in a playlist. Everything named by an id that isn't provably the same file
+ * moves to an id of its own (negative, so never MediaStore's) with the old song's key, from where
+ * [relinkSongs] takes it to the right song, now or when its file turns up. Runs before new keys
+ * are written, inside the scan's transaction.
+ */
+internal suspend fun detachReusedIds(db: MusicDatabase, rows: List<AudioRow>) {
+    val user = db.userData()
+    val byId = rows.associateBy { it.id }
+    val keys = user.allKeys().associateBy { it.songId }
+    fun same(key: SongKeyEntity): Boolean {
+        val row = byId[key.songId] ?: return false
+        val volume = SongKeys.volumeOf(key.pathKey)
+        val here = SongKeys.volume(row.uri.toString())
+        return SongKeys.unqualified(key.pathKey) == SongKeys.path(row.relativePath, row.fileName) &&
+            (volume == null || here == null || volume == here)
+    }
+    val named = user.namedMediaIds().toHashSet()
+    for (id in named + keys.keys.filter { it >= 0 }) {
+        val key = keys[id]
+        if (key != null && same(key)) continue
+        if (id in named) {
+            val own = -(TagNormalizer.stableId("rebuilt:$id:${key?.pathKey}:${key?.tagKey}") and Long.MAX_VALUE) - 1
+            if (key != null) user.upsertKeys(listOf(key.copy(songId = own)))
+            user.moveLike(id, own)
+            user.deleteLike(id)
+            user.movePlays(id, own)
+            user.movePlaylistPlaces(id, own)
+        }
+        if (key != null) user.deleteKey(id)
+    }
+}
+
+/**
  * Songs that likes, plays or playlists still name but that are gone: if one came back under a
  * new id (same file path, or same tags in the same folder and volume), move what named it.
  *
  * Legacy orphans have no volume proof. Their exact relative path alone is no longer enough:
  * require matching tags in the same folder and a unique candidate. A path-only legacy orphan
  * waits rather than risking a transfer to a different recording on another card.
+ *
+ * Music moved to a new card (or a backup restored on a new phone) has the same paths and tags on
+ * another volume. That's only taken for a move when the old volume isn't in [expectedVolumes], so
+ * a card that's merely out keeps its songs, and when exactly one file matches both.
  */
-internal suspend fun relinkSongs(db: MusicDatabase) {
+internal suspend fun relinkSongs(db: MusicDatabase, expectedVolumes: Set<String>? = null) {
     val user = db.userData()
     val orphans = user.orphanKeys()
     // Only old imports/old app databases need the legacy map. New known-volume keys use indexes.
-    val candidatesByVolumeUnknown = if (orphans.any { SongKeys.volumeOf(it.pathKey) == null && it.tagKey.isNotBlank() })
+    fun volumeIsGone(key: SongKeyEntity) =
+        expectedVolumes != null && SongKeys.volumeOf(key.pathKey)?.let { it !in expectedVolumes } == true
+    val candidatesByVolumeUnknown = if (orphans.any { (SongKeys.volumeOf(it.pathKey) == null || volumeIsGone(it)) && it.tagKey.isNotBlank() })
         db.songs().getAll() else emptyList()
     val legacy = candidatesByVolumeUnknown.groupBy { SongKeys.tags(it.relativePath, it.title, it.artist, it.album, it.durationMs) }
     val identities = if (orphans.any { it.pathKey.isBlank() && SongKeys.identityFields(it.tagKey) != null })
@@ -395,6 +456,8 @@ internal suspend fun relinkSongs(db: MusicDatabase) {
         val now = (if (SongKeys.volumeOf(old.pathKey) != null) {
             user.songsAtPath(old.pathKey).singleOrNull()
                 ?: user.songsWithTags(old.tagKey).singleOrNull()
+                ?: legacy.takeIf { volumeIsGone(old) }?.get(SongKeys.unqualified(old.tagKey))
+                    ?.singleOrNull { SongKeys.path(it.relativePath, it.fileName) == SongKeys.unqualified(old.pathKey) }?.id
         } else if (old.pathKey.isBlank()) {
             val identity = SongKeys.identityFields(old.tagKey) ?: continue
             SongKeys.matchingVersion(identities[identity.names].orEmpty(), identity.durationMs, identity.rounded)?.id

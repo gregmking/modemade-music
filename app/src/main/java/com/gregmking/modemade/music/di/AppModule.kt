@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.gregmking.modemade.music.library.db.MusicDatabase
+import com.gregmking.modemade.music.library.scan.AndroidMediaIndex
+import com.gregmking.modemade.music.library.scan.MediaIndex
 import com.gregmking.modemade.music.library.scan.PendingFolderChoices
 import com.gregmking.modemade.music.settings.SettingsRepository
 import dagger.Module
@@ -52,6 +54,9 @@ object AppModule {
 
     @Provides
     fun pendingFolderChoices(settings: SettingsRepository): PendingFolderChoices = settings
+
+    @Provides
+    fun mediaIndex(index: AndroidMediaIndex): MediaIndex = index
 
     @Provides @Singleton
     fun dataStore(@ApplicationContext context: Context): DataStore<Preferences> =
