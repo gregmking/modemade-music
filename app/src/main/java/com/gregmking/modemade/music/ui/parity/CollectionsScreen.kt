@@ -287,7 +287,7 @@ internal fun MusicPlaylistDetailScreen(
                                 MusicMoveButton(up = false, enabled = !locked && !dragging && index < rows.lastIndex) { move(index,index+1) }
                                 PlatformMusicIcon(UiSymbol.Close,stringResource(R.string.ui_parity_remove_from_playlist),enabled = !locked && !dragging) { remove(index) }
                             }
-                        }, enableSwipes = !lifted && !dragging && !locked)
+                        }, ready = !lifted && !dragging && !locked)
                 }
             } else CollectionTrackRow(row,library,playback,basic,index,rows.size,play,{ onMoreTrack(row,play) },entry.position to row.id,enableSwipes=id<0)
             PlatformMusicRowGap(index,rows.size)
@@ -400,9 +400,13 @@ private fun LazyListScope.collectionRows(tracks: List<MusicTrackUi>, library: Mu
     }
 }
 
+/**
+ * While not [ready], as during a drag, the row keeps its tap and swipe handlers but they do nothing.
+ * Dropping them while the row is touched would cancel every touch inside it, the drag included.
+ */
 @Composable
 internal fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiState, playback: PlaybackState, basic: MusicActions,
-    index: Int,count: Int, play: ()->Unit, more: ()->Unit, interactionKey: Any, edit: UiSlot? = null, enableSwipes: Boolean = true, modifier:Modifier=Modifier) {
+    index: Int,count: Int, play: ()->Unit, more: ()->Unit, interactionKey: Any, edit: UiSlot? = null, enableSwipes: Boolean = true, ready: Boolean = true, modifier:Modifier=Modifier) {
     val current = playback.current?.id == track.id
     val liked = track.id in library.likedIds
     val currentState = if (current) stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused) else null
@@ -410,11 +414,11 @@ internal fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiStat
         artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize()) }, artworkSize = 48.dp,
         trailingText = mediaTime(track.durationMs), groupPosition = GroupPosition(index,count),
         current = current, playing = current && playback.playing, liked = liked, stateDescription = currentState,
-        onClick = if (playback.connected && enableSwipes) play else null, onLongClick = if (enableSwipes) more else null, interactionKey = interactionKey,
+        onClick = if (playback.connected && enableSwipes) ({ if (ready) play() }) else null, onLongClick = if (enableSwipes) ({ if (ready) more() }) else null, interactionKey = interactionKey,
         swipeStart = if (enableSwipes) LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
-            { basic.setLiked(track.id,!liked) },icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }) else null,
+            { if (ready) basic.setLiked(track.id,!liked) },icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }) else null,
         swipeEnd = if (enableSwipes && canEnqueueCollection(playback)) LabeledAction(stringResource(R.string.ui_music_queue_add),
-            { basic.enqueue(track.id,false) },icon = { AppSymbol(UiSymbol.Queue) }) else null,
+            { if (ready) basic.enqueue(track.id,false) },icon = { AppSymbol(UiSymbol.Queue) }) else null,
         supportingContent = edit)
 }
 

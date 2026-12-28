@@ -114,4 +114,17 @@ class QueuePanelTest {
     }
 
     @Test fun theBasicQueueHoldsItsPlaceToo() = holdsPlace { MusicQueuePanel(it, MusicLibraryUiState(), recording<MusicActions>()) {} }
+
+    @Test fun draggingTheHandleMovesTheSong() {
+        rule.setContent {
+            ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+                MusicParityQueuePanel(long, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
+            }
+        }
+        rule.dragFirstHandleDown(rows = 1.2f)
+        rule.runOnIdle {
+            // Song 1, second in the order, lands one place later, where song 2 was.
+            assertEquals(listOf<Any?>(1, 2, 1L), calls.single { it.first == "moveQueue" }.second.take(3))
+        }
+    }
 }

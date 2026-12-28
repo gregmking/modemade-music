@@ -118,16 +118,18 @@ internal fun MusicParityQueuePanel(
             itemsIndexed(rows,key = { _,row -> key(row) }) { index,row ->
                 val entry = playback.queue.getOrNull(row.canonicalIndex) ?: return@itemsIndexed
                 val actionEnabled = playback.connected && !busy && !dragging
+                // A row that loses its tap or swipe handler while touched cancels every touch inside
+                // it, the drag included. So a drag leaves both in place, and they do nothing.
+                val remove = if (playback.connected) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
+                    { if (!busy && !dragging) actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },
+                    icon = { AppSymbol(UiSymbol.Close) }) else null
                 ReorderableItem(reorder,key = key(row)) { isLifted ->
                     AppListRow(entry.title,subtitle = entry.artist,
                         artwork = { MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri),Modifier.fillMaxSize()) },
                         artworkSize = 44.dp,groupPosition = GroupPosition(index,rows.size),
                         interactionKey = Triple(row.canonicalIndex,entry.id,playback.queueRevision),
-                        onClick = if (actionEnabled) ({ actions.playQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }) else null,
-                        swipeStart = if (actionEnabled) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
-                            { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },icon = { AppSymbol(UiSymbol.Close) }) else null,
-                        swipeEnd = if (actionEnabled) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
-                            { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },icon = { AppSymbol(UiSymbol.Close) }) else null,
+                        onClick = if (playback.connected) ({ if (!busy && !dragging) actions.playQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }) else null,
+                        swipeStart = remove,swipeEnd = remove,
                         supportingContent = {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(Modifier.size(48.dp).pointerInput(Unit) {
