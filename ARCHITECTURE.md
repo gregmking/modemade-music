@@ -1,0 +1,33 @@
+# Architecture and foundation decisions
+
+This records the initial direction; it is not a description of already implemented music functionality.
+
+## Repository and dependency boundaries
+
+Modemade Music, Modemade Podcasts and [Modemade UI](https://github.com/gregmking/modemade-ui) are three independent repositories with fresh histories and independently installable apps. Refrain and Earnest remain intact.
+
+The app will own application composition, permissions, feature state/actions, Android lifecycle, library indexing and persistence, settings, and playback. The UI library will own semantic design tokens, reusable composable controls, and separate Material 3 Expressive and Nothing OS-inspired implementations. A design contract accepts display state and callbacks, not repositories, MediaStore cursors, Media3 players, or ViewModels owned by the app. Do not force distinct feature layouts into a universal abstraction; use narrowly scoped skin renderers only when the same feature requires meaningfully different layout.
+
+The future dependency integration will pin a public Modemade UI commit via a Git submodule and Gradle composite build, using explicit module substitution where needed. Do not add a floating branch dependency, a private registry, an empty submodule, or temporary copies of the design library. This foundation builds independently; no UI submodule or dependency is wired until the design API exists. The foundation screen is deliberately neutral and uses Compose Foundation only.
+
+## App build and state boundaries
+
+- The Gradle `skin` flavor dimension selects exactly one implementation at build time, without changing core logic.
+- Both production flavors use `com.gregmking.modemade.music`; test flavors use distinct IDs so both may be evaluated on one device. A future signed in-place flavor switch requires the same signer, compatible version and app data schema. A runtime selector is not in initial scope.
+- The fresh app has no path into the private data of Refrain. Any future migration must be user-initiated and explicitly implemented; keep backups user-owned and portable.
+- Keep per-app domain and persistence separate from the shared UI package. A single Media3 playback service/session owns playback; one repository/database owns library state. Feature UI emits actions and renders observable state.
+- Retain the proven Refrain scanner, identity resolution, queue, storage and user-data invariants and regression coverage when porting. Confirm behavior against its pinned baseline rather than assuming a copy is correct.
+- Build dependency declarations use the known stable project baseline from Refrain v1.9.3; only dependencies actually used by the current foundation are declared. Add Room, Media3, Hilt or other dependencies as their features are brought over.
+
+## Design and licensing
+
+The Nothing-inspired variant is an independent implementation, not officially affiliated. No proprietary OEM assets or fonts, and do not include even otherwise open fonts without reviewing their redistribution terms. Preserve copyright and license notices of reused code and assets. No customer secrets, original signing config, or private local files may be copied.
+
+## Milestones
+
+1. Scaffold, flavor configuration, project documentation and build gates.
+2. Shared UI contracts and a Material implementation, followed by the Nothing-inspired implementation and showcase.
+3. Music vertical slice: local media, library and Now Playing across both skins, with functioning track selection, queue and playback controls.
+4. Cross-app verification, independent review and visual/device testing before deciding whether to pursue full feature parity or prepare signed releases.
+
+See [the parity checklist](docs/feature-parity.md) for intentionally deferred functionality.

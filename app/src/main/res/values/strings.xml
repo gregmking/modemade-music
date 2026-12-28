@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Modemade Music</string>
+    <string name="foundation_title">Modemade Music</string>
+    <string name="foundation_variant">Design variant pending</string>
+    <string name="foundation_description">Development foundation only. Music library and playback are not implemented yet.</string>
+</resources>
