@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.music.BuildConfig
+import com.gregmking.modemade.music.decodeImagesOnAnyComputer
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.library.model.AlbumSort
 import com.gregmking.modemade.music.library.model.ArtistSort
@@ -30,6 +31,7 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.*
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +46,8 @@ import java.io.File
 @Config(sdk = [36], application = Application::class, qualifiers = "w411dp-h914dp-notnight-420dpi")
 class MusicRenderTest {
     @get:Rule val rule = createComposeRule()
+
+    @Before fun setUp() = decodeImagesOnAnyComputer(ApplicationProvider.getApplicationContext())
 
     @Test fun libraryDetailAndPlayerInvokeRealPresentationCommands() {
         rule.mainClock.autoAdvance = false
