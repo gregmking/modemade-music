@@ -104,4 +104,21 @@ class SettingsRepositoryTest {
         repo.setLyricsOnline(false)
         assertEquals(false, repo.lyricsOnline.first())
     }
+
+    @Test fun androidRestoredSettingsCannotTransferLyricsNetworkConsent() = runTest {
+        val settings = PreferenceDataStoreFactory.create(scope = scope) { file("restored-lyrics-settings") }
+        val consentKey = booleanPreferencesKey("lyrics_online")
+        settings.edit { it[consentKey] = true; it[stringPreferencesKey("theme")] = "Dark" }
+        val device = PreferenceDataStoreFactory.create(
+            scope = scope,
+            migrations = listOf(SettingsRepository.deviceStateMigration(settings)),
+        ) { file("restored-lyrics-device") }
+        val repo = SettingsRepository(settings, device)
+        assertEquals(false, repo.lyricsOnline.first())
+        assertNull(settings.data.first()[consentKey])
+        assertEquals(ThemeMode.Dark, repo.themeMode.first())
+        repo.setLyricsOnline(true)
+        assertEquals(true, device.data.first()[consentKey])
+        assertNull(settings.data.first()[consentKey])
+    }
 }

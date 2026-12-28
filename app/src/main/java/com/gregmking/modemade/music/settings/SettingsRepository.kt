@@ -101,11 +101,11 @@ class SettingsRepository @Inject constructor(
         store.edit { it[CROSSFADE] = seconds.coerceIn(0, MAX_CROSSFADE_SECONDS) }
     }
 
-    /** Optional LRCLIB lookups. Explicit opt-in on this install; embedded and cached lyrics are local. */
-    val lyricsOnline: Flow<Boolean> = store.data.map { it[LYRICS_ONLINE] ?: false }.distinctUntilChanged()
+    /** Optional LRCLIB lookups. Consent belongs to this device, excluded from all backups. */
+    val lyricsOnline: Flow<Boolean> = device.data.map { it[LYRICS_ONLINE] ?: false }.distinctUntilChanged()
 
     suspend fun setLyricsOnline(on: Boolean) {
-        store.edit { it[LYRICS_ONLINE] = on }
+        device.edit { it[LYRICS_ONLINE] = on }
     }
 
     /** True once the first-run flow (welcome, folders, first scan) has finished. */
@@ -194,7 +194,7 @@ class SettingsRepository @Inject constructor(
          */
         fun deviceStateMigration(settings: DataStore<Preferences>) = object : DataMigration<Preferences> {
             override suspend fun shouldMigrate(currentData: Preferences) =
-                settings.data.first().asMap().keys.any { it in DEVICE_KEYS }
+                settings.data.first().asMap().keys.any { it in DEVICE_KEYS || it == LYRICS_ONLINE }
 
             override suspend fun migrate(currentData: Preferences): Preferences {
                 val old = settings.data.first().asMap()
@@ -205,7 +205,11 @@ class SettingsRepository @Inject constructor(
             }
 
             override suspend fun cleanUp() {
-                settings.edit { prefs -> DEVICE_KEYS.forEach { prefs.remove(it) } }
+                settings.edit { prefs ->
+                    DEVICE_KEYS.forEach { prefs.remove(it) }
+                    // Legacy/Android-restored consent in the backed-up store is not valid here.
+                    prefs.remove(LYRICS_ONLINE)
+                }
             }
         }
 

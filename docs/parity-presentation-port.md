@@ -11,11 +11,15 @@ callbacks; the backup coordinator exposes activity and outcomes. Neither present
 private data. Share returns an Android chooser, and delete returns the OS confirmation PendingIntent;
 only a successful ActivityResult for that request triggers removal from the playback queue and refresh.
 
-Online lyrics are disabled by default and the setting does not transfer via backup. The shared
+Online lyrics are disabled by default and consent lives in excluded device_state storage.
+It cannot transfer via manual or settings-only Android backup; an old restored settings value is discarded. The shared
 LyricsViewModel owns the open-screen request and per-view authorization; pass `allowOnline = true`
 only if the user has locally opted in. Always call `hide()` on closure. Embedded and cached lyrics
-remain available offline; no automatic lookup while listening. Metadata reads local indexed URI only.
+remain available offline; no automatic lookup while listening. Metadata reads local indexed URI only. Explicit external VIEW requests are resolved by the trusted
+FileOpener and may play a temporary content grant without library permission. That mode exposes real
+player transport only; it does not add a library item or persist the external queue/history. A newer
+file request cancels an older lookup, and voice search goes through the service's local search command.
 
-Advanced playback commands delegate to the independently integrated PlayerConnection; no presenter
+Advanced playback commands delegate to the independently integrated PlayerConnection (including exact stored playlist slot + expected ID validation); no presenter
 mutates a raw Media3 player. Actual playback and queue deletion/restore, SAF, and metadata require
 device integration tests in addition to the source-derived regressions.

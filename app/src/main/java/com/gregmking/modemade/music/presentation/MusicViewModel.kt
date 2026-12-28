@@ -7,12 +7,14 @@ import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.library.BackupCoordinator
+import com.gregmking.modemade.music.library.FileOpener
 import com.gregmking.modemade.music.library.ImportResult
 import com.gregmking.modemade.music.library.ListeningStats
 import com.gregmking.modemade.music.library.PlaylistImporter
@@ -37,11 +39,13 @@ import com.gregmking.modemade.music.library.model.SongSort
 import com.gregmking.modemade.music.library.model.Sorting
 import com.gregmking.modemade.music.library.scan.ScanState
 import com.gregmking.modemade.music.playback.PlayContext
+import com.gregmking.modemade.music.playback.ExternalAudioAccess
 import com.gregmking.modemade.music.playback.PlayerConnection
 import com.gregmking.modemade.music.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.withContext
@@ -130,6 +134,7 @@ class MusicViewModel @Inject constructor(
     private val playlistImporter: PlaylistImporter,
     private val listeningStats: ListeningStats,
     private val backup: BackupCoordinator,
+    private val fileOpener: FileOpener,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private data class RawLibrary(val tracks: List<SongEntity>, val albums: List<AlbumEntity>, val artists: List<ArtistEntity>, val order: List<SongDetailOrder>)
@@ -311,6 +316,10 @@ class MusicViewModel @Inject constructor(
     fun playPlaylistTrack(id: Long, songId: Long) = withPermission {
         connection.play(PlayContext.Playlist(id), startSongId = songId)
     }
+    fun playPlaylistSlot(id: Long, position: Int, expectedSongId: Long) {
+        if (SmartList.of(id) != null) playPlaylistTrack(id, expectedSongId)
+        else if (id > 0 && position >= 0) withPermission { connection.playPlaylistSlot(id, position, expectedSongId) }
+    }
 
     private val selectedGenre = MutableStateFlow<Long?>(null)
     val genreDetailState: StateFlow<MusicGenreDetailUiState?> =
@@ -472,7 +481,7 @@ class MusicViewModel @Inject constructor(
     fun setLyricsOnline(enabled: Boolean) { viewModelScope.launch { settings.setLyricsOnline(enabled) } }
     fun setNormalization(enabled: Boolean) { viewModelScope.launch { settings.setNormalizeVolume(enabled) } }
     fun setCrossfadeSeconds(seconds: Int) { viewModelScope.launch { settings.setCrossfadeSeconds(seconds) } }
-    fun setSleepTimer(minutes: Int) = withPermission { connection.setSleepTimer(minutes) }
+    fun setSleepTimer(minutes: Int) = withPlaybackAccess { connection.setSleepTimer(minutes) }
 
     // The caller launches SAF document pickers; only the explicitly returned content URI is used.
     val backupActivity = backup.activity
@@ -503,6 +512,37 @@ class MusicViewModel @Inject constructor(
             onResult(failure); return
         }
         action(failure, { result -> _playlistFileBusy.value = false; onResult(result) }, block)
+    }
+
+    // The exported activity supplies an explicit content grant, not a general-purpose URI.
+    // Opening a second file cancels an unfinished resolution of the first.
+    private var openFileJob: Job? = null
+    fun openExternalFile(uri: Uri, declaredMime: String? = null, onResult: (Boolean) -> Unit = {}) {
+        openFileJob?.cancel()
+        openFileJob = viewModelScope.launch {
+            val opened = try {
+                fileOpener.open(uri, declaredMime)
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            if (opened == null) { onResult(false); return@launch }
+            library.refreshPermission()
+            val indexed = opened.song
+            if (indexed != null && library.hasPermission.value) {
+                connection.play(PlayContext.Album(indexed.albumId), startSongId = indexed.id)
+            } else {
+                if (!ExternalAudioAccess.hasReadGrant(context, opened.uri)) {
+                    onResult(false); return@launch
+                }
+                connection.playFile(opened.uri, opened.name, opened.mime)
+            }
+            // Resolver succeeded and a validated playback request was submitted. The actual
+            // service timeline/error state, not this callback, confirms playback.
+            onResult(true)
+        }
+    }
+
+    fun playFromSearch(query: String, extras: Bundle = Bundle.EMPTY) = withPermission {
+        openFileJob?.cancel()
+        connection.playFromSearch(query, extras)
     }
 
     fun lyricsRequest(trackId: Long): LyricsRequest? = trackIndex.value?.get(trackId)?.let {
@@ -599,16 +639,25 @@ class MusicViewModel @Inject constructor(
     fun moveQueue(from: Int, to: Int) = withPermission { connection.moveQueue(from, to) }
     fun playQueueIndex(index: Int) = withPermission { connection.playQueueIndex(index) }
     fun clearUpNext() = withPermission { connection.clearUpNext() }
-    fun togglePlaying() = withPermission { connection.togglePlaying() }
-    fun seekTo(positionMs: Long) = withPermission { connection.seekTo(positionMs) }
-    fun previous() = withPermission { connection.previous() }
-    fun next() = withPermission { connection.next() }
-    fun toggleShuffle() = withPermission { connection.toggleShuffle() }
-    fun cycleRepeat() = withPermission { connection.cycleRepeat() }
-    fun connectPlayback() = withPermission { connection.connect() }
+    fun togglePlaying() = withPlaybackAccess { connection.togglePlaying() }
+    fun seekTo(positionMs: Long) = withPlaybackAccess { connection.seekTo(positionMs) }
+    fun previous() = withPlaybackAccess { connection.previous() }
+    fun next() = withPlaybackAccess { connection.next() }
+    fun toggleShuffle() = withPlaybackAccess { connection.toggleShuffle() }
+    fun cycleRepeat() = withPlaybackAccess { connection.cycleRepeat() }
+    fun connectPlayback() {
+        library.refreshPermission()
+        connection.connect() // the controller itself enforces library permission or a valid external grant
+    }
 
     private companion object {
         val uiConnectionOwners = UiConnectionOwners()
+    }
+
+    private inline fun withPlaybackAccess(action: () -> Unit) {
+        library.refreshPermission()
+        if (library.hasPermission.value || playbackState.value.externalPlaying) action()
+        else connection.permissionLost()
     }
 
     private inline fun withPermission(action: () -> Unit) {
