@@ -65,6 +65,7 @@ internal fun MusicSongToolsPanel(
                     AppListRow(list.name,groupPosition = GroupPosition(i,lists.size),onClick = {
                         actions.addPlaylistTracks(list.id,listOf(track.id)) { count ->
                             onMessage(if (count == null) resources.getString(R.string.ui_parity_operation_failed)
+                                else if (count == 0) resources.getString(R.string.ui_parity_already_in,list.name)
                                 else resources.getQuantityString(R.plurals.ui_parity_added_tracks,count,count))
                         }
                         onDismiss()
@@ -105,7 +106,7 @@ internal fun MusicSongToolsPanel(
                     AppListRow(stringResource(R.string.ui_parity_go_artist),leading = { AppSymbol(UiSymbol.Artists) },
                         onClick = { onDismiss(); goArtist(track.artistId) })
                     AppListRow(stringResource(R.string.ui_parity_song_info),leading = { AppSymbol(UiSymbol.Info) },onClick = { screen = "info" })
-                    AppListRow(stringResource(R.string.ui_parity_share_track),enabled = !busy,onClick = {
+                    AppListRow(stringResource(R.string.ui_parity_share_track),leading = { AppSymbol(UiSymbol.Share) },enabled = !busy,onClick = {
                         busy = true
                         scope.launch {
                             val intent = actions.shareTrack(track.id)
@@ -115,7 +116,7 @@ internal fun MusicSongToolsPanel(
                             if (ok) onDismiss() else onMessage(resources.getString(R.string.ui_parity_share_failed))
                         }
                     })
-                    AppListRow(stringResource(R.string.ui_parity_delete_track),enabled = !busy,onClick = { screen = "delete" })
+                    AppListRow(stringResource(R.string.ui_parity_delete_track),leading = { AppSymbol(UiSymbol.Delete) },enabled = !busy,onClick = { screen = "delete" })
                 }
             }
         }

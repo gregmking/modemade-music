@@ -1,5 +1,8 @@
 package com.gregmking.modemade.music.ui.parity
 
+import java.time.temporal.WeekFields
+import java.time.LocalTime
+import android.text.format.DateFormat
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.res.pluralStringResource
@@ -75,30 +78,23 @@ internal fun MusicStatisticsScreen(
     val bySong = remember(library.tracks) { library.tracks.associateBy { it.id } }
     val artistIds = remember(library.artists) { library.artists.mapTo(HashSet()) { it.id } }
     val albumIds = remember(library.albums) { library.albums.mapTo(HashSet()) { it.id } }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp,8.dp,16.dp,24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") {
             PlatformMusicHeading(stringResource(R.string.ui_parity_listening),null)
             AppChoice(listOf(Choice(stringResource(R.string.ui_parity_week)), Choice(stringResource(R.string.ui_parity_month)),
                 Choice(stringResource(R.string.ui_parity_year)), Choice(stringResource(R.string.ui_parity_all_time))),
                 state.period.ordinal,{ actions.selectStatsPeriod(StatsPeriod.entries[it]) })
         }
-        if (state.years.isNotEmpty()) item("recap") {
-            PlatformMusicSection(stringResource(R.string.ui_parity_recap))
-            AppListGroup {
-                state.years.forEachIndexed { i,year ->
-                    AppListRow(stringResource(R.string.ui_parity_recap_year,year),
-                        subtitle = if (year == state.recapReadyYear) stringResource(R.string.ui_parity_recap_ready,year) else null,
-                        leading = { AppSymbol(UiSymbol.History) },trailing = { AppSymbol(UiSymbol.ChevronRight) },
-                        groupPosition = GroupPosition(i,state.years.size),onClick = { openRecap(year) })
-                }
-            }
-        }
+        // A finished year is news; otherwise the figures asked for come first.
+        val ready = state.recapReadyYear != null
+        if (state.years.isNotEmpty() && ready) item("recap") { RecapLinks(state,openRecap) }
         when {
             summary == null -> item("loading") { AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_loading)) }
             summary.isEmpty -> item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_no_listening),
                 detail = stringResource(R.string.ui_parity_listening_private)) }
             else -> {
                 item("totals") { ListeningTotals(summary) }
+                if (state.years.isNotEmpty() && !ready) item("recap") { RecapLinks(state,openRecap) }
                 if (summary.topSongs.isNotEmpty()) {
                     item("songs-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_top_songs)) }
                     itemsIndexed(summary.topSongs,key = { i,song -> "top-song-${song.songId}-$i" }) { i,song ->
@@ -132,11 +128,24 @@ internal fun MusicStatisticsScreen(
                         PlatformMusicRowGap(i,summary.topAlbums.size)
                     }
                 }
-                item("patterns") { ListeningPatterns(summary) }
+                item("patterns") { ListeningPatterns(summary, newArtists = state.period != StatsPeriod.AllTime) }
             }
         }
         item("privacy") {
             AppText(stringResource(R.string.ui_parity_listening_private),Modifier.padding(vertical = 16.dp),TextRole.Caption,TextTone.Secondary)
+        }
+    }
+}
+
+@Composable
+private fun RecapLinks(state: MusicStatisticsUiState, openRecap: (Int)->Unit) {
+    PlatformMusicSection(stringResource(R.string.ui_parity_recap))
+    AppListGroup {
+        state.years.forEachIndexed { i,year ->
+            AppListRow(stringResource(R.string.ui_parity_recap_year,year),
+                subtitle = if (year == state.recapReadyYear) stringResource(R.string.ui_parity_recap_ready,year) else null,
+                leading = { AppSymbol(UiSymbol.History) },trailing = { AppSymbol(UiSymbol.ChevronRight) },
+                groupPosition = GroupPosition(i,state.years.size),onClick = { openRecap(year) })
         }
     }
 }
@@ -168,9 +177,12 @@ private fun Metric(value: String,label: String,modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ListeningPatterns(summary: ListeningSummary) {
+private fun ListeningPatterns(summary: ListeningSummary, newArtists: Boolean = true) {
     val p = summary.patterns
     val locale = LocalResources.current.configuration.locales[0]
+    val context = LocalContext.current
+    val hours = remember(context,locale) { hourFormat(locale,DateFormat.is24HourFormat(context)) }
+    val week = remember(locale) { weekFrom(WeekFields.of(locale).firstDayOfWeek) }
     PlatformMusicSection(stringResource(R.string.ui_parity_listening_patterns))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AppSurface(Modifier.fillMaxWidth()) {
@@ -178,7 +190,8 @@ private fun ListeningPatterns(summary: ListeningSummary) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Metric(p.activeDays.toString(),stringResource(R.string.ui_parity_active_days),Modifier.weight(1f))
                     Metric(p.longestStreak.toString(),stringResource(R.string.ui_parity_streak),Modifier.weight(1f))
-                    Metric(summary.newArtists.toString(),stringResource(R.string.ui_parity_new_artists),Modifier.weight(1f))
+                    // Over all time, every artist was new.
+                    if (newArtists) Metric(summary.newArtists.toString(),stringResource(R.string.ui_parity_new_artists),Modifier.weight(1f))
                 }
                 p.busiestDay?.let {
                     AppText(stringResource(R.string.ui_parity_busiest_day,it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)),
@@ -187,10 +200,10 @@ private fun ListeningPatterns(summary: ListeningSummary) {
             }
         }
         StatsBars(stringResource(R.string.ui_parity_by_hour),p.byHour,
-            listOf("00","06","12","18","23"),
-            p.peakHour?.let { hour -> stringResource(R.string.ui_parity_peak_hour,hour,playedMinutes(p.byHour[hour])) })
-        StatsBars(stringResource(R.string.ui_parity_by_day),p.byWeekday,
-            DayOfWeek.values().map { it.getDisplayName(TextStyle.SHORT,locale) },
+            listOf(0,6,12,18,23).map { hours.format(LocalTime.of(it,0)) },
+            p.peakHour?.let { hour -> stringResource(R.string.ui_parity_peak_hour,hours.format(LocalTime.of(hour,0)),playedMinutes(p.byHour[hour])) })
+        StatsBars(stringResource(R.string.ui_parity_by_day),week.map { p.byWeekday[it.ordinal] },
+            week.map { it.getDisplayName(TextStyle.SHORT,locale) },
             p.byWeekday.indices.maxByOrNull { p.byWeekday[it] }?.takeIf { p.byWeekday[it] > 0 }?.let { i ->
                 stringResource(R.string.ui_parity_peak_day,DayOfWeek.values()[i].getDisplayName(TextStyle.FULL,locale),playedMinutes(p.byWeekday[i]))
             })
@@ -199,6 +212,11 @@ private fun ListeningPatterns(summary: ListeningSummary) {
             p.peakMonth?.let { month -> stringResource(R.string.ui_parity_peak_month,Month.of(month).getDisplayName(TextStyle.FULL,locale),playedMinutes(p.byMonth[month-1])) })
     }
 }
+
+internal fun hourFormat(locale: Locale,is24Hour: Boolean): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale,if (is24Hour) "HH" else "ha"),locale)
+
+internal fun weekFrom(first: DayOfWeek): List<DayOfWeek> = List(7) { first.plus(it.toLong()) }
 
 /** Charts use the same real time buckets in both skins; palette, typography and surfaces belong to the skin. */
 @Composable
@@ -266,7 +284,7 @@ internal fun MusicRecapScreen(
     } }
     val storyTap:(Int)->Unit=remember(advanceStory) { { delta -> advanceStory(delta,false) } }
     BackHandler(pager.currentPage>0) { advanceStory(-1,false) }
-    Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(bottom = LocalDockPadding.current).padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppText(stringResource(R.string.ui_parity_recap_year,requestedYear),role = TextRole.Display,modifier = Modifier.semantics { heading() })
         AppText(stringResource(R.string.ui_parity_recap_page,pager.currentPage+1,pager.pageCount),role = TextRole.Numeric,tone = TextTone.Secondary)
         HorizontalPager(pager,Modifier.weight(1f).fillMaxWidth()) { pageIndex ->

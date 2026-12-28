@@ -63,6 +63,9 @@
     <string name="ui_music_folders_intro">Choose which folders to include in your music library.</string>
     <string name="ui_music_folders_empty">No audio folders found</string>
     <string name="ui_music_folders_empty_detail">Add music to your device, then refresh the folders.</string>
+    <string name="ui_music_folders_choose_one">Choose at least one folder with songs in it.</string>
+    <plurals name="ui_music_songs_chosen"><item quantity="one">%d song chosen</item><item quantity="other">%d songs chosen</item></plurals>
+    <string name="ui_music_open_source">Open what’s playing from</string>
     <string name="ui_music_continue">Continue</string>
     <string name="ui_music_refresh">Refresh</string>
     <string name="ui_music_rescan">Rescan music</string>

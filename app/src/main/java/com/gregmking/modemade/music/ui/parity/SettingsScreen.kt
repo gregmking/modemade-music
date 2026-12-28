@@ -1,5 +1,6 @@
 package com.gregmking.modemade.music.ui.parity
 
+import com.gregmking.modemade.music.ui.musicPagePadding
 import android.content.ActivityNotFoundException
 import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,7 +46,7 @@ internal fun MusicSettingsScreen(
     val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !actions.restore(uri)) onMessage(resources.getString(R.string.ui_parity_backup_busy))
     }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp,8.dp,16.dp,24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") { PlatformMusicHeading(stringResource(R.string.ui_parity_settings),null) }
         item("appearance") {
             MusicThemePreferences(com.gregmking.modemade.design.api.ThemeMode.valueOf(settings.themeMode.name),

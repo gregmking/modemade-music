@@ -2,6 +2,14 @@
 
 package com.gregmking.modemade.music.ui.parity
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.semantics.maxTextLength
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.KeyboardOptions
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -72,7 +80,7 @@ internal fun MusicCollectionsScreen(
     }
     val smart = collections.playlists.filter { it.smart != null }
     val own = collections.playlists.filter { it.smart == null }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
         item("header") {
             PlatformMusicHeading(stringResource(R.string.ui_music_library),
                 pluralStringResource(R.plurals.ui_parity_playlist_count, own.size, own.size))
@@ -224,7 +232,7 @@ internal fun MusicPlaylistDetailScreen(
             else { busy = false; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
         }
     }
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp,8.dp,16.dp,24.dp)) {
+    MusicSwipeList(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
         item("hero") {
             PlatformMusicDetailHero(detail.name, pluralStringResource(R.plurals.ui_music_track_count,rows.size,rows.size),
                 rows.firstOrNull()?.track?.artworkPath, mediaTime(rows.sumOf { it.track.durationMs }),
@@ -307,7 +315,7 @@ internal fun MusicPlaylistDetailScreen(
 
 @Composable
 internal fun MusicGenresScreen(state: MusicCollectionsUiState, openGenre: (Long) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp,8.dp,16.dp,24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") { PlatformMusicHeading(stringResource(R.string.ui_parity_genres),
             pluralStringResource(R.plurals.ui_parity_genre_count,state.genres.size,state.genres.size)) }
         if (state.loading) item("loading") { AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_loading)) }
@@ -338,7 +346,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
     val folder = detail?.takeIf { it.path == path }
     if (folder == null) { AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_loading)); return }
     val count = folder.tracks.size + folder.folders.sumOf { it.trackCount }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp,8.dp,16.dp,24.dp)) {
+    MusicSwipeList(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") {
             PlatformMusicHeading(folder.name.ifBlank { stringResource(R.string.ui_parity_folders_browse) },
                 pluralStringResource(R.plurals.ui_music_track_count,count,count))
@@ -370,7 +378,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
 @Composable
 internal fun CollectionDetail(title: String, tracks: List<MusicTrackUi>, library: MusicLibraryUiState, playback: PlaybackState,
     basic: MusicActions, playAll: (Boolean)->Unit, queueAll: ()->Unit, playTrack: (MusicTrackUi)->Unit, onMoreTrack: (MusicTrackUi, ()->Unit)->Unit) {
-    LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp,8.dp,16.dp,24.dp)) {
+    MusicSwipeList(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("hero") {
             PlatformMusicDetailHero(title,pluralStringResource(R.plurals.ui_music_track_count,tracks.size,tracks.size),
                 tracks.firstOrNull()?.artworkPath,mediaTime(tracks.sumOf { it.durationMs }),
@@ -430,15 +438,25 @@ private fun CollectionTextField(value: String, update: (String)->Unit, label: St
         })
 }
 
+private const val MAX_NAME = 200
+
 @Composable
 internal fun MusicNameDialog(title: String, initial: String, confirm: String, close: ()->Unit, submit: (String)->Unit) {
-    var name by rememberSaveable(initial) { mutableStateOf(initial) }
+    // Everything selected, so typing replaces the old name.
+    val field = rememberTextFieldState(initial,TextRange(0,initial.length))
+    val name = field.text.toString().trim()
+    val focus = remember { FocusRequester() }
+    val done = { if (name.isNotEmpty()) submit(name.take(MAX_NAME)) }
     Dialog(onDismissRequest = close) {
         AppSurface(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppText(title,Modifier.semantics { heading() },TextRole.Headline)
-                CollectionTextField(name,{ name = it.take(200) },stringResource(R.string.ui_parity_playlist_name))
-                AppActionPair(LabeledAction(confirm,{ submit(name.trim()) },name.isNotBlank()),
+                AppTextField(field,stringResource(R.string.ui_parity_playlist_name),Modifier.focusRequester(focus)
+                    .semantics { maxTextLength = MAX_NAME },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences,imeAction = ImeAction.Done),
+                    onKeyboardAction = done)
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                AppActionPair(LabeledAction(confirm,done,name.isNotEmpty()),
                     LabeledAction(stringResource(R.string.ui_parity_cancel),close))
             }
         }
