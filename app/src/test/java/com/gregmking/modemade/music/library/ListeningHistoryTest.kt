@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gregmking.modemade.music.library.db.PlayEntity
 import com.gregmking.modemade.music.library.db.MusicDatabase
 import com.gregmking.modemade.music.library.db.SongEntity
+import com.gregmking.modemade.music.library.model.SongKeys
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -74,8 +75,12 @@ class ListeningHistoryTest {
         val short = song(70, "Moved/", "short.flac", "Moth", 200_000)
         val long = song(80, "Moved/", "long.flac", "Moth", 240_000)
         val match = SongMatcher(listOf(short, long))
-        // Exact path is authoritative even if the tags or length have since changed.
-        assertEquals(70L, match(entry(1, "Different title", "moved/short.flac", 240_000)))
+        // An exact *volume-qualified* path is authoritative even if tags/length have changed.
+        val primary = short.copy(uri = "content://media/external_primary/audio/media/70")
+        val qualified = SongKeys.path(primary.relativePath, primary.fileName, primary.uri)
+        assertEquals(70L, SongMatcher(listOf(primary, long))(entry(1, "Different title", qualified, 240_000)))
+        // A historical relative path alone cannot identify which volume provided the file.
+        assertTrue(SongMatcher(listOf(primary))(entry(1, "Different title", "moved/short.flac", 240_000)) < 0)
         // A legacy history without a length can still match unique names, not duplicate ones.
         assertTrue(match(entry(1, "Moth", "music/old.flac", null)) < 0)
         assertEquals(70L, SongMatcher(listOf(short))(entry(1, "Moth", "music/old.flac", null)))
@@ -96,5 +101,23 @@ class ListeningHistoryTest {
         assertTrue(first < 0 && second < 0)
         assertTrue(first != second)
         assertEquals(first, match("MUSIC/ALBUM/01.FLAC", "Untitled", "Juniper Vale", "Paper Lanterns"))
+    }
+
+    @Test fun qualifiedMissingCardPathIsNotRestoredOntoIdenticalPrimaryCopy() {
+        val primary = song(70, "Music/", "a.flac", "Lanternlight").copy(uri = "content://media/external_primary/audio/media/70")
+        val cardPath = SongKeys.path("Music/", "a.flac", "content://media/abcd-1234/audio/media/1")
+        val absent = entry(1, "Lanternlight", cardPath)
+        assertTrue(SongMatcher(listOf(primary))(absent) < 0)
+        val card = primary.copy(id = 80, uri = "content://media/abcd-1234/audio/media/80")
+        assertEquals(80L, SongMatcher(listOf(primary, card))(absent))
+    }
+
+    @Test fun legacyRelativePathNeedsUnambiguousCompatibleMetadata() {
+        val primary = song(70, "Music/", "a.flac", "Primary recording").copy(uri = "content://media/external_primary/audio/media/70")
+        val card = song(80, "Music/", "a.flac", "Card recording").copy(uri = "content://media/abcd-1234/audio/media/80")
+        val match = SongMatcher(listOf(primary, card))
+        assertEquals(80L, match(entry(1, "Card recording", "music/a.flac")))
+        assertTrue(SongMatcher(listOf(primary))(entry(1, "Card recording", "music/a.flac")) < 0)
+        assertTrue(match("music/a.flac", null, null, null) < 0)
     }
 }

@@ -8,6 +8,7 @@ import com.gregmking.modemade.music.settings.ThemeMode
 import com.gregmking.modemade.music.library.db.FolderEntity
 import com.gregmking.modemade.music.library.db.LikedEntity
 import com.gregmking.modemade.music.library.db.PlayEntity
+import com.gregmking.modemade.music.library.db.PlaylistEntity
 import com.gregmking.modemade.music.library.db.MusicDatabase
 import com.gregmking.modemade.music.library.db.SongEntity
 import com.gregmking.modemade.music.library.db.SongKeyEntity
@@ -63,8 +64,8 @@ class BackupTest {
             db.userData().upsertKeys(
                 songs.map {
                     SongKeyEntity(
-                        it.id, SongKeys.path(it.relativePath, it.fileName),
-                        SongKeys.tags(it.relativePath, it.title, it.artist, it.album, it.durationMs),
+                        it.id, SongKeys.path(it.relativePath, it.fileName, it.uri),
+                        SongKeys.tags(it.relativePath, it.title, it.artist, it.album, it.durationMs, it.uri),
                     )
                 },
             )
@@ -293,5 +294,36 @@ class BackupTest {
             BackupFile.writeBounded(out, decoded, 20, 10)
         }.exceptionOrNull() is java.io.IOException)
         assertTrue(out.size() <= 20)
+    }
+
+    @Test fun backupOfCardSongWaitsForItsOwnVolumeAndRemainsIdempotent() = runBlocking {
+        val source = Phone("card-source")
+        val primary = song(1, "same.flac", "Primary recording").copy(uri = "content://media/external_primary/audio/media/1")
+        val card = song(2, "same.flac", "Card recording").copy(uri = "content://media/abcd-1234/audio/media/2")
+        source.scan(primary, card)
+        source.db.userData().like(LikedEntity(2, 100))
+        val list = source.db.userData().insertPlaylist(PlaylistEntity(name = "Card mix", createdAt = 1, updatedAt = 2))
+        source.db.userData().insertPlaylistSongs(listOf(com.gregmking.modemade.music.library.db.PlaylistSongEntity(list, 0, 2)))
+        source.db.userData().insertPlay(PlayEntity(songId = 2, playedAt = 3, title = card.title, artist = card.artist,
+            album = card.album, albumArtist = card.artist, durationMs = card.durationMs))
+        val file = roundTrip(source.backup.collect())
+        assertEquals("abcd-1234", SongKeys.volumeOf(file.likes.single().song.path!!))
+
+        val target = Phone("card-target")
+        target.scan(primary.copy(id = 71, uri = "content://media/external_primary/audio/media/71"))
+        target.backup.restore(file)
+        val dao = target.db.userData()
+        val unresolved = dao.likedIds().single()
+        assertTrue(unresolved < 0)
+        val playlist = dao.allPlaylists().single()
+        assertEquals(listOf(unresolved), dao.playlistSongIds(playlist.id))
+        assertEquals(listOf(unresolved), dao.allPlays().map { it.songId })
+        assertEquals(RestoreResult(0, 0, 0, false, emptyList()), target.backup.restore(file))
+
+        target.scan(card.copy(id = 72, uri = "content://media/ABCD-1234/audio/media/72"))
+        assertEquals(listOf(72L), dao.likedIds())
+        assertEquals(listOf(72L), dao.playlistSongIds(playlist.id))
+        assertEquals(listOf(72L), dao.allPlays().map { it.songId })
+        assertEquals(RestoreResult(0, 0, 0, false, emptyList()), target.backup.restore(file))
     }
 }

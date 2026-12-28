@@ -15,6 +15,7 @@ import com.gregmking.modemade.music.library.db.PlaylistSongEntity
 import com.gregmking.modemade.music.library.db.MusicDatabase
 import com.gregmking.modemade.music.library.db.SongKeyEntity
 import com.gregmking.modemade.music.library.model.SongKeys
+import com.gregmking.modemade.music.library.scan.upgradeLiveSongKeys
 import com.gregmking.modemade.music.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -373,6 +374,7 @@ class Backup @Inject constructor(
     /** Everything a backup holds, read in one transaction so the parts agree. */
     internal suspend fun collect(): BackupContents {
         val (likes, playlists, plays, folders) = db.withTransaction {
+            upgradeLiveSongKeys(db)
             val likes = dao.likesForBackup().map { LikeEntry(it.at, ref(it)) }
             val places = dao.playlistSongsForBackup().groupBy { it.listId }
             val playlists = dao.allPlaylists().map { p ->
@@ -417,15 +419,40 @@ class Backup @Inject constructor(
      */
     internal suspend fun restore(b: BackupContents): RestoreResult {
         val result = db.withTransaction {
-            val match = SongMatcher(db.songs().getAll())
+            upgradeLiveSongKeys(db)
+            val match = SongMatcher(db.songs().getAll(), dao.allKeys().associateBy { it.songId })
             // Keep an established but missing song's exact path under its own id until a
             // scan can relink it. Re-importing when a names/length match becomes unique must
             // not create a second like or playlist while the old reference remains orphaned.
-            val known = dao.orphanKeys().groupBy { it.pathKey }
+            val orphans = dao.orphanKeys()
+            val known = orphans.groupBy { it.pathKey }
+            val knownLegacy = orphans.groupBy { SongKeys.unqualified(it.pathKey) }
             val keys = HashMap<Long, SongKeyEntity>()
+            val upgrades = HashMap<Long, SongKeyEntity>()
             fun idOf(s: SongRef): Long {
                 val normPath = s.path?.takeIf { it.isNotBlank() }?.lowercase(Locale.ROOT)
-                normPath?.let { known[it]?.singleOrNull() }?.let { return it.songId }
+                normPath?.let { path ->
+                    known[path]?.singleOrNull()?.let { return it.songId }
+                    // A selected legacy file may refer to a previously volume-qualified
+                    // orphan. Reuse only a unique same-folder metadata match; never merge
+                    // two distinct known volumes or a path-only legacy reference.
+                    val volume = SongKeys.volumeOf(path)
+                    val expected = keyOf(0, s, path).tagKey
+                    if (expected.isNotBlank()) {
+                        val compatible = knownLegacy[SongKeys.unqualified(path)].orEmpty()
+                            .map { upgrades[it.songId] ?: it }.filter { old ->
+                            val oldVolume = SongKeys.volumeOf(old.pathKey)
+                            (volume == null || oldVolume == null || volume == oldVolume) &&
+                                SongKeys.unqualified(old.tagKey) == SongKeys.unqualified(expected)
+                        }.singleOrNull()
+                        if (compatible != null) {
+                            if (volume != null && SongKeys.volumeOf(compatible.pathKey) == null) {
+                                upgrades[compatible.songId] = keyOf(compatible.songId, s, path)
+                            }
+                            return compatible.songId
+                        }
+                    }
+                }
                 val found = match(s.path, s.title, s.artist, s.album, s.durationMs)
                 if (found >= 0 || normPath == null) return found
                 val existing = keys[found]
@@ -456,6 +483,7 @@ class Backup @Inject constructor(
             }
 
             dao.addKeys(keys.values.toList())
+            dao.upsertKeys(upgrades.values.toList())
             val folders = db.folders().getAll().associate { it.path to it.enabled }
             val folderChanges = b.folders.filter { f -> folders[f.path]?.let { it != f.enabled } == true }
             RestoreResult(likes.size, playlists, plays, settings = b.settings.isNotEmpty(), folderChanges)
@@ -468,9 +496,10 @@ class Backup @Inject constructor(
 
     /** How the next scan recognises a song that isn't here yet: its path, and its names in that folder. */
     private fun keyOf(id: Long, s: SongRef, path: String): SongKeyEntity {
-        val folder = path.substringBeforeLast('/', "")
+        val folder = SongKeys.unqualified(path).substringBeforeLast('/', "")
         val tags = if (s.title == null) "" else
-            SongKeys.tags(folder, s.title, s.artist.orEmpty(), s.album.orEmpty(), s.durationMs ?: 0)
+            SongKeys.qualify(SongKeys.tags(folder, s.title, s.artist.orEmpty(), s.album.orEmpty(), s.durationMs ?: 0),
+                SongKeys.volumeOf(path))
         return SongKeyEntity(id, path, tags)
     }
 }

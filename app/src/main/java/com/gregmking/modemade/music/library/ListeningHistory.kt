@@ -7,6 +7,7 @@ import androidx.room.withTransaction
 import com.gregmking.modemade.music.library.db.PlayEntity
 import com.gregmking.modemade.music.library.db.MusicDatabase
 import com.gregmking.modemade.music.library.db.SongEntity
+import com.gregmking.modemade.music.library.db.SongKeyEntity
 import com.gregmking.modemade.music.library.model.SongKeys
 import com.gregmking.modemade.music.library.model.TagNormalizer
 import java.util.Locale
@@ -91,7 +92,7 @@ class ListeningHistory @Inject constructor(
         resolveId: ((HistoryEntry) -> Long)? = null,
     ): Int = db.withTransaction {
         val have = dao.allPlays().mapTo(HashSet()) { sameListen(it.playedAt, it.title) }
-        val idOf = resolveId ?: SongMatcher(db.songs().getAll()).let { match -> { e: HistoryEntry -> match(e) } }
+        val idOf = resolveId ?: SongMatcher(db.songs().getAll(), dao.allKeys().associateBy { it.songId }).let { match -> { e: HistoryEntry -> match(e) } }
         val adding = entries
             .filter { have.add(sameListen(it.playedAt, it.title)) }
             .map { e ->
@@ -119,8 +120,13 @@ class ListeningHistory @Inject constructor(
  * artist, album and length when known. A missing or ambiguous song gets an id of its own below
  * zero, so it's still told apart from other songs in stats and never mistaken for a MediaStore id.
  */
-internal class SongMatcher(songs: List<SongEntity>) {
-    private val byPath = songs.associateBy({ SongKeys.path(it.relativePath, it.fileName) }, { it.id })
+internal class SongMatcher(songs: List<SongEntity>, keys: Map<Long, SongKeyEntity> = emptyMap()) {
+    private val paths = songs.associate { song ->
+        val volume = SongKeys.volume(song.uri) ?: keys[song.id]?.pathKey?.let(SongKeys::volumeOf)
+        song.id to SongKeys.qualify(SongKeys.path(song.relativePath, song.fileName), volume)
+    }
+    private val byQualifiedPath = songs.groupBy { paths.getValue(it.id) }
+    private val byLegacyPath = songs.groupBy { SongKeys.unqualified(paths.getValue(it.id)) }
     private val byNames = songs.groupBy { names(it.title, it.artist, it.album) }
 
     operator fun invoke(e: HistoryEntry): Long = invoke(e.path, e.title, e.artist, e.album, e.durationMs)
@@ -133,11 +139,27 @@ internal class SongMatcher(songs: List<SongEntity>) {
      */
     operator fun invoke(path: String?, title: String?, artist: String?, album: String?, durationMs: Long? = null): Long {
         val normPath = path?.takeIf { it.isNotBlank() }?.lowercase(Locale.ROOT)
-        normPath?.let(byPath::get)?.let { return it }
+        val volume = normPath?.let(SongKeys::volumeOf)
+        val exact = normPath?.let { path ->
+            (if (volume != null) byQualifiedPath[path] else byLegacyPath[path]).orEmpty()
+        }.orEmpty()
+        // Exact path is authoritative only when its physical volume is actually identified.
+        if (volume != null) exact.singleOrNull()?.let { return it.id }
+
         val hasNames = !title.isNullOrBlank() || !artist.isNullOrBlank() || !album.isNullOrBlank()
-        val names = names(title.orEmpty(), artist.orEmpty(), album.orEmpty())
-        if (hasNames) matchingVersion(byNames[names].orEmpty(), durationMs)?.let { return it.id }
-        val key = if (normPath != null) "path:$normPath" else "names:$names"
+        val nameKey = names(title.orEmpty(), artist.orEmpty(), album.orEmpty())
+        if (hasNames) {
+            matchingVersion(exact.filter { names(it.title, it.artist, it.album) == nameKey }, durationMs)
+                ?.let { return it.id }
+            val elsewhere = byNames[nameKey].orEmpty().filter { song ->
+                // A qualified path's look-alike on another volume can be a separate copy
+                // while the original card is absent. Do not fall back to that same path.
+                volume == null || SongKeys.unqualified(paths.getValue(song.id)) != normPath?.let(SongKeys::unqualified) ||
+                    SongKeys.volumeOf(paths.getValue(song.id)) == volume
+            }
+            matchingVersion(elsewhere, durationMs)?.let { return it.id }
+        }
+        val key = if (normPath != null) "path:$normPath" else "names:$nameKey"
         return -(TagNormalizer.stableId(key) and Long.MAX_VALUE) - 1
     }
 
