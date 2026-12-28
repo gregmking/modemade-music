@@ -14,6 +14,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.di.ApplicationScope
+import com.gregmking.modemade.music.settings.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,7 @@ import javax.inject.Singleton
 class PlayerConnection @Inject constructor(
     @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope,
+    private val settings: SettingsRepository,
 ) {
     private val controller = MutableStateFlow<MediaController?>(null)
     val player: StateFlow<Player?> = controller.asStateFlow()
@@ -197,6 +199,10 @@ class PlayerConnection @Inject constructor(
             canPrevious = found.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) && index >= 0,
             canNext = found.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT) && found.hasNextMediaItem(),
             contextLabel = label,
+            sleepTimer = SessionExtras.sleepTimer(found.sessionExtras),
+            audioSessionId = SessionExtras.audioSession(found.sessionExtras),
+            normalizationEnabled = found.sessionExtras.getBoolean(PlaybackService.NORMALIZATION_EXTRA),
+            crossfadeSeconds = found.sessionExtras.getInt(PlaybackService.CROSSFADE_EXTRA),
             error = found.sessionExtras.getString(PlaybackService.ERROR_EXTRA)
                 ?: found.playerError?.let { context.getString(R.string.music_playback_failed) },
         )
@@ -235,4 +241,9 @@ class PlayerConnection @Inject constructor(
     fun cycleRepeat() = send(Commands.CYCLE_REPEAT)
     fun playQueueIndex(index: Int) = send(Commands.PLAY_QUEUE_INDEX, Bundle().apply { putInt("index", index) })
     fun moveQueue(from: Int, to: Int) = send(Commands.MOVE_IN_QUEUE, QueueArgs.bundle(from, to))
+    fun removeSong(id: Long) = send(Commands.REMOVE_SONG, Bundle().apply { putLong("songId", id) })
+    fun setSleepTimer(minutes: Int) = send(Commands.SET_SLEEP_TIMER, SleepArgs.bundle(minutes))
+    fun audioSession(): Int = state.value.audioSessionId
+    fun setNormalization(enabled: Boolean) { scope.launch { settings.setNormalizeVolume(enabled) } }
+    fun setCrossfadeSeconds(seconds: Int) { scope.launch { settings.setCrossfadeSeconds(seconds) } }
 }

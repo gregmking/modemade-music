@@ -29,6 +29,10 @@ data class PlaybackState(
     val canNext: Boolean = false,
     val contextLabel: String? = null,
     val error: String? = null,
+    val sleepTimer: SleepTimer = SleepTimer.OFF,
+    val audioSessionId: Int = 0,
+    val normalizationEnabled: Boolean = false,
+    val crossfadeSeconds: Int = 0,
 ) {
     val current: PlaybackTrack? get() = queue.getOrNull(currentIndex)
 }

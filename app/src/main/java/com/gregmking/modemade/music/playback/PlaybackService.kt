@@ -3,6 +3,9 @@
 package com.gregmking.modemade.music.playback
 
 import android.Manifest
+import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,6 +16,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -22,8 +28,19 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.gregmking.modemade.music.MainActivity
 import com.gregmking.modemade.music.R
+import com.gregmking.modemade.music.di.ApplicationScope
+import com.gregmking.modemade.music.library.UserDataRepository
+import com.gregmking.modemade.music.settings.SettingsRepository
+import com.gregmking.modemade.music.playback.loudness.AlbumTrack
+import com.gregmking.modemade.music.playback.loudness.LoudnessStore
+import com.gregmking.modemade.music.playback.loudness.LoudnessAnalyzer
+import com.gregmking.modemade.music.playback.loudness.ReplayGainReader
+import com.gregmking.modemade.music.playback.loudness.NormalizationProcessor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,6 +64,12 @@ import kotlin.random.Random
 class PlaybackService : MediaSessionService() {
     @Inject lateinit var queues: QueueBuilder
     @Inject lateinit var store: QueueStore
+    @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var userData: UserDataRepository
+    @Inject lateinit var loudness: LoudnessStore
+    @Inject lateinit var analyzer: LoudnessAnalyzer
+    @Inject lateinit var replayGain: ReplayGainReader
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
     private lateinit var player: ExoPlayer
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -61,30 +84,79 @@ class PlaybackService : MediaSessionService() {
     private var applyingOrder = false
     private var recovering = false
     private var error: String? = null
+    private lateinit var crossfader: Crossfader
+    private val measurer by lazy { UpcomingMeasurer(scope, loudness, analyzer, replayGain) }
+    private val listen = ListenCounter()
+    private var listenClock: Long? = null
+    private var listenDuration = 0L
+    private var listenRow: Deferred<Long?>? = null
+    private var listening: Job? = null
+    private var sleepTimer = SleepTimer.OFF
+    private var sleeping: Job? = null
+    private var sleepFading = false
+    private var sleepGeneration = 0L
+    private var announcedSession = C.AUDIO_SESSION_ID_UNSET
+    private var destroying = false
+    private val normalizationReady = CompletableDeferred<Unit>()
+    private val crossfadeReady = CompletableDeferred<Unit>()
 
     override fun onCreate() {
         super.onCreate()
-        player = ExoPlayer.Builder(this)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
-            .build()
+        player = newPlayer(main = true)
         player.addListener(listener)
+        crossfader = Crossfader(
+            initial = player, scope = scope, newPlayer = { newPlayer(main = false) },
+            allowed = { loudness.albumInOrder == null && !sleepTimer.endOfSong && !sleepFading },
+            handOver = ::handOver,
+        )
+        crossfader.start()
         val open = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java).setAction("com.gregmking.modemade.music.OPEN_NOW_PLAYING")
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setCallback(Callback()).setSessionActivity(open).build()
+        announceAudioSession()
+        publishExtras()
+        scope.launch {
+            try {
+                settings.crossfadeSeconds.collect {
+                    crossfader.fadeMs = it * 1_000L
+                    crossfadeReady.complete(Unit)
+                    publishExtras()
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { Log.w("MusicPlayback", "Couldn't read crossfade preference") }
+            finally { crossfadeReady.complete(Unit) }
+        }
+        scope.launch {
+            try {
+                loudness.load()
+                settings.normalizeVolume.collect { enabled ->
+                    loudness.enabled = enabled
+                    normalizationReady.complete(Unit)
+                    measureUpcoming()
+                    publishExtras()
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { Log.w("MusicPlayback", "Couldn't read normalization preference") }
+            finally { normalizationReady.complete(Unit) }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        destroying = true
+        player.removeListener(listener)
         saving?.cancel()
         positionSaving?.cancel()
+        listening?.cancel()
+        timeListen()
+        saveListen()
+        sleeping?.cancel()
+        crossfader.release()
+        if (announcedSession != C.AUDIO_SESSION_ID_UNSET) Equalizer.announce(this, announcedSession, open = false)
         if (touched) persistNow()
-        player.removeListener(listener)
         session?.release()
         session = null
         player.release()
@@ -98,7 +170,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun publishError(message: Int?) {
         error = message?.let(::getString)
-        session?.setSessionExtras(Bundle().apply { putString(ERROR_EXTRA, error) })
+        publishExtras()
     }
 
     private fun snapshot(): SavedPlayback? {
@@ -132,6 +204,8 @@ class PlaybackService : MediaSessionService() {
         generation++
         pendingPlay?.complete(Unit)
         pendingPlay = null
+        setSleepTimer(SleepArgs.OFF)
+        crossfader.cancel()
         player.pause()
         player.stop()
         player.clearMediaItems()
@@ -146,12 +220,18 @@ class PlaybackService : MediaSessionService() {
         } finally { applyingOrder = false }
     }
 
+    private suspend fun awaitAudioPreferences() {
+        normalizationReady.await()
+        crossfadeReady.await()
+    }
+
     private suspend fun playContext(context: PlayContext, startId: Long?, shuffle: Boolean): SessionResult {
         val requested = ++generation
         pendingPlay?.complete(Unit)
         val barrier = CompletableDeferred<Unit>()
         pendingPlay = barrier
         try {
+            awaitAudioPreferences()
             val queue = queues.build(context)
             if (requested != generation) return result(SessionError.ERROR_INVALID_STATE)
             if (!permitted()) { permissionLost(); return result(SessionError.ERROR_PERMISSION_DENIED) }
@@ -170,10 +250,13 @@ class PlaybackService : MediaSessionService() {
             }
             publishError(null)
             badItems = 0
+            crossfader.cancel()
             player.pause()
             player.setMediaItems(queue.items, start, 0L)
             player.playlistMetadata = queue.metadata
             order(shuffle)
+            updateAlbumInOrder()
+            measureUpcoming()
             touched = true
             player.prepare()
             player.play()
@@ -190,6 +273,7 @@ class PlaybackService : MediaSessionService() {
         if (!permitted()) return result(SessionError.ERROR_PERMISSION_DENIED)
         if (player.mediaItemCount > 0 || pendingPlay != null) return result()
         val requested = generation
+        awaitAudioPreferences()
         val saved = withContext(Dispatchers.IO) { store.load() } ?: return result()
         val items = queues.songs(saved.queue.songIds)
         var rebuilt: androidx.media3.common.MediaMetadata? = null
@@ -205,6 +289,8 @@ class PlaybackService : MediaSessionService() {
         player.playlistMetadata = metadata
         player.repeatMode = saved.repeatMode
         order(saved.shuffle, plan.order)
+        updateAlbumInOrder()
+        measureUpcoming()
         touched = true
         player.prepare()
         saveSoon()
@@ -218,6 +304,7 @@ class PlaybackService : MediaSessionService() {
             if (requested != generation || !permitted()) return@withLock result(SessionError.ERROR_INVALID_STATE)
             val context = if (kind == EnqueueArgs.KIND_SONG) PlayContext.AllSongs else PlayContext.of(kind, id)
                 ?: return@withLock result(SessionError.ERROR_BAD_VALUE)
+            awaitAudioPreferences()
             val items = if (kind == EnqueueArgs.KIND_SONG) queues.songs(listOf(id)) else queues.build(context).items
             val metadata = queues.metadata(context)
             if (requested != generation || !permitted()) return@withLock result(SessionError.ERROR_INVALID_STATE)
@@ -232,6 +319,8 @@ class PlaybackService : MediaSessionService() {
                 player.setMediaItems(items)
                 player.playlistMetadata = metadata
                 order(false)
+                updateAlbumInOrder()
+                measureUpcoming()
                 touched = true
                 player.prepare()
                 player.play()
@@ -251,9 +340,220 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+
+    private fun newPlayer(main: Boolean): ExoPlayer {
+        // Normalization runs inside the audio sink, after its usual processors (see NormalizationProcessor).
+        val normalizer = NormalizationProcessor(loudness)
+        val renderers = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+                DefaultAudioSink.Builder(context).setAudioProcessorChain(NormalizationProcessor.chain(normalizer)).build()
+        }
+        return ExoPlayer.Builder(this, renderers)
+            .setAudioAttributes(MUSIC, main)
+            .setHandleAudioBecomingNoisy(main) // pause when headphones disconnect
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+    }
+
+
+    /** Only this incoming player becomes authoritative; the outgoing overlap has no focus or session. */
+    private fun handOver(incoming: ExoPlayer, outgoing: ExoPlayer) {
+        timeListen(songChanged = true)
+        listening?.cancel()
+        listenClock = null
+        positionSaving?.cancel()
+        outgoing.removeListener(listener)
+        outgoing.setAudioAttributes(MUSIC, false)
+        outgoing.setHandleAudioBecomingNoisy(false)
+        incoming.setAudioAttributes(MUSIC, true)
+        incoming.setHandleAudioBecomingNoisy(true)
+        incoming.pauseAtEndOfMediaItems = sleepTimer.endOfSong
+        player = incoming
+        incoming.addListener(listener)
+        session?.player = incoming
+        announceAudioSession()
+        updateAlbumInOrder()
+        newListen()
+        saveSoon()
+        measureUpcoming()
+    }
+
+    private fun updateAlbumInOrder(): Boolean {
+        val before = loudness.albumInOrder
+        val id = player.playlistMetadata.extras?.takeIf {
+            !player.shuffleModeEnabled && it.getString(PlaybackExtras.CONTEXT_KIND) == PlayContext.KIND_ALBUM
+        }?.getLong(PlaybackExtras.CONTEXT_ID)
+        val tracks = if (id == null) emptyList() else (0 until player.mediaItemCount).mapNotNull { i ->
+            val item = player.getMediaItemAt(i)
+            val extras = item.mediaMetadata.extras
+            if (extras?.getLong(PlaybackExtras.ALBUM_ID) != id) return@mapNotNull null
+            AlbumTrack(item.mediaId, extras.getLong(PlaybackExtras.FILE_SIZE).takeIf { it > 0 }, item.mediaMetadata.durationMs)
+        }.distinctBy { it.mediaId }
+        loudness.setAlbumInOrder(id, tracks)
+        return id != before
+    }
+
+    private fun measureUpcoming() = measurer.measure(player)
+
+
+    private fun publishExtras() {
+        session?.setSessionExtras(SessionExtras.bundle(sleepTimer, player.audioSessionId).apply {
+            putString(ERROR_EXTRA, error)
+            putBoolean(NORMALIZATION_EXTRA, loudness.enabled)
+            putInt(CROSSFADE_EXTRA, if (::crossfader.isInitialized) (crossfader.fadeMs / 1_000L).toInt() else 0)
+        })
+    }
+
+    private fun announceAudioSession() {
+        val id = player.audioSessionId
+        if (id == announcedSession || id == C.AUDIO_SESSION_ID_UNSET) return
+        if (announcedSession != C.AUDIO_SESSION_ID_UNSET) Equalizer.announce(this, announcedSession, open = false)
+        Equalizer.announce(this, id, open = true)
+        announcedSession = id
+        publishExtras()
+    }
+
+    private fun setSleepTimer(minutes: Int) {
+        val requested = ++sleepGeneration
+        sleeping?.cancel()
+        sleeping = null
+        player.pauseAtEndOfMediaItems = minutes == SleepArgs.END_OF_SONG
+        sleepTimer = sleepTimer.next(minutes, System.currentTimeMillis())
+        if (sleepTimer.endOfSong) crossfader.cancel()
+        if (sleepTimer.endsAt > 0) {
+            sleeping = scope.launch {
+                while (true) {
+                    val left = sleepTimer.endsAt - System.currentTimeMillis()
+                    if (left <= 0) break
+                    delay(left.coerceAtMost(30_000))
+                }
+                crossfader.cancel()
+                val faded = player
+                val volume = faded.volume
+                sleepFading = true
+                try {
+                    if (faded.isPlaying) {
+                        for (step in 1..FADE_STEPS) {
+                            faded.volume = volume * (1f - step.toFloat() / FADE_STEPS)
+                            delay(FADE_MS / FADE_STEPS)
+                        }
+                    }
+                    faded.pause()
+                } finally {
+                    // Also on a canceled/replaced timer. The player cannot stay near silent.
+                    if (!destroying) faded.volume = volume
+                    sleepFading = false
+                }
+                if (sleepGeneration == requested) {
+                    sleeping = null
+                    sleepTimer = SleepTimer.OFF
+                    publishExtras()
+                }
+            }
+        }
+        publishExtras()
+    }
+
+    /**
+     * Listen time is elapsed real playing time, not a seek position. Save counted rows from
+     * application scope so a service shutdown cannot drop the final history write.
+     */
+    private fun whileListening(playing: Boolean) {
+        listening?.cancel()
+        timeListen()
+        listenClock = if (playing) SystemClock.elapsedRealtime() else null
+        if (!playing) saveListen()
+        listening = if (!playing) null else scope.launch {
+            var ticks = 0
+            while (true) {
+                delay(2_000)
+                timeListen()
+                if (++ticks % 5 == 0) saveListen()
+            }
+        }
+    }
+
+    private fun timeListen(songChanged: Boolean = false) {
+        val since = listenClock ?: return
+        val now = SystemClock.elapsedRealtime()
+        listenClock = now
+        val elapsed = now - since
+        if (!songChanged) {
+            val currentId = player.currentMediaItem?.mediaId?.toLongOrNull()
+            if (listen.songId == null && currentId != null) newListen()
+            else if (listen.songId != currentId) {
+                creditListen(elapsed, listenDuration)
+                newListen()
+                return
+            }
+            val d = currentDurationMs()
+            if (d > 0) listenDuration = d
+        }
+        creditListen(elapsed, listenDuration)
+    }
+
+    private fun creditListen(elapsedMs: Long, durationMs: Long) {
+        val id = listen.songId ?: return
+        if (listen.add(elapsedMs, durationMs)) {
+            val playedMs = listen.playedMs
+            listenRow = appScope.async(Dispatchers.IO) {
+                try { userData.recordPlay(id, playedMs) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { Log.w("MusicPlayback", "Couldn't record listen"); null }
+            }
+        }
+    }
+
+    private fun currentDurationMs(): Long {
+        val d = player.duration
+        return d.takeIf { it > 0 && it != C.TIME_UNSET }
+            ?: player.currentMediaItem?.mediaMetadata?.durationMs?.takeIf { it > 0 } ?: 0L
+    }
+
+    private fun saveListen() {
+        val row = listenRow ?: return
+        val playedMs = listen.playedMs
+        appScope.launch(Dispatchers.IO) {
+            try { row.await()?.let { userData.extendPlay(it, playedMs) } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { Log.w("MusicPlayback", "Couldn't extend listen") }
+        }
+    }
+
+    private fun newListen() {
+        saveListen()
+        listenRow = null
+        listen.begin(player.currentMediaItem?.mediaId?.toLongOrNull())
+        listenDuration = currentDurationMs()
+    }
+
     private val listener = object : Player.Listener {
+        override fun onAudioSessionIdChanged(audioSessionId: Int) = announceAudioSession()
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleepTimer.endOfSong) setSleepTimer(SleepArgs.OFF)
+        }
+
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            timeListen(songChanged = true)
+            newListen()
+            measureUpcoming()
+        }
+
+        override fun onPlaylistMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+            if (updateAlbumInOrder()) measureUpcoming()
+        }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                updateAlbumInOrder()
+                measureUpcoming()
+            }
+        }
+
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             if (shuffleModeEnabled && !applyingOrder) player.reshuffle()
+            if (updateAlbumInOrder()) measureUpcoming()
             saveSoon()
         }
 
@@ -265,6 +565,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            whileListening(isPlaying)
             positionSaving?.cancel()
             if (isPlaying) {
                 // Preparing/briefly starting a broken file must not reset the circuit breaker.
@@ -281,6 +582,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlayerError(error: PlaybackException) {
             if (recovering) return
+            crossfader.cancel()
             if (!permitted()) { permissionLost(); return }
             if (!error.isTheSong() || ++badItems > MAX_BAD_ITEMS) {
                 player.pause()
@@ -346,10 +648,34 @@ class PlaybackService : MediaSessionService() {
                             playContext(context, PlayArgs.start(args), PlayArgs.shuffle(args))
                         }
                         Commands.RESTORE -> restore()
+                        Commands.SET_SLEEP_TIMER -> {
+                            val minutes = SleepArgs.minutes(args)
+                            if (!SleepArgs.isValid(minutes)) {
+                                result(SessionError.ERROR_BAD_VALUE)
+                            } else if (minutes != SleepArgs.OFF && player.mediaItemCount == 0) {
+                                result(SessionError.ERROR_INVALID_STATE)
+                            } else { setSleepTimer(minutes); result() }
+                        }
                         Commands.ENQUEUE -> enqueue(EnqueueArgs.kind(args), EnqueueArgs.id(args), EnqueueArgs.next(args))
                         Commands.MOVE_IN_QUEUE -> result(if (player.moveInPlayOrder(args.getInt(QueueArgs.FROM,-1), args.getInt(QueueArgs.TO,-1)))
                             SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE)
                         Commands.CLEAR_UP_NEXT -> { player.clearUpNext(); result() }
+                        Commands.REMOVE_SONG -> {
+                            val id = args.getLong("songId", -1L)
+                            if (id < 0L) result(SessionError.ERROR_BAD_VALUE)
+                            else {
+                                // The UI only calls this after MediaStore consent; no file is deleted here.
+                                generation++
+                                pendingPlay?.complete(Unit)
+                                pendingPlay = null
+                                crossfader.cancel()
+                                matchingQueueIndices((0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }, id)
+                                    .forEach(player::removeMediaItem)
+                                if (player.mediaItemCount == 0) { player.pause(); player.stop() }
+                                saveSoon()
+                                result()
+                            }
+                        }
                         Commands.TOGGLE_PLAY_PAUSE -> { togglePlaying(); result() }
                         Commands.TOGGLE_SHUFFLE -> { order(!player.shuffleModeEnabled); saveSoon(); result() }
                         Commands.CYCLE_REPEAT -> {
@@ -385,6 +711,12 @@ class PlaybackService : MediaSessionService() {
 
     internal companion object {
         const val ERROR_EXTRA = "musicPlaybackError"
+        const val NORMALIZATION_EXTRA = "musicNormalizationEnabled"
+        const val CROSSFADE_EXTRA = "musicCrossfadeSeconds"
+        private const val FADE_MS = 4_000L
+        private const val FADE_STEPS = 30
+        private val MUSIC = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
         private const val MAX_BAD_ITEMS = 4
     }
 }
