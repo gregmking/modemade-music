@@ -14,10 +14,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -35,6 +39,8 @@ internal fun MusicDeviceAudioControls() {
     val audio = remember(context) { context.getSystemService(AudioManager::class.java) } ?: return
     val main = remember { Handler(Looper.getMainLooper()) }
     var touching by remember(audio) { mutableStateOf(false) }
+    // Follows the finger smoothly between whole volume steps.
+    var dragged by remember(audio) { mutableStateOf<Float?>(null) }
     var volume by remember(audio) { mutableIntStateOf(readMediaVolume(audio)) }
     var minimum by remember(audio) { mutableIntStateOf(audio.getStreamMinVolume(AudioManager.STREAM_MUSIC)) }
     var maximum by remember(audio) { mutableIntStateOf(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)) }
@@ -88,14 +94,25 @@ internal fun MusicDeviceAudioControls() {
         if (canAdjust) Row(modifier, verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AppSymbol(UiSymbol.Volume, modifier = Modifier.size(22.dp))
-            // The same skin's seek interaction gives a precise, accessible media-stream slider.
+            // A slider, not a seek bar: a seek bar previews on touch-down, so a page scroll that
+            // began here would jump the volume. The slider reports nothing until it's really dragged.
             // Hardware key/broadcast updates follow the system except while this finger owns it.
-            AppSeekBar(position = { volumeValue }, label = stringResource(R.string.ui_parity_volume),
-                onCommit = { setFraction(it) }, modifier = Modifier.weight(1f),
-                onPreviewChange = { it?.let(::setFraction) }, onTouchChange = {
-                    touching = it
-                    if (!it) sync()
-                })
+            AppSlider(dragged ?: volumeValue, stringResource(R.string.ui_parity_volume), {
+                if (touching) dragged = it
+                setFraction(it)
+            }, Modifier.weight(1f).pointerInput(audio) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    touching = true
+                    try {
+                        do { val event = awaitPointerEvent(PointerEventPass.Initial) } while (event.changes.any { it.pressed })
+                    } finally {
+                        touching = false
+                        dragged = null
+                        sync()
+                    }
+                }
+            })
         }
     }
     val outputSlot: @Composable (Modifier) -> Unit = { modifier ->
