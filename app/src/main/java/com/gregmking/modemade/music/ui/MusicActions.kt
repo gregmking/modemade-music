@@ -17,7 +17,10 @@ internal interface MusicActions {
     fun setSongSort(sort: SongSort)
     fun connectPlayback()
     fun albumsAsGrid(grid: Boolean)
+    fun setSearchQuery(query: String)
     fun playTrack(id: Long, albumId: Long? = null)
+    fun playArtistTrack(artistId: Long, songId: Long)
+    fun playLikedTrack(songId: Long)
     fun playAlbum(id: Long, shuffle: Boolean = false)
     fun playArtist(id: Long, shuffle: Boolean = false)
     fun shuffleAll()
@@ -45,7 +48,10 @@ internal class ViewModelMusicActions(private val model: MusicViewModel) : MusicA
     override fun setSongSort(sort: SongSort) { model.setSongSort(sort) }
     override fun connectPlayback() { model.connectPlayback() }
     override fun albumsAsGrid(grid: Boolean) { model.setAlbumsAsGrid(grid) }
+    override fun setSearchQuery(query: String) { model.setSearchQuery(query) }
     override fun playTrack(id: Long, albumId: Long?) { model.playTrack(id, albumId) }
+    override fun playArtistTrack(artistId: Long, songId: Long) { model.playArtistTrack(artistId, songId) }
+    override fun playLikedTrack(songId: Long) { model.playLikedTrack(songId) }
     override fun playAlbum(id: Long, shuffle: Boolean) { model.playAlbum(id, shuffle) }
     override fun playArtist(id: Long, shuffle: Boolean) { model.playArtist(id, shuffle) }
     override fun shuffleAll() { model.shuffleAll() }
@@ -60,4 +66,22 @@ internal class ViewModelMusicActions(private val model: MusicViewModel) : MusicA
     override fun moveQueue(from: Int, to: Int) { model.moveQueue(from, to) }
     override fun enqueue(id: Long, next: Boolean) { model.enqueue(id, next) }
     override fun clearUpNext() { model.clearUpNext() }
+}
+
+/** A row tap (or its menu Play action) starts at the song in exactly the displayed collection. */
+internal sealed interface MusicTrackContext {
+    data object AllSongs : MusicTrackContext
+    data class Album(val id: Long) : MusicTrackContext
+    data class Artist(val id: Long) : MusicTrackContext
+    data object Liked : MusicTrackContext
+}
+internal data class MusicTrackMenuRequest(val id: Long, val context: MusicTrackContext)
+
+internal fun MusicActions.playInContext(id: Long, context: MusicTrackContext) {
+    when (context) {
+        MusicTrackContext.AllSongs -> playTrack(id)
+        is MusicTrackContext.Album -> playTrack(id, context.id)
+        is MusicTrackContext.Artist -> playArtistTrack(context.id, id)
+        MusicTrackContext.Liked -> playLikedTrack(id)
+    }
 }

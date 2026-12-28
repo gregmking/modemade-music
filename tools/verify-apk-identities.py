@@ -33,8 +33,9 @@ def verify_manifest(apk, expected_id, version_code):
                 "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.WAKE_LOCK"}
     if not required <= permissions:
         raise SystemExit(f"{apk}: missing playback/library permissions {sorted(required - permissions)}")
-    if "android.permission.INTERNET" in permissions:
-        raise SystemExit(f"{apk}: unexpected INTERNET permission in local-first Music slice")
+    prohibited = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"}
+    if prohibited & permissions:
+        raise SystemExit(f"{apk}: unexpected network permissions {sorted(prohibited & permissions)} in local-first Music slice")
     print(f"{apk.name}: actual manifest ID={package.group(1)}, version={package.group(2)}, permissions={sorted(permissions)}")
     return package.group(3)
 seen = {}

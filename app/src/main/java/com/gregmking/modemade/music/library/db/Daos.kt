@@ -48,7 +48,7 @@ interface SongDao {
     @Query("SELECT * FROM song WHERE fileName = :fileName COLLATE NOCASE")
     suspend fun byFileName(fileName: String): List<SongEntity>
 
-    @Query("SELECT * FROM song WHERE albumId = :albumId ORDER BY COALESCE(discNo, 1), trackNo IS NULL, trackNo, sortTitle")
+    @Query("SELECT * FROM song WHERE albumId = :albumId ORDER BY COALESCE(discNo, 1), trackNo IS NULL, trackNo, sortTitle, id")
     suspend fun forAlbum(albumId: Long): List<SongEntity>
 
     @Query("SELECT COUNT(*) FROM song")
@@ -81,16 +81,24 @@ interface SongDao {
     @Query("SELECT COUNT(*) FROM song")
     suspend fun count(): Int
 
-    @Query("SELECT * FROM song WHERE albumId = :albumId ORDER BY COALESCE(discNo, 1), trackNo IS NULL, trackNo, sortTitle")
+    @Query("SELECT * FROM song WHERE albumId = :albumId ORDER BY COALESCE(discNo, 1), trackNo IS NULL, trackNo, sortTitle, id")
     fun observeForAlbum(albumId: Long): Flow<List<SongEntity>>
 
     /** An artist's songs in discography order: newest album first, then disc and track. */
     @Query(
         """SELECT song.* FROM song JOIN album ON album.id = song.albumId
            WHERE song.artistId = :artistId
-           ORDER BY album.year IS NULL, album.year DESC, album.sortTitle, COALESCE(song.discNo, 1), song.trackNo IS NULL, song.trackNo""",
+           ORDER BY album.year IS NULL, album.year DESC, album.sortTitle, album.id, COALESCE(song.discNo, 1), song.trackNo IS NULL, song.trackNo, song.sortTitle, song.id""",
     )
     fun observeForArtist(artistId: Long): Flow<List<SongEntity>>
+
+    /** Same discography and track order used by the queue, as a single lightweight projection. */
+    @Query(
+        """SELECT song.id, song.artistId, song.albumId FROM song JOIN album ON album.id = song.albumId
+           ORDER BY song.artistId, album.year IS NULL, album.year DESC, album.sortTitle, album.id,
+               COALESCE(song.discNo, 1), song.trackNo IS NULL, song.trackNo, song.sortTitle, song.id""",
+    )
+    fun observeDetailOrder(): Flow<List<SongDetailOrder>>
 
     /** Built by [SearchQuery]. */
     @RawQuery

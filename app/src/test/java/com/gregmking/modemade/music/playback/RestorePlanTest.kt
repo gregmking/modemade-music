@@ -47,6 +47,15 @@ class RestorePlanTest {
     }
 
     @Test
+    fun duplicateOccurrenceSurvivesDeletionOfAnotherQueueItem() = runBlocking {
+        val saved = SavedQueue(listOf(10L, 11L, 10L), intArrayOf(2, 1, 0))
+        val plan = RestorePlan.choose(10, saved, items(10, 10), savedIndex = 2) { album }!!
+        assertEquals(1, plan.index)
+        assertNull(plan.order)
+        assertTrue(plan.fromSavedQueue)
+    }
+
+    @Test
     fun songGoneFromTheSavedQueue_keepsTheRest_butNotItsShuffleOrder() {
         val saved = SavedQueue(listOf(10, 11, 30, 12), intArrayOf(1, 2, 0, 3))
         val plan = choose(11, saved, items(10, 11, 12))!! // 30 was deleted
