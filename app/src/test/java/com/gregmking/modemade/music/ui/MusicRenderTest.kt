@@ -1,5 +1,7 @@
 package com.gregmking.modemade.music.ui
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -126,6 +128,24 @@ class MusicRenderTest {
         settle()
         rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
         capture("player-expanded-dark")
+    }
+
+    @Test fun rtlPlayerKeepsElapsedAtTheStartOfThePhysicalTrack() {
+        rule.mainClock.autoAdvance = false
+        val (library, playback) = sample()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+                    MusicScreen(library, playback, FakeMusicActions(), {}, {})
+                }
+            }
+        }
+        settle()
+        rule.onNodeWithContentDescription("Open Now Playing for Morning Light").performClick()
+        settle()
+        val elapsed = rule.onNodeWithText("1:18").fetchSemanticsNode().boundsInRoot
+        val remaining = rule.onNodeWithText("\u22122:54").fetchSemanticsNode().boundsInRoot
+        assertTrue(elapsed.right < remaining.left)
     }
 
     @Test fun largeTextLibraryAndPlayerCanReachSeek() {

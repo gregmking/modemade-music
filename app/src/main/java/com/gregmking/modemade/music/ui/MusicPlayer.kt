@@ -142,11 +142,14 @@ private fun MusicPlayerTimes(position: () -> Long, duration: Long, preview: Floa
     val displayed = if (duration > 0L && preview != null)
         (preview * duration).roundToLong().coerceIn(0L, duration)
     else position().coerceAtLeast(0L)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(mediaTime(displayed), role = TextRole.Numeric, tone = if (preview != null) TextTone.Accent else TextTone.Secondary)
-        AppText(if (duration > 0L) "−" + mediaTime((duration - displayed).coerceAtLeast(0L)) else stringResource(R.string.ui_music_unknown_duration),
-            role = TextRole.Numeric, tone = TextTone.Secondary)
-    }
+    PlaybackTimeRow(
+        elapsed = { AppText(mediaTime(displayed), role = TextRole.Numeric, tone = if (preview != null) TextTone.Accent else TextTone.Secondary) },
+        remaining = {
+            val text = if (duration > 0L) "\u2212" + mediaTime((duration - displayed).coerceAtLeast(0L))
+                else stringResource(R.string.ui_music_unknown_duration)
+            AppText(text, role = TextRole.Numeric, tone = TextTone.Secondary)
+        },
+    )
 }
 
 @Composable
