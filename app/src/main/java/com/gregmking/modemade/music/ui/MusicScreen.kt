@@ -22,12 +22,15 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -106,9 +109,10 @@ internal class MusicNavigation {
     val canBack get() = groupMenu != null || parityTrackMenu != null || trackMenu != null || playerMore || timerOpen || queueOpen || lyricsOpen || playerOpen || route != null || tab != MusicTab.Albums
     companion object {
         val Saver = listSaver<MusicNavigation, Any>(
-            save = { listOf(it.tab.name,it.route?.name.orEmpty(),it.id,it.playerOpen,it.path,it.lyricsOpen,it.returnToSearch,it.searchSequence) +
+            save = { listOf(it.tab.name,it.route?.name.orEmpty(),it.id,it.playerOpen,it.path,it.lyricsOpen,it.returnToSearch,it.searchSequence,it.queueOpen,it.timerOpen) +
                 it.history.flatMap { entry -> listOf(entry.route.name,entry.id,entry.path) } },
-            restore = {
+            // State saved by an older version may not fit; starting at the top beats a crash.
+            restore = { runCatching {
                 MusicNavigation().apply {
                     tab = MusicTab.valueOf(it[0] as String)
                     route = (it[1] as String).takeIf(String::isNotEmpty)?.let { name -> MusicRoute.valueOf(name) }
@@ -118,11 +122,13 @@ internal class MusicNavigation {
                     lyricsOpen = it[5] as Boolean
                     returnToSearch = it[6] as Boolean
                     searchSequence = it[7] as Long
-                    it.drop(8).chunked(3).forEach { entry ->
+                    queueOpen = it[8] as Boolean
+                    timerOpen = it[9] as Boolean
+                    it.drop(10).chunked(3).forEach { entry ->
                         history.add(MusicDestination(MusicRoute.valueOf(entry[0] as String),entry[1] as Long,entry[2] as String))
                     }
                 }
-            },
+            }.getOrNull() },
         )
     }
 }
@@ -229,9 +235,9 @@ internal fun MusicScreen(
     }
 
     // External playback carries only the explicitly granted file, never retained library data.
-    if (navigation.playerOpen && playback.current != null && (external || (library.permissionGranted && !library.onboarded))) {
+    if (!permittedLibrary && navigation.playerOpen && playback.current != null && (external || library.permissionGranted)) {
         BackHandler { navigation.back() }
-        val visibleLibrary = if (permittedLibrary) library else MusicLibraryUiState()
+        val visibleLibrary = MusicLibraryUiState()
         PlatformMusicContent(visibleLibrary,playback,presentedActions,navigation,playbackPosition,searchState)
         MusicParityOverlays(visibleLibrary,playback,presentedActions,navigation)
     } else if (!library.permissionGranted) {
@@ -368,17 +374,6 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
     val parity = LocalMusicParity.current
     val browseState = rememberSaveableStateHolder()
     val field = rememberTextFieldState()
-    if (nav.playerOpen && current != null) {
-        val track = remember(library.tracks, current.id) { library.tracks.firstOrNull { it.id == current.id } }
-        AppArtworkTheme(track?.seedArgb?.let { Color(it) }) {
-            PlatformMusicPlayer(library, playback, actions, nav, playbackPosition)
-            if (nav.queueOpen && current.isExternal.not()) {
-                if (parity != null) MusicParityQueuePanel(playback,library,actions,parity.actions,parity.onMessage) { nav.queueOpen = false }
-                else MusicQueuePanel(playback,library,actions) { nav.queueOpen = false }
-            }
-        }
-        return
-    }
     // The presenter debounces/cancels stale queries and uses Refrain's normalized
     // indexed search off the UI thread. Never scan the entire library on a keystroke.
     LaunchedEffect(field) {
@@ -392,7 +387,14 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
         NavDestination(stringResource(R.string.ui_music_library), { AppSymbol(UiSymbol.Folder) }, { AppSymbol(UiSymbol.Folder) }),
     )
     val route = nav.route
-    AppScaffold(
+    var covered by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+    // The library stays in place under the player, so it keeps its scroll, search and open pages.
+    // While it's covered, TalkBack and the keyboard skip it. A file shared from another app can
+    // play without library access, and then there's no library to show under it.
+    if (library.permissionGranted && library.onboarded) AppScaffold(
+        modifier = Modifier.focusProperties { onEnter = { if (covered) cancelFocusChange() } }.focusGroup()
+            .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
         title = stringResource(R.string.app_name),
         destinations = if (parity != null && route in setOf(MusicRoute.Settings,MusicRoute.Notices,MusicRoute.Stats,MusicRoute.Recap,MusicRoute.Folders)) emptyList() else tabs,
         selectedIndex = nav.tab.ordinal,
@@ -498,6 +500,25 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
     if (parity == null) nav.trackMenu?.let { request ->
         val track = library.tracks.firstOrNull { it.id == request.id }
         if (track != null) MusicTrackMenu(track, request.id in library.likedIds, playback, actions, request.context) { nav.trackMenu = null }
+    }
+    PlayerSheet(
+        open = nav.playerOpen && current != null,
+        onClose = nav::closePlayer,
+        onBack = nav::back,
+        previewBack = !nav.lyricsOpen,
+        onCovers = { covered = it },
+    ) { sheet ->
+        val track = remember(library.tracks, current?.id) { library.tracks.firstOrNull { it.id == current?.id } }
+        Box(sheet.fillMaxSize()) {
+            AppArtworkTheme(track?.seedArgb?.let { Color(it) }) {
+                PlatformMusicPlayer(library, playback, actions, nav, playbackPosition)
+                if (nav.playerOpen && nav.queueOpen && current?.isExternal == false) {
+                    if (parity != null) MusicParityQueuePanel(playback,library,actions,parity.actions,parity.onMessage) { nav.queueOpen = false }
+                    else MusicQueuePanel(playback,library,actions) { nav.queueOpen = false }
+                }
+            }
+        }
+    }
     }
 }
 

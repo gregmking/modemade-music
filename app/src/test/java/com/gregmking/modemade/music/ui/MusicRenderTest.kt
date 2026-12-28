@@ -356,7 +356,7 @@ class MusicRenderTest {
         return file.absolutePath
     }
 
-    private open class FakeMusicActions : MusicActions {
+    internal open class FakeMusicActions : MusicActions {
         val commands = mutableListOf<String>()
         override fun refresh() {}
         override fun rescan() {}

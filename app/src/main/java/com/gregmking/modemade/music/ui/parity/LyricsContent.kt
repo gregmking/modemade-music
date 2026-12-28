@@ -120,10 +120,11 @@ private fun SyncedLyrics(lines: List<LyricLine>, position: ()->Long, durationMs:
         if(manualUntil==Long.MAX_VALUE) return@LaunchedEffect
         val wait=(manualUntil-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
         if(wait>0L) kotlinx.coroutines.delay(wait)
-        if (selectedIndex >= 0 && !list.isScrollInProgress &&
-            list.layoutInfo.visibleItemsInfo.none { it.index == selectedIndex }) {
-            if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) == 0f) list.scrollToItem(selectedIndex)
-            else list.animateScrollToItem(selectedIndex)
+        if (selectedIndex >= 0 && !list.isScrollInProgress) {
+            // The current line sits a third of the way down, with what comes next below it.
+            val above = -list.layoutInfo.viewportSize.height / 3
+            if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) == 0f) list.scrollToItem(selectedIndex, above)
+            else list.animateScrollToItem(selectedIndex, above)
         }
     }
     LazyColumn(state = list, modifier = modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
