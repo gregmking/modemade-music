@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="playing_from">PLAYING FROM</string>
+    <string name="songs">Songs</string>
+    <string name="playing_from_album">PLAYING FROM ALBUM</string>
+    <string name="playing_from_artist">PLAYING FROM ARTIST</string>
+    <string name="liked_songs_by">Liked songs · <xliff:g id="artist" example="Juniper Vale">%1$s</xliff:g></string>
+    <string name="liked_songs">Liked songs</string>
+    <string name="recently_added">Recently added</string>
+    <string name="recently_played">Recently played</string>
+    <string name="playing_from_playlist">PLAYING FROM PLAYLIST</string>
+    <string name="playing_from_genre">PLAYING FROM GENRE</string>
+    <string name="playing_from_folder">PLAYING FROM FOLDER</string>
+    <string name="folders">Folders</string>
+</resources>

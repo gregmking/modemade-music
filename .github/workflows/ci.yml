@@ -38,6 +38,10 @@ jobs:
           :app:assembleMaterialRelease :app:assembleNothingRelease
           :app:bundleMaterialRelease :app:bundleNothingRelease
           --console=plain
+      - name: Verify tracked Room schemas match generated schema
+        run: |
+          git diff --exit-code -- app/schemas
+          test -z "$(git ls-files --others --exclude-standard app/schemas)"
       - name: Verify resolved skin isolation
         run: ./gradlew :app:checkSkinIsolation --no-configuration-cache --console=plain
       - name: Check all packaged APK identities
@@ -57,6 +61,14 @@ jobs:
           name: modemade-music-nothing-debug
           path: app/build/outputs/apk/nothing/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
+      - name: Keep actual host-rendered Music screens
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: modemade-music-renders
+          path: app/build/music-renders/*.png
+          if-no-files-found: ignore
           retention-days: 14
       - name: Keep test results
         if: always()
