@@ -80,12 +80,16 @@ data class MusicTrackUi(
     val albumId: Long, val artistId: Long, val durationMs: Long, val uri: String,
     val artworkPath: String?, val seedArgb: Int?, val trackNo: Int?, val discNo: Int?,
     val largeArtworkPath: String? = null,
+    /** Grouped album artist; artist is the individual track performer. */
+    val albumArtist: String? = null,
 )
 
 data class MusicAlbumUi(
     val id: Long, val title: String, val artist: String, val artistId: Long,
     val trackCount: Int, val durationMs: Long, val artworkPath: String?, val seedArgb: Int?,
     val largeArtworkPath: String? = null,
+    val year: Int? = null,
+    val sortTitle: String = title,
 )
 
 data class MusicArtistUi(
@@ -154,13 +158,13 @@ class MusicViewModel @Inject constructor(
     ) { raw, sorts ->
         val albums = Sorting.albums(raw.albums, sorts.album, Sorting.albumDatesAdded(raw.tracks)).map { a ->
             MusicAlbumUi(a.id, a.title, a.artistName, a.artistId, a.songCount, a.durationMs,
-                small(a.artKey), a.seedColor, large(a.artKey))
+                small(a.artKey), a.seedColor, large(a.artKey), a.year, a.sortTitle)
         }
         val byId = albums.associateBy { it.id }
         val tracks = Sorting.songs(raw.tracks, sorts.song).map { t ->
             val album = byId[t.albumId]
             MusicTrackUi(t.id, t.title, t.artist, t.album, t.albumId, t.artistId, t.durationMs, t.uri,
-                album?.artworkPath, album?.seedArgb, t.trackNo, t.discNo, album?.largeArtworkPath)
+                album?.artworkPath, album?.seedArgb, t.trackNo, t.discNo, album?.largeArtworkPath, album?.artist ?: t.albumArtistTag)
         }
         val artists = Sorting.artists(raw.artists, sorts.artist).map { a ->
             MusicArtistUi(a.id, a.name, a.albumCount, a.songCount, small(a.artKey))
