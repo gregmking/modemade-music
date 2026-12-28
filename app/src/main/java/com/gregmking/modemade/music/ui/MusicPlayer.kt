@@ -94,7 +94,7 @@ internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: Playbac
             interactionKey = occurrence, onPreviewChange = { preview = it },
         )
         MusicPlayerTimes(position, duration, preview)
-        AppTransport(playing = playback.playWhenReady, toggleLabel = stringResource(if (playback.playWhenReady) R.string.ui_music_pause else R.string.ui_music_play),
+        AppTransport(playing = playback.showPause, toggleLabel = stringResource(if (playback.showPause) R.string.ui_music_pause else R.string.ui_music_play),
             onToggle = actions::togglePlaying, enabled = playback.connected,
             before = LabeledAction(stringResource(R.string.ui_music_previous), actions::previous, playback.canPrevious),
             after = LabeledAction(stringResource(R.string.ui_music_next), actions::next, playback.canNext),

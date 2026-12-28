@@ -239,7 +239,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun togglePlaying() {
         if (player.mediaItemCount == 0) return
-        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) player.pause()
+        if (shouldShowPause(player.playWhenReady, player.playbackState, player.mediaItemCount > 0)) player.pause()
         else {
             badItems = 0
             publishError(null)

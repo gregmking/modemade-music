@@ -2,6 +2,7 @@ package com.gregmking.modemade.music.library.db
 
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
+import com.gregmking.modemade.music.library.model.TagNormalizer
 
 /**
  * Search queries over the search table, which holds each name folded by
@@ -17,8 +18,9 @@ internal object SearchQuery {
 
     /** [words] are already folded and hold only letters and digits, so LIKE needs no escaping. */
     fun build(kind: Kind, words: List<String>, limit: Int): SupportSQLiteQuery {
-        require(words.isNotEmpty())
         val t = kind.table
+        // Raw callers cannot create an over-limit SQLite expression or LIKE argument either.
+        if (!TagNormalizer.validSearchWords(words)) return SimpleSQLiteQuery("SELECT $t.* FROM $t WHERE 0")
         val sql = buildString {
             append("SELECT $t.* FROM $t JOIN search ON search.refId = $t.id WHERE search.kind = ?")
             repeat(words.size) { append(" AND search.text LIKE ?") }

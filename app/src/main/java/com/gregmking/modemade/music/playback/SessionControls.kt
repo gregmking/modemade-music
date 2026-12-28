@@ -39,3 +39,7 @@ internal fun PlaybackException.isTheSong(): Boolean = errorCode in 2000..2999 ||
     errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
     errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
     errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+
+/** Same decision as PlaybackService.togglePlaying, including idle with a pending play intent. */
+internal fun shouldShowPause(playWhenReady: Boolean, playbackState: Int, hasMedia: Boolean): Boolean =
+    hasMedia && playWhenReady && playbackState != Player.STATE_ENDED

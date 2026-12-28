@@ -270,7 +270,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                     AppMiniPlayer(
                         title = current.title, subtitle = current.artist,
                         artwork = { MusicArtwork(track?.artworkPath ?: localArtworkPath(current.artworkUri), Modifier.fillMaxSize()) },
-                        playing = playback.playWhenReady, toggleLabel = stringResource(if (playback.playWhenReady) R.string.ui_music_pause else R.string.ui_music_play),
+                        playing = playback.showPause, toggleLabel = stringResource(if (playback.showPause) R.string.ui_music_pause else R.string.ui_music_play),
                         openLabel = stringResource(R.string.ui_music_open_player, current.title),
                         onToggle = actions::togglePlaying, onOpen = { nav.playerOpen = true },
                         previous = LabeledAction(stringResource(R.string.ui_music_previous), actions::previous, playback.connected && playback.canPrevious),

@@ -31,6 +31,8 @@ data class PlaybackState(
     val error: String? = null,
     /** Identity of the active media occurrence; never changes on position ticks. */
     val interactionRevision: Long = 0L,
+    /** True when the service's next toggle pauses, including buffering but not ended replay. */
+    val showPause: Boolean = playWhenReady,
 ) {
     val current: PlaybackTrack? get() = queue.getOrNull(currentIndex)
 }
