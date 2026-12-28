@@ -20,7 +20,8 @@ corresponding service, widget, external-file, lyrics, recap and settings impleme
   are transient, with no persistence or listening telemetry. Voice requests are local library searches.
 - The recap share FileProvider is nonexported, uses `${applicationId}.share`, and permits temporary
   URI grants solely from the private cache `recap/` folder.
-- Widget update receiver is exported for Android; the action receiver is private. No public playback
+- Widget update receiver is exported for Android; the action receiver is private. Startup publishes package-local dynamic launcher shortcuts and an
+  empty/no-private-data widget picker preview. No public playback
   action surfaces beyond the trusted media session and validated explicit file flow.
 
 Device qualification still needs actual permission grant/revoke, notification controls, headset
