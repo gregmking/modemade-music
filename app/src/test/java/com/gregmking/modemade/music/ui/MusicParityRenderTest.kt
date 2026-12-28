@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.music.BuildConfig
+import com.gregmking.modemade.music.ExternalNavigationRequest
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.library.ListeningSummary
 import com.gregmking.modemade.music.library.ListenPatterns
@@ -23,6 +24,7 @@ import com.gregmking.modemade.music.library.db.ListenTotals
 import com.gregmking.modemade.music.library.db.TopSong
 import com.gregmking.modemade.music.lyrics.*
 import com.gregmking.modemade.music.playback.PlaybackState
+import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.*
 import com.gregmking.modemade.music.ui.parity.*
 import kotlinx.coroutines.flow.emptyFlow
@@ -78,6 +80,34 @@ class MusicParityRenderTest {
         rule.onAllNodesWithText("Same song").onLast().performClick()
         settle()
         assertTrue(calls.any { it.first == "playPlaylistSlot" && it.second == listOf(5L,3,1L) })
+    }
+
+    @Test fun externalFilePlayerWorksWithoutLibraryPermission() {
+        rule.mainClock.autoAdvance = false
+        val calls = mutableListOf<Pair<String,List<Any?>>>()
+        val basic = recording<MusicActions>(calls)
+        val request = mutableStateOf<ExternalNavigationRequest?>(ExternalNavigationRequest(2L,
+            MusicExternalOpenResult(null,"content://shared/audio",1L)))
+        val track = PlaybackTrack(-1L,"content://shared/audio","Shared audio","",null,60000L,isExternal=true)
+        val playback = PlaybackState(connected=true,queue=listOf(track),currentIndex=0,durationMs=60000L,interactionRevision=2L)
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                MusicScreen(MusicLibraryUiState(permissionGranted=false),playback,basic,{}, {},
+                    externalOpenRequest=request.value,onExternalOpenHandled={ nonce,ok ->
+                        assertEquals(2L,nonce); assertTrue(ok); request.value=null
+                    })
+            }
+        }
+        settle(); settle()
+        rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
+        rule.onNodeWithText("Shared audio").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Up next").assertDoesNotExist()
+        rule.onNodeWithText("Allow audio access").assertDoesNotExist()
+        capture("parity-external-player-light")
+        rule.onNodeWithContentDescription("Close Now Playing").performClick()
+        settle()
+        rule.onNodeWithText("Allow audio access").assertIsDisplayed()
+        rule.onNodeWithText("Open Now Playing").assertIsDisplayed()
     }
 
     @Test fun keyedLyricsShowsRealSourceAndSeeksCue() {

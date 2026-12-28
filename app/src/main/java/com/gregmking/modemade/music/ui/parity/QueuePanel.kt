@@ -72,7 +72,7 @@ internal fun MusicParityQueuePanel(
         val start = lifted
         val unchanged = originalKey == latestPlayback.interactionKey() && original == latestServer &&
             originalRevision == latestPlayback.queueRevision
-        val targetIndex = rows.indexOf(start)
+        val targetIndex = start?.let(rows::indexOf) ?: -1
         dragging = false
         lifted = null
         if (unchanged && start != null && targetIndex in original.indices) {

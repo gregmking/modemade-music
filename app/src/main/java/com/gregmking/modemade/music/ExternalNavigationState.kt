@@ -27,7 +27,10 @@ internal class ExternalNavigationState : ViewModel() {
         if (result == null) failedNonce = nonce else pending = ExternalNavigationRequest(nonce,result)
     }
     fun invalidate() { begin() }
-    fun consume(nonce: Long) { if (pending?.nonce == nonce) pending = null }
+    fun consume(nonce: Long): Boolean {
+        if (pending?.nonce != nonce) return false
+        pending = null; return true
+    }
     fun clearFailure(nonce: Long) { if (failedNonce == nonce) failedNonce = 0L }
 }
 

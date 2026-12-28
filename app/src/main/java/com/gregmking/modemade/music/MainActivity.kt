@@ -134,8 +134,7 @@ class MainActivity : ComponentActivity() {
                             notificationOpenRequest = pendingNotificationOpen,
                             externalOpenRequest = externalNavigation.pending,
                             onExternalOpenHandled = { nonce, ok ->
-                                externalNavigation.consume(nonce)
-                                if (!ok) message = resources.getString(R.string.ui_parity_open_file_failed)
+                                if (externalNavigation.consume(nonce) && !ok) message = resources.getString(R.string.ui_parity_open_file_failed)
                             },
                             onNotificationOpenHandled = { request ->
                                 if (pendingNotificationOpen == request) pendingNotificationOpen = 0L
