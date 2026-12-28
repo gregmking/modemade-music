@@ -6,14 +6,22 @@ import com.gregmking.modemade.music.library.model.TagNormalizer
 
 internal fun searchMatchRanges(text:String,words:List<String>):List<IntRange> {
     if(text.isEmpty() || words.isEmpty())return emptyList()
-    val folded=StringBuilder()
+    // Lowercase the complete string just as FTS query normalization does. Context-sensitive
+    // case mappings (e.g. Greek final sigma) differ from lowercase of isolated code points.
+    val folded=TagNormalizer.searchKey(text)
+    val isolated=StringBuilder()
     val origin=ArrayList<Int>(text.length)
     var at=0
     while(at<text.length) {
         val n=Character.charCount(text.codePointAt(at))
-        TagNormalizer.searchKey(text.substring(at,at+n)).forEach { folded.append(it);origin+=at }
+        TagNormalizer.searchKey(text.substring(at,at+n)).forEach { isolated.append(it);origin+=at }
         at+=n
     }
+    // A contextual mapping may change a code point but not its width (Greek sigma). If a
+    // future Unicode context rule changes length, fail closed instead of misaddressing a span.
+    if(folded.length!=origin.size || folded.indices.any { i ->
+        folded[i]!=isolated[i] && !(folded[i]=='ς' && isolated[i]=='σ')
+    })return emptyList()
     val marks=BooleanArray(text.length)
     words.filter{it.isNotEmpty()}.forEach { word ->
         var from=0

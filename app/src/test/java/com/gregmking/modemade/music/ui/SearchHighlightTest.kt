@@ -15,6 +15,11 @@ class SearchHighlightTest {
         assertEquals(listOf("O\u0301laf"),marked("O\u0301lafur","olaf"))
         assertEquals(listOf("Ça"),marked("Ça plane","ca"))
     }
+    @Test fun contextualGreekFinalSigmaMatchesWholeNormalizedSearch(){
+        assertEquals(listOf("ΟΣ"),marked("ΟΣ", "ΟΣ"))
+        assertEquals(listOf("ΟΣ"),marked("😀ΟΣ", "ΟΣ"))
+        assertEquals(listOf("ΌΣ"),marked("ΌΣ", "ος"))
+    }
     @Test fun preservesVowelSignsAndMergesMatches(){
         assertEquals(listOf("किताब"),marked("मेरी किताब","किताब"))
         assertEquals(listOf("Vale","Lantern"),marked("Vale · Lanternlight","lantern vale"))

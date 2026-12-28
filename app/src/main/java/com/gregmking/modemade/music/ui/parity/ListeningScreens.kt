@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import kotlin.coroutines.coroutineContext
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -247,12 +249,21 @@ internal fun MusicRecapScreen(
     } }
     val pager = rememberPagerState { pages.size }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val advanceStory:(Int)->Unit = remember(pager,scope) { { delta ->
-        if(!pager.isScrollInProgress) scope.launch {
-            pager.animateScrollToPage((pager.currentPage+delta).coerceIn(0,pager.pageCount-1))
+    val haptic=rememberUiHaptics()
+    val latestHaptic by rememberUpdatedState(haptic)
+    val surfaceSpec by rememberUpdatedState(Modemade.tokens.motion.surfaceSpec)
+    val advanceStory:(Int)->Unit=remember(pager,scope) { { delta ->
+        if(!pager.isScrollInProgress) {
+            val previous=pager.currentPage
+            val target=(previous+delta).coerceIn(0,pager.pageCount-1)
+            if(target!=previous) scope.launch {
+                if((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)==0f) pager.scrollToPage(target)
+                else pager.animateScrollToPage(target,animationSpec=surfaceSpec)
+                if(pager.currentPage==target) latestHaptic(UiHaptic.Select)
+            }
         }
     } }
-    BackHandler(pager.currentPage>0) { scope.launch { pager.animateScrollToPage((pager.currentPage-1).coerceAtLeast(0)) } }
+    BackHandler(pager.currentPage>0) { advanceStory(-1) }
     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppText(stringResource(R.string.ui_parity_recap_year,requestedYear),role = TextRole.Display,modifier = Modifier.semantics { heading() })
         AppText(stringResource(R.string.ui_parity_recap_page,pager.currentPage+1,pager.pageCount),role = TextRole.Numeric,tone = TextTone.Secondary)
@@ -329,9 +340,9 @@ internal fun MusicRecapScreen(
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppButton(stringResource(R.string.ui_parity_previous_card),{ scope.launch { pager.animateScrollToPage((pager.currentPage-1).coerceAtLeast(0)) } },
+            AppButton(stringResource(R.string.ui_parity_previous_card),{ advanceStory(-1) },
                 Modifier.weight(1f),kind = ButtonKind.Secondary,enabled = pager.currentPage > 0)
-            AppButton(stringResource(R.string.ui_parity_next_card),{ scope.launch { pager.animateScrollToPage((pager.currentPage+1).coerceAtMost(pager.pageCount-1)) } },
+            AppButton(stringResource(R.string.ui_parity_next_card),{ advanceStory(1) },
                 Modifier.weight(1f),enabled = pager.currentPage < pager.pageCount-1)
         }
     }

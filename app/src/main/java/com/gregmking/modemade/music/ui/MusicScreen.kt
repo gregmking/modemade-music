@@ -402,7 +402,10 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                         nav.open(if (parity != null) MusicRoute.Settings else MusicRoute.Folders)
                     }
                 },
-            ) { close -> MusicSearchResults(searchState, library, playback, actions, nav, field.text.toString(), close, hideKeyboard={keyboard?.hide()}) }
+            ) { close ->
+                val resultKeyboard=LocalSoftwareKeyboardController.current
+                MusicSearchResults(searchState,library,playback,actions,nav,field.text.toString(),close,hideKeyboard={resultKeyboard?.hide()})
+            }
             else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PlatformMusicIcon(UiSymbol.Back, stringResource(R.string.ui_music_back)) { nav.closeDetail() }
                 Spacer(Modifier.weight(1f))
