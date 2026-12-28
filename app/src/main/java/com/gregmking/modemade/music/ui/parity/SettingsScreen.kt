@@ -68,7 +68,7 @@ internal fun MusicSettingsScreen(
                     groupPosition = GroupPosition(1,2),onClick = basic::rescan)
             }
             settings.libraryStats?.let {
-                AppText(stringResource(R.string.ui_parity_library_summary,it.songs,it.albums,it.artists,mediaTime(it.durationMs)),
+                AppText(librarySummaryMessage(resources,it.songs,it.albums,it.artists,mediaTime(it.durationMs)),
                     Modifier.padding(12.dp),TextRole.Supporting,TextTone.Secondary)
             }
         }
@@ -114,9 +114,21 @@ internal fun MusicSettingsScreen(
 /** Outcomes are consumed once by the app host, even if the user leaves Settings during IO. */
 internal fun backupMessage(resources: Resources,outcome: BackupOutcome): String = when(outcome) {
     is BackupOutcome.BackedUp -> outcome.contents?.let {
-        resources.getString(R.string.ui_parity_backup_done,it.likes.size,it.playlists.size,it.plays.size)
+        backupCountMessage(resources, R.string.ui_parity_backup_done,it.likes.size,it.playlists.size,it.plays.size)
     } ?: resources.getString(R.string.ui_parity_backup_failed)
     is BackupOutcome.Restored -> outcome.result?.let {
-        resources.getString(R.string.ui_parity_restore_done,it.likes,it.playlists,it.plays)
+        backupCountMessage(resources, R.string.ui_parity_restore_done,it.likes,it.playlists,it.plays)
     } ?: resources.getString(R.string.ui_parity_restore_failed)
 }
+
+internal fun librarySummaryMessage(resources:Resources,songs:Int,albums:Int,artists:Int,duration:String):String =
+    resources.getString(R.string.ui_parity_library_summary,
+        resources.getQuantityString(R.plurals.ui_parity_song_count,songs,songs),
+        resources.getQuantityString(R.plurals.ui_music_album_count,albums,albums),
+        resources.getQuantityString(R.plurals.ui_music_artist_count,artists,artists),duration)
+
+internal fun backupCountMessage(resources:Resources,@androidx.annotation.StringRes message:Int,likes:Int,playlists:Int,listens:Int):String =
+    resources.getString(message,
+        resources.getQuantityString(R.plurals.ui_parity_like_count,likes,likes),
+        resources.getQuantityString(R.plurals.ui_parity_playlist_count,playlists,playlists),
+        resources.getQuantityString(R.plurals.ui_parity_listen_count,listens,listens))
