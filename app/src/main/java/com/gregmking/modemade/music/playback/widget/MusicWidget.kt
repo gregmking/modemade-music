@@ -128,13 +128,14 @@ class MusicWidget : AppWidgetProvider() {
         /** Saves [state], refreshes any pinned widgets, and now and then the widget picker's preview. */
         fun updateAll(context: Context, state: WidgetState) {
             val app = context.applicationContext
-            val safe = checkedState(app, state)
+            // Permission check is cheap, but resolving/decode of the private artwork path belongs on IO.
+            val safe = if (ExternalAudioAccess.hasLibraryPermission(app)) state else emptyState()
             lastState = safe
             widgetScope.launch { renderAll(app, safe) }
         }
 
         private fun renderAll(context: Context, state: WidgetState) {
-            val safe = checkedState(context, state)
+            val safe = checkedState(context, lastState ?: state)
             try {
                 saveState(context, safe)
                 val manager = AppWidgetManager.getInstance(context)
@@ -151,10 +152,11 @@ class MusicWidget : AppWidgetProvider() {
 
         /** Flips the live widget state to paused without wiping persisted song metadata on idle shutdown. */
         fun markStopped(context: Context) {
-            widgetScope.launch {
-                val current = checkedState(context, lastState ?: readState(context))
-                if (current.playing || !ExternalAudioAccess.hasLibraryPermission(context)) updateAll(context, current.copy(playing = false))
-            }
+            // Snapshot synchronously, before a replacement service can publish its own state.
+            // Cold persisted state is already rendered paused, so there is no need to read disk.
+            if (!ExternalAudioAccess.hasLibraryPermission(context)) { clear(context); return }
+            val current = lastState ?: return
+            if (current.playing) updateAll(context, current.copy(playing = false))
         }
 
         fun clear(context: Context) = updateAll(context, emptyState())

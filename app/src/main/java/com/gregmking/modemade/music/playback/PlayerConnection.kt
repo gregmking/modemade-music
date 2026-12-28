@@ -332,7 +332,15 @@ class PlayerConnection @Inject constructor(
     fun next() = withController { if (it.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT) && it.hasNextMediaItem()) it.seekToNext() }
     fun toggleShuffle() = send(Commands.TOGGLE_SHUFFLE)
     fun cycleRepeat() = send(Commands.CYCLE_REPEAT)
-    fun playQueueIndex(index: Int) = send(Commands.PLAY_QUEUE_INDEX, Bundle().apply { putInt("index", index) })
+    fun playQueueIndex(index: Int) {
+        val current = state.value
+        val item = current.queue.getOrNull(index) ?: return
+        playQueueIndex(index, item.id, current.queueRevision)
+    }
+    fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long) =
+        send(Commands.PLAY_QUEUE_INDEX, Bundle().apply {
+            putInt("index", index); putLong("songId", expectedId); putLong("queueRevision", queueRevision)
+        })
     fun moveQueue(from: Int, to: Int) {
         val value = state.value
         val source = value.playOrder.getOrNull(from)?.let(value.queue::getOrNull) ?: return

@@ -935,7 +935,8 @@ class PlaybackService : MediaLibraryService() {
                         }
                         Commands.PLAY_QUEUE_INDEX -> {
                             val target = args.getInt("index", -1)
-                            if (target !in 0 until player.mediaItemCount) result(SessionError.ERROR_BAD_VALUE)
+                            if (args.getLong("queueRevision", -1L) != queueRevision || target !in 0 until player.mediaItemCount ||
+                                player.getMediaItemAt(target).mediaId != args.getLong("songId", -1L).toString()) result(SessionError.ERROR_BAD_VALUE)
                             else {
                                 publishError(null)
                                 player.seekTo(target, 0L)
