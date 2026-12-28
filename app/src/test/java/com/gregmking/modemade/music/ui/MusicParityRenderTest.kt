@@ -1,0 +1,153 @@
+package com.gregmking.modemade.music.ui
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.gregmking.modemade.design.api.ModemadeTheme
+import com.gregmking.modemade.design.api.ThemeMode
+import com.gregmking.modemade.music.BuildConfig
+import com.gregmking.modemade.music.SelectedSkin
+import com.gregmking.modemade.music.library.ListeningSummary
+import com.gregmking.modemade.music.library.ListenPatterns
+import com.gregmking.modemade.music.library.StatsPeriod
+import com.gregmking.modemade.music.library.db.ListenTotals
+import com.gregmking.modemade.music.library.db.TopSong
+import com.gregmking.modemade.music.lyrics.*
+import com.gregmking.modemade.music.playback.PlaybackState
+import com.gregmking.modemade.music.presentation.*
+import com.gregmking.modemade.music.ui.parity.*
+import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.lang.reflect.Proxy
+import java.time.LocalDate
+
+/** Test-only presenter values exercise actual parity composables, never production fake data. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36],application = Application::class,qualifiers = "w411dp-h914dp-notnight-420dpi")
+class MusicParityRenderTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun playlistDetailUsesStoredDuplicateSlot() {
+        rule.mainClock.autoAdvance = false
+        val track = MusicTrackUi(1L,"Same song","Artist","Album",10L,20L,60000L,
+            "content://test/1",null,null,1,1)
+        val playlist = MusicPlaylistDetailUiState(5L,"Road trip",loading=false,
+            entries=listOf(MusicPlaylistEntryUi(0,track),MusicPlaylistEntryUi(3,track)),editable=true)
+        val state = MusicParityState(collections=MusicCollectionsUiState(loading=false,
+            playlists=listOf(MusicPlaylistSummaryUi(5L,"Road trip",2,null))),playlist=playlist)
+        val calls = mutableListOf<Pair<String,List<Any?>>>()
+        val basic = recording<MusicActions>(calls)
+        val parity = recording<MusicParityActions>(calls)
+        val host = MusicParityHost(state,parity,LyricsPresentation(),{}, {}, {}, {},null,{}, {})
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                CompositionLocalProvider(LocalMusicParity provides host) {
+                    MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,tracks=listOf(track)),
+                        PlaybackState(connected=true),basic,{}, {})
+                }
+            }
+        }
+        settle()
+        rule.onNodeWithText("Library").performClick()
+        settle()
+        rule.onNodeWithText("Road trip").assertIsDisplayed()
+        capture("parity-library-light")
+        rule.onNodeWithText("Road trip").performClick()
+        settle()
+        capture("parity-playlist-light")
+        // Hero controls can fill the first viewport; reach the later duplicate, not its first ID match.
+        rule.onNode(hasScrollAction()).performScrollToIndex(3)
+        settle()
+        rule.onAllNodesWithText("Same song").onLast().performClick()
+        settle()
+        assertTrue(calls.any { it.first == "playPlaylistSlot" && it.second == listOf(5L,3,1L) })
+    }
+
+    @Test fun keyedLyricsShowsRealSourceAndSeeksCue() {
+        val request = LyricsRequest(null,"Example","Artist","Album",10000L)
+        val result = mutableStateOf(LyricsPresentation())
+        var sought: Long? = null
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Dark,dynamicColor=false) {
+                MusicLyricsContent(request,result.value,{ 2500L },10000L,true,{ sought=it },{}, {},Modifier.fillMaxSize())
+            }
+        }
+        rule.onNodeWithText("Looking for lyrics…").assertIsDisplayed()
+        rule.runOnIdle {
+            result.value = LyricsPresentation(request,LyricsState.Found(
+                Lyrics.Synced(listOf(LyricLine(1000L,"Test cue one"),LyricLine(2000L,"Test cue two"))),LyricsSource.Embedded))
+        }
+        rule.onNodeWithText("Embedded in audio file").assertIsDisplayed()
+        rule.onNodeWithText("Test cue two").performClick()
+        rule.runOnIdle { assertEquals(2000L,sought) }
+        capture("parity-lyrics-dark")
+    }
+
+    @Test fun listeningAndRecapRenderActualSummary() {
+        rule.mainClock.autoAdvance = false
+        val summary = ListeningSummary(
+            ListenTotals(3,600000L,2,1,false),
+            listOf(TopSong(1L,"Morning Light","Artist",3,600000L,10L,1000L)),emptyList(),emptyList(),
+            ListenPatterns(List(24){ if(it==8)600000L else 0L },List(7){ if(it==1)600000L else 0L },
+                List(12){ if(it==11)600000L else 0L },1,1,LocalDate.of(2026,12,20),600000L),1)
+        val state = MusicStatisticsUiState(period=StatsPeriod.Year,summary=summary,years=listOf(2026),recapYear=2026,recap=summary)
+        val calls = mutableListOf<Pair<String,List<Any?>>>()
+        val actions = recording<MusicParityActions>(calls)
+        val basic = recording<MusicActions>(calls)
+        var recap by mutableStateOf(false)
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                if (recap) MusicRecapScreen(state,MusicLibraryUiState(),PlaybackState(connected=true),basic,actions,{})
+                else MusicStatisticsScreen(state,MusicLibraryUiState(),PlaybackState(connected=true),basic,actions,{}, {},{ recap=true })
+            }
+        }
+        settle()
+        rule.onNodeWithText("2026 Recap").assertIsDisplayed()
+        capture("parity-listening-light")
+        rule.onNodeWithText("2026 Recap").performClick()
+        settle()
+        rule.onNodeWithText("My 2026 music Recap").assertIsDisplayed()
+        capture("parity-recap-light")
+    }
+
+    private inline fun <reified T> recording(calls: MutableList<Pair<String,List<Any?>>>): T =
+        Proxy.newProxyInstance(T::class.java.classLoader,arrayOf(T::class.java)) { proxy,method,args ->
+            when (method.name) {
+                "equals" -> proxy === args?.firstOrNull()
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "Test recording actions"
+                "getBackupOutcomes","artistLikedTracks" -> emptyFlow<Any>()
+                "backUp","restore" -> false
+                else -> { calls.add(method.name to args.orEmpty().toList()); null }
+            }
+        } as T
+
+    private fun settle() {
+        rule.mainClock.advanceTimeBy(450L)
+        rule.waitForIdle()
+    }
+    private fun capture(name: String) {
+        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        assertTrue(bitmap.width>0 && bitmap.height>0)
+        val output = File("build/music-renders/${BuildConfig.FLAVOR}-$name.png")
+        output.parentFile?.mkdirs()
+        output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
+    }
+}

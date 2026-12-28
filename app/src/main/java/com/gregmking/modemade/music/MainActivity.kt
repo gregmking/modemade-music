@@ -1,6 +1,8 @@
 package com.gregmking.modemade.music
 
 import android.Manifest
+import android.app.SearchManager
+import android.provider.MediaStore
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -10,30 +12,63 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gregmking.modemade.design.api.ModemadeTheme
+import com.gregmking.modemade.design.api.ThemeMode
+import com.gregmking.modemade.music.lyrics.LyricsViewModel
 import com.gregmking.modemade.music.presentation.MusicViewModel
 import com.gregmking.modemade.music.ui.MusicScreen
 import com.gregmking.modemade.music.ui.ViewModelMusicActions
+import com.gregmking.modemade.music.ui.parity.*
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.collect
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val model: MusicViewModel by viewModels()
+    private val lyricsModel: LyricsViewModel by viewModels()
+    private val externalNavigation: ExternalNavigationState by viewModels()
     private var notificationSequence = 0L
     private var pendingNotificationOpen by mutableLongStateOf(0L)
 
-    /** The service's immutable PendingIntent is only navigation, never a play or URI command. */
+    /** Consume each explicit Android launch action once; notification navigation never starts playback. */
     private fun handlePlayerIntent(intent: Intent?) {
-        if (opensMusicPlayer(intent?.action, intent?.data != null, intent?.clipData != null)) {
-            pendingNotificationOpen = ++notificationSequence
+        if (intent == null) return
+        when {
+            opensMusicPlayer(intent.action,intent.data != null,intent.clipData != null) -> {
+                pendingNotificationOpen = ++notificationSequence
+            }
+            intent.action == OpenFileActivity.ACTION_OPEN_FILE -> {
+                // Only a content URI forwarded from the explicit Open With flow is considered.
+                // The ViewModel re-resolves local identity and checks the grant before playback.
+                pendingNotificationOpen = 0L
+                val navigation = externalNavigation
+                val nonce = navigation.begin()
+                val uri = intent.data
+                if (uri?.scheme != "content") navigation.complete(nonce,null)
+                else model.openExternalFileResult(uri,intent.type) { navigation.complete(nonce,it) }
+            }
+            intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> {
+                externalNavigation.invalidate()
+                model.playFromSearch(intent.getStringExtra(SearchManager.QUERY).orEmpty(),intent.extras ?: Bundle.EMPTY)
+                pendingNotificationOpen = ++notificationSequence
+            }
+            else -> return
         }
+        // A relaunch or rotation must not replay a previous explicit user request. The
+        // temporary external URI is retained only in the UI ViewModel, never a saved Bundle.
+        setIntent(Intent(this,MainActivity::class.java))
     }
     private val requestAudio = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         model.refreshPermission()
@@ -50,6 +85,25 @@ class MainActivity : ComponentActivity() {
         setContent {
             val library by model.libraryState.collectAsStateWithLifecycle()
             val search by model.searchState.collectAsStateWithLifecycle()
+            val collections by model.collectionsState.collectAsStateWithLifecycle()
+            val playlist by model.playlistDetailState.collectAsStateWithLifecycle()
+            val genre by model.genreDetailState.collectAsStateWithLifecycle()
+            val folder by model.folderDetailState.collectAsStateWithLifecycle()
+            val stats by model.statsState.collectAsStateWithLifecycle()
+            val settings by model.settingsState.collectAsStateWithLifecycle()
+            val fileBusy by model.playlistFileBusy.collectAsStateWithLifecycle()
+            val backupActivity by model.backupActivity.collectAsStateWithLifecycle()
+            val lyrics by lyricsModel.presentation.collectAsStateWithLifecycle()
+            val resources = LocalResources.current
+            var message by rememberSaveable { mutableStateOf<String?>(null) }
+            LaunchedEffect(model) { model.backupOutcomes.collect { message = backupMessage(resources,it) } }
+            val failure = externalNavigation.failedNonce
+            LaunchedEffect(failure) {
+                if (failure != 0L) {
+                    message = resources.getString(R.string.ui_parity_open_file_failed)
+                    externalNavigation.clearFailure(failure)
+                }
+            }
             // Position ticks are read only by the timeline/mini-player draw and elapsed
             // labels. Structural playback changes (queue, mode/current/error) recompose browse.
             val playbackValue = model.playbackState.collectAsStateWithLifecycle()
@@ -58,22 +112,40 @@ class MainActivity : ComponentActivity() {
             }
             val playbackPosition = remember(playbackValue) { { playbackValue.value.positionMs } }
             val actions = remember(model) { ViewModelMusicActions(model) }
-            ModemadeTheme(SelectedSkin) {
-                MusicScreen(
-                    library = library,
-                    searchState = search,
-                    playback = playback,
-                    playbackPosition = playbackPosition,
-                    actions = actions,
-                    onRequestPermission = { requestAudio.launch(Manifest.permission.READ_MEDIA_AUDIO) },
-                    notificationOpenRequest = pendingNotificationOpen,
-                    onNotificationOpenHandled = { request ->
-                        if (pendingNotificationOpen == request) pendingNotificationOpen = 0L
-                    },
-                    onAppSettings = {
-                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-                    },
-                )
+            val parityActions = remember(model) { ViewModelParityActions(model) }
+            val parityState = MusicParityState(collections,playlist,genre,folder,stats,settings,fileBusy,backupActivity)
+            val parity = MusicParityHost(parityState,parityActions,lyrics,
+                showLyrics = { lyricsModel.show(it,allowOnline = false) },
+                hideLyrics = lyricsModel::hide,
+                allowLyrics = { model.setLyricsOnline(true); lyricsModel.setOnlineAllowed(true) },
+                retryLyrics = lyricsModel::retry,
+                message = message,onMessage = { message = it },dismissMessage = { message = null })
+            ModemadeTheme(SelectedSkin,ThemeMode.valueOf(settings.themeMode.name),
+                dynamicColor = settings.wallpaperColors ?: SelectedSkin.defaultDynamicColor) {
+                PlatformMusicHaptics {
+                    CompositionLocalProvider(LocalMusicParity provides parity) {
+                        MusicScreen(
+                            library = library,
+                            searchState = search,
+                            playback = playback,
+                            playbackPosition = playbackPosition,
+                            actions = actions,
+                            onRequestPermission = { requestAudio.launch(Manifest.permission.READ_MEDIA_AUDIO) },
+                            notificationOpenRequest = pendingNotificationOpen,
+                            externalOpenRequest = externalNavigation.pending,
+                            onExternalOpenHandled = { nonce, ok ->
+                                externalNavigation.consume(nonce)
+                                if (!ok) message = resources.getString(R.string.ui_parity_open_file_failed)
+                            },
+                            onNotificationOpenHandled = { request ->
+                                if (pendingNotificationOpen == request) pendingNotificationOpen = 0L
+                            },
+                            onAppSettings = {
+                                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                            },
+                        )
+                    }
+                }
             }
         }
     }

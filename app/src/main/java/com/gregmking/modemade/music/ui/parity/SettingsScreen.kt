@@ -1,0 +1,117 @@
+package com.gregmking.modemade.music.ui.parity
+
+import android.content.ActivityNotFoundException
+import android.content.res.Resources
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.gregmking.modemade.design.api.*
+import com.gregmking.modemade.music.BuildConfig
+import com.gregmking.modemade.music.R
+import com.gregmking.modemade.music.SelectedSkin
+import com.gregmking.modemade.music.library.BackupActivity
+import com.gregmking.modemade.music.library.BackupOutcome
+import com.gregmking.modemade.music.playback.PlaybackState
+import com.gregmking.modemade.music.settings.ThemeMode
+import com.gregmking.modemade.music.ui.MusicActions
+import com.gregmking.modemade.music.ui.PlatformMusicHeading
+import com.gregmking.modemade.music.ui.PlatformMusicSection
+import com.gregmking.modemade.music.ui.mediaTime
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+internal fun MusicSettingsScreen(
+    state: MusicParityState, playback: PlaybackState, actions: MusicParityActions,
+    basic: MusicActions, openFolders: ()->Unit, openNotices: ()->Unit, onMessage: (String)->Unit,
+) {
+    val settings = state.settings
+    val resources = LocalResources.current
+    var restoreConfirm by rememberSaveable { mutableStateOf(false) }
+    val writer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null && !actions.backUp(uri)) onMessage(resources.getString(R.string.ui_parity_backup_busy))
+    }
+    val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !actions.restore(uri)) onMessage(resources.getString(R.string.ui_parity_backup_busy))
+    }
+    LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp,8.dp,16.dp,24.dp)) {
+        item("header") { PlatformMusicHeading(stringResource(R.string.ui_parity_settings),null) }
+        item("appearance") {
+            MusicThemePreferences(com.gregmking.modemade.design.api.ThemeMode.valueOf(settings.themeMode.name),
+                { actions.setThemeMode(ThemeMode.valueOf(it.name)) },settings.wallpaperColors,
+                SelectedSkin.defaultDynamicColor,actions::setWallpaperColors)
+        }
+        item("playback") {
+            MusicPlaybackPreferences(settings.normalizeVolume,actions::setNormalization,
+                settings.crossfadeSeconds,actions::setCrossfadeSeconds,
+                settings.lyricsOnline,actions::setLyricsOnline,playback.audioSessionId)
+        }
+        item("library") {
+            PlatformMusicSection(stringResource(R.string.ui_music_library))
+            AppListGroup {
+                AppListRow(stringResource(R.string.ui_music_folders),leading = { AppSymbol(UiSymbol.Folder) },
+                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(0,2),onClick = openFolders)
+                AppListRow(stringResource(R.string.ui_music_rescan),
+                    subtitle = settings.lastSyncedAt?.let { stringResource(R.string.ui_parity_last_synced,
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(Date(it))) },
+                    groupPosition = GroupPosition(1,2),onClick = basic::rescan)
+            }
+            settings.libraryStats?.let {
+                AppText(stringResource(R.string.ui_parity_library_summary,it.songs,it.albums,it.artists,mediaTime(it.durationMs)),
+                    Modifier.padding(12.dp),TextRole.Supporting,TextTone.Secondary)
+            }
+        }
+        item("backup") {
+            PlatformMusicSection(stringResource(R.string.ui_parity_backup))
+            AppText(stringResource(R.string.ui_parity_backup_description),Modifier.padding(8.dp),TextRole.Supporting,TextTone.Secondary)
+            state.backupActivity?.let { active ->
+                AppStatus(StatusKind.Loading,stringResource(if (active == BackupActivity.BackingUp) R.string.ui_parity_backing_up else R.string.ui_parity_restoring))
+            }
+            AppListGroup {
+                AppListRow(stringResource(R.string.ui_parity_backup_file),leading = { AppSymbol(UiSymbol.Download) },
+                    groupPosition = GroupPosition(0,2),enabled = state.backupActivity == null,onClick = {
+                        try { writer.launch("Modemade Music backup.json") }
+                        catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_backup_failed)) }
+                    })
+                AppListRow(stringResource(R.string.ui_parity_restore_file),leading = { AppSymbol(UiSymbol.Folder) },
+                    groupPosition = GroupPosition(1,2),enabled = state.backupActivity == null,onClick = { restoreConfirm = true })
+            }
+        }
+        item("about") {
+            PlatformMusicSection(stringResource(R.string.ui_parity_about))
+            AppListGroup {
+                AppListRow(stringResource(R.string.app_name),subtitle = BuildConfig.VERSION_NAME,
+                    groupPosition = GroupPosition(0,2),leading = { AppSymbol(UiSymbol.Info) })
+                AppListRow(stringResource(R.string.ui_parity_licenses),leading = { AppSymbol(UiSymbol.Info) },
+                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(1,2),onClick = openNotices)
+            }
+        }
+    }
+    if (restoreConfirm) AppDialog(
+        stringResource(R.string.ui_parity_restore_file),stringResource(R.string.ui_parity_restore_confirm),
+        stringResource(R.string.ui_parity_choose_backup),stringResource(R.string.ui_parity_cancel),
+        onConfirm = {
+            restoreConfirm = false
+            try { reader.launch(arrayOf("application/json","text/plain","application/octet-stream","*/*")) }
+            catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_restore_failed)) }
+        },onDismiss = { restoreConfirm = false },
+    )
+}
+
+/** Outcomes are consumed once by the app host, even if the user leaves Settings during IO. */
+internal fun backupMessage(resources: Resources,outcome: BackupOutcome): String = when(outcome) {
+    is BackupOutcome.BackedUp -> outcome.contents?.let {
+        resources.getString(R.string.ui_parity_backup_done,it.likes.size,it.playlists.size,it.plays.size)
+    } ?: resources.getString(R.string.ui_parity_backup_failed)
+    is BackupOutcome.Restored -> outcome.result?.let {
+        resources.getString(R.string.ui_parity_restore_done,it.likes,it.playlists,it.plays)
+    } ?: resources.getString(R.string.ui_parity_restore_failed)
+}

@@ -2,12 +2,14 @@ package com.gregmking.modemade.music.ui
 
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -17,6 +19,7 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.RepeatMode
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicTrackUi
+import com.gregmking.modemade.music.ui.parity.*
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -43,14 +46,29 @@ internal fun localArtworkPath(uri: String?): String? {
 }
 
 @Composable
-internal fun MusicPlayerTop(playback: PlaybackState, nav: MusicNavigation) {
+internal fun MusicPlayerTop(library: MusicLibraryUiState, playback: PlaybackState, nav: MusicNavigation) {
+    val parity = LocalMusicParity.current
+    val external = playback.current?.isExternal == true
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PlatformMusicIcon(UiSymbol.Down, stringResource(R.string.ui_music_close_player)) { nav.playerOpen = false; nav.queueOpen = false }
+        horizontalArrangement = Arrangement.spacedBy(if (parity == null) 6.dp else 4.dp)) {
+        PlatformMusicIcon(UiSymbol.Down, stringResource(R.string.ui_music_close_player),onClick = nav::closePlayer)
         Spacer(Modifier.weight(1f))
-        AppText(stringResource(R.string.ui_music_now_playing), role = TextRole.Caption, tone = TextTone.Secondary, maxLines = 1)
-        Spacer(Modifier.weight(1f))
-        PlatformMusicIcon(UiSymbol.Queue, stringResource(R.string.ui_music_queue), enabled = playback.queue.isNotEmpty()) { nav.queueOpen = true }
+        if (parity == null) {
+            AppText(stringResource(R.string.ui_music_now_playing), role = TextRole.Caption, tone = TextTone.Secondary, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+        } else {
+            PlatformMusicIcon(UiSymbol.Lyrics,stringResource(R.string.ui_parity_lyrics),selected = nav.lyricsOpen) {
+                nav.lyricsOpen = !nav.lyricsOpen
+            }
+            PlatformMusicIcon(UiSymbol.Timer,stringResource(if (playback.sleepTimer.on) R.string.ui_parity_timer_active else R.string.ui_parity_sleep_timer)) {
+                nav.timerOpen = true
+            }
+        }
+        if (!external) {
+            PlatformMusicIcon(UiSymbol.Queue, stringResource(R.string.ui_music_queue), enabled = playback.queue.isNotEmpty()) { nav.queueOpen = true }
+            if (parity != null && library.tracks.any { it.id == playback.current?.id })
+                PlatformMusicIcon(UiSymbol.More,stringResource(R.string.ui_parity_more_options)) { nav.playerMore = true }
+        }
     }
 }
 
@@ -59,7 +77,8 @@ internal fun MusicPlayerTop(playback: PlaybackState, nav: MusicNavigation) {
 internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation,
     position: () -> Long) {
     val track = playback.current ?: return
-    val libraryTrack = remember(track.id, library.tracks) { library.tracks.firstOrNull { it.id == track.id } }
+    val parity = LocalMusicParity.current
+    val libraryTrack = remember(track.id,track.isExternal,library.tracks) { if (track.isExternal) null else library.tracks.firstOrNull { it.id == track.id } }
     val duration = playback.durationMs
     val occurrence = playback.interactionKey()
     var preview by remember(occurrence) { mutableStateOf<Float?>(null) }
@@ -70,13 +89,17 @@ internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: Playbac
         RepeatMode.One -> R.string.ui_music_repeat_one
     })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MusicNoticeBanner()
         playback.contextLabel?.takeUnless { it.isBlank() }?.let {
             AppText(it, role = TextRole.Caption, tone = TextTone.Secondary, maxLines = 1)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 AppText(track.title, Modifier.semantics { heading() }, TextRole.Headline, maxLines = 2)
-                AppText(track.artist, role = TextRole.Title, tone = TextTone.Secondary, maxLines = 2)
+                val artistClick = if (parity != null && libraryTrack != null) Modifier.heightIn(min=48.dp).clickable(role=Role.Button) {
+                    nav.closePlayer(); nav.open(MusicRoute.Artist,libraryTrack.artistId)
+                }.wrapContentHeight() else Modifier
+                AppText(track.artist, modifier = artistClick, role = TextRole.Title, tone = TextTone.Secondary, maxLines = 2)
             }
             if (libraryTrack != null) PlatformMusicIcon(if (liked) UiSymbol.LikeFilled else UiSymbol.Like,
                 stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like), selected = liked) {
@@ -96,18 +119,19 @@ internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: Playbac
         MusicPlayerTimes(position, duration, preview)
         AppTransport(playing = playback.playWhenReady, toggleLabel = stringResource(if (playback.playWhenReady) R.string.ui_music_pause else R.string.ui_music_play),
             onToggle = actions::togglePlaying, enabled = playback.connected,
-            before = LabeledAction(stringResource(R.string.ui_music_previous), actions::previous, playback.canPrevious),
-            after = LabeledAction(stringResource(R.string.ui_music_next), actions::next, playback.canNext),
-            leading = LabeledAction(stringResource(if (playback.shuffle) R.string.ui_music_shuffle_on else R.string.ui_music_shuffle_off),
-                actions::toggleShuffle, playback.connected, icon = { PlatformMusicMode(UiSymbol.Shuffle, playback.shuffle) }),
-            trailing = LabeledAction(repeatLabel, actions::cycleRepeat, playback.connected,
-                icon = { PlatformMusicMode(if (playback.repeat == RepeatMode.One) UiSymbol.RepeatOne else UiSymbol.Repeat, playback.repeat != RepeatMode.Off) }),
+            before = if (!track.isExternal) LabeledAction(stringResource(R.string.ui_music_previous), actions::previous, playback.canPrevious) else null,
+            after = if (!track.isExternal) LabeledAction(stringResource(R.string.ui_music_next), actions::next, playback.canNext) else null,
+            leading = if (!track.isExternal) LabeledAction(stringResource(if (playback.shuffle) R.string.ui_music_shuffle_on else R.string.ui_music_shuffle_off),
+                actions::toggleShuffle, playback.connected, icon = { PlatformMusicMode(UiSymbol.Shuffle, playback.shuffle) }) else null,
+            trailing = if (!track.isExternal) LabeledAction(repeatLabel, actions::cycleRepeat, playback.connected,
+                icon = { PlatformMusicMode(if (playback.repeat == RepeatMode.One) UiSymbol.RepeatOne else UiSymbol.Repeat, playback.repeat != RepeatMode.Off) }) else null,
         )
+        if (parity != null) MusicDeviceAudioControls()
         if (libraryTrack != null) {
             val album = library.albums.firstOrNull { it.id == libraryTrack.albumId }
             if (album != null) AppListRow(album.title, subtitle = album.artist, artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize()) },
                 trailing = { AppSymbol(UiSymbol.ChevronRight) }, artworkSize = 44.dp,
-                onClick = { nav.playerOpen = false; nav.queueOpen = false; nav.open(MusicRoute.Album, album.id) })
+                onClick = { nav.closePlayer(); nav.open(MusicRoute.Album, album.id) })
         }
     }
 }
@@ -127,7 +151,7 @@ private fun MusicPlayerTimes(position: () -> Long, duration: Long, preview: Floa
 @Composable
 internal fun MusicPlayerArtwork(library: MusicLibraryUiState, playback: PlaybackState, modifier: Modifier) {
     val current = playback.current ?: return
-    val track = remember(current.id, library.tracks) { library.tracks.firstOrNull { it.id == current.id } }
+    val track = remember(current.id,current.isExternal,library.tracks) { if (current.isExternal) null else library.tracks.firstOrNull { it.id == current.id } }
     MusicArtwork(track?.largeArtworkPath ?: track?.artworkPath ?: localArtworkPath(current.artworkUri), modifier, UiSymbol.Albums)
 }
 
