@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.gregmking.modemade.design.api.AppSurface
+import com.gregmking.modemade.design.api.SurfaceTone
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.music.BuildConfig
@@ -200,7 +202,9 @@ class MusicParityRenderTest {
         val actualSlot = (hasTestTag("playlist-slot-3") or hasAnyAncestor(hasTestTag("playlist-slot-3"))) and hasClickAction() and hasText("Same song")
         rule.onNode(actualSlot).assertIsDisplayed().performClick()
         settle()
-        // The reflection proxy supplies java.lang.Integer for a stored position. Kotlin\n        // otherwise infers List<Long> from mixed integral literals and widens 3 to 3L.\n        val expected = listOf<Any?>(5L,3,1L)
+        // The reflection proxy supplies java.lang.Integer for a stored position. Kotlin
+        // otherwise infers List<Long> from mixed integral literals and widens 3 to 3L.
+        val expected = listOf<Any?>(5L,3,1L)
         assertEquals("Expected exactly the second stored occurrence; calls=$calls",listOf(expected),calls.filter { it.first=="playPlaylistSlot" }.map{it.second})
     }
 
@@ -238,7 +242,11 @@ class MusicParityRenderTest {
         var sought: Long? = null
         rule.setContent {
             ModemadeTheme(SelectedSkin,ThemeMode.Dark,dynamicColor=false) {
-                MusicLyricsContent(request,result.value,{ 2500L },10000L,true,{ sought=it },{}, {},Modifier.fillMaxSize())
+                // Both PlatformMusicPlayer renderers provide this page surface before lyrics.
+                // The fragment fixture must use the same dark backing, not the host window white.
+                AppSurface(Modifier.fillMaxSize(),SurfaceTone.Page) {
+                    MusicLyricsContent(request,result.value,{ 2500L },10000L,true,{ sought=it },{}, {},Modifier.fillMaxSize())
+                }
             }
         }
         rule.onNodeWithText("Looking for lyrics…").assertIsDisplayed()
@@ -249,6 +257,9 @@ class MusicParityRenderTest {
         rule.onNodeWithText("Embedded in audio file").assertIsDisplayed()
         rule.onNodeWithText("Test cue two").performClick()
         rule.runOnIdle { assertEquals(2000L,sought) }
+        val frame=rule.onRoot().captureToImage().asAndroidBitmap()
+        val backgroundPixel=frame.getPixel((frame.width/50).coerceAtLeast(1),frame.height/2)
+        assertTrue("Dark lyrics require a dark page surface",android.graphics.Color.luminance(backgroundPixel)<0.25f)
         capture("parity-lyrics-dark")
     }
 
