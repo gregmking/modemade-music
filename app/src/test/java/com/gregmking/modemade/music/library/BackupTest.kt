@@ -202,8 +202,8 @@ class BackupTest {
         )
         assertEquals(listOf(FolderChoice("Podcasts", false)), phone.backup.restore(file).folderChanges)
         // A folder that isn't on this phone yet keeps its switch for the scan that finds it.
-        assertEquals(mapOf("Elsewhere" to false), phone.settings.pendingFolders())
-        phone.settings.forgetPendingFolders(setOf("Elsewhere"))
+        assertEquals(FolderEntity("Elsewhere", false, 0), phone.db.folders().getAll().single { it.path == "Elsewhere" })
+        assertEquals(false, phone.db.folders().getAll().single { it.path == "Podcasts" }.enabled)
         assertEquals(emptyMap<String, Boolean>(), phone.settings.pendingFolders())
     }
 
@@ -325,5 +325,45 @@ class BackupTest {
         assertEquals(listOf(72L), dao.playlistSongIds(playlist.id))
         assertEquals(listOf(72L), dao.allPlays().map { it.songId })
         assertEquals(RestoreResult(0, 0, 0, false, emptyList()), target.backup.restore(file))
+    }
+
+    @Test fun oldPendingChoicesSurviveExportAndSecondRestore() = runBlocking {
+        val first = Phone("pending-first")
+        first.settings.addPendingFolders(mapOf("Card" to false, "Music" to false))
+        first.db.folders().upsertAll(listOf(FolderEntity("Music", true, 1)))
+        val second = Phone("pending-second")
+        second.backup.restore(roundTrip(first.backup.collect()))
+        assertEquals(mapOf("Card" to false, "Music" to true), second.db.folders().getAll().associate { it.path to it.enabled })
+    }
+
+    @Test fun invalidTimingsOrOversizedIdentityDoNotMutateAnyRows() = runBlocking {
+        val phone = Phone("invalid-history")
+        val ref = SongRef("music/a.flac", "Synthetic", "Artist", "Album", 200_000)
+        val valid = backupFor(ref)
+        for (bad in listOf(valid.copy(plays = valid.plays.map { it.copy(msPlayed = Long.MAX_VALUE) }),
+            valid.copy(likes = listOf(LikeEntry(1, ref.copy(title = "x".repeat(16_385))))),
+            valid.copy(plays = valid.plays.map { it.copy(durationMs = -1) }))) {
+            assertTrue(runCatching { phone.backup.restore(bad) }.isFailure)
+            assertEquals(emptyList<Long>(), phone.db.userData().likedIds())
+            assertEquals(emptyList<PlaylistEntity>(), phone.db.userData().allPlaylists())
+            assertTrue(phone.db.userData().allPlays().isEmpty())
+        }
+    }
+
+    @Test fun legacyAndNameOnlyOrphansRetainIdentityAcrossTwoExports() = runBlocking {
+        val first = Phone("orphan-first")
+        val qualified = SongKeys.path("Music/Paper Lanterns/", "a.flac", "content://media/abcd-1234/audio/media/1")
+        val refs = listOf(SongRef("music/paper lanterns/b.flac", "Moth", "Juniper Vale", "Paper Lanterns", 200_000),
+            SongRef(qualified, "Lanternlight", "Juniper Vale", "Paper Lanterns", 200_000),
+            SongRef(null, "Tidewater", "Juniper Vale", "Paper Lanterns", 200_000))
+        first.backup.restore(BackupContents(1, emptyMap(), emptyList(), refs.mapIndexed { i, ref -> LikeEntry(i.toLong(), ref) }, emptyList(), emptyList()))
+        val second = Phone("orphan-second")
+        second.backup.restore(roundTrip(first.backup.collect()))
+        val exported = roundTrip(second.backup.collect())
+        assertEquals(setOf("moth", "lanternlight", "tidewater"), exported.likes.mapNotNull { it.song.title }.toSet())
+        val third = Phone("orphan-third")
+        third.scan(song(71, "b.flac", "Moth"), song(72, "renamed.flac", "Lanternlight").copy(uri = "content://media/abcd-1234/audio/media/72"), song(73, "c.flac", "Tidewater"))
+        third.backup.restore(exported)
+        assertEquals(setOf(71L, 72L, 73L), third.db.userData().likedIds().toSet())
     }
 }

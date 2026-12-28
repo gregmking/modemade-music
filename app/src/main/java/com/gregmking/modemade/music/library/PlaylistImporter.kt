@@ -11,6 +11,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
+import java.io.OutputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,9 +50,9 @@ class PlaylistImporter @Inject constructor(
 
     /** Writes [songs] as an .m3u8 to the file the user created at [uri]; false if it couldn't. */
     suspend fun export(uri: Uri, songs: List<SongEntity>): Boolean = withContext(Dispatchers.IO) {
-        val text = M3u.write(songs) { M3u.volumeRoot(it.uri) }
         runCatching {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+            val encoded = encodeExport(songs)
+            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(encoded) } != null
         }.getOrElse { if (it is kotlin.coroutines.cancellation.CancellationException) throw it else false }
     }
 
@@ -62,6 +65,22 @@ class PlaylistImporter @Inject constructor(
     internal companion object {
         /** Far more than any real playlist: 5 MiB is around 50,000 entries. */
         const val MAX_BYTES = 5 * 1024 * 1024
+
+        internal fun encodeExport(songs: List<SongEntity>, max: Int = MAX_BYTES): ByteArray {
+            val bytes = ByteArrayOutputStream()
+            val bounded = object : OutputStream() {
+                override fun write(b: Int) {
+                    if (bytes.size() >= max) throw IOException("Playlist exceeds size limit")
+                    bytes.write(b)
+                }
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    if (len > max - bytes.size()) throw IOException("Playlist exceeds size limit")
+                    bytes.write(b, off, len)
+                }
+            }
+            bounded.writer(Charsets.UTF_8).use { M3u.writeTo(it, songs) { song -> M3u.volumeRoot(song.uri) } }
+            return bytes.toByteArray()
+        }
 
         /** The stream's bytes, or null if there are more than [max]. */
         fun readAtMost(input: InputStream, max: Int): ByteArray? {

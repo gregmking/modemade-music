@@ -70,10 +70,14 @@ object M3u {
      * mounted at.
      */
     fun write(songs: List<SongEntity>, volumeRoot: (SongEntity) -> String = { PRIMARY_ROOT }): String = buildString {
+        writeTo(this, songs, volumeRoot)
+    }
+
+    fun writeTo(out: Appendable, songs: List<SongEntity>, volumeRoot: (SongEntity) -> String = { PRIMARY_ROOT }) = with(out) {
         append("#EXTM3U\n")
         for (s in songs) {
             val info = (if (s.artist.isBlank()) s.title else "${s.artist} - ${s.title}").replace('\n', ' ').replace('\r', ' ')
-            append("#EXTINF:").append((s.durationMs + 500) / 1000).append(',').append(info).append('\n')
+            append("#EXTINF:").append(((s.durationMs + 500) / 1000).toString()).append(',').append(info).append('\n')
             append(mountedPath(s, volumeRoot(s))).append('\n')
         }
     }

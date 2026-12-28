@@ -13,6 +13,7 @@ import com.gregmking.modemade.music.library.model.TagNormalizer
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.io.IOException
 import kotlin.math.abs
 
 /** One listen as a history file holds it: the names copied in when it counted, and where the file was. */
@@ -71,7 +72,7 @@ object HistoryFile {
             }
         }
         r.endObject()
-        return playedAt?.let { HistoryEntry(it, msPlayed, title, artist, albumArtist, album, durationMs, path) }
+        return playedAt?.let { HistoryEntry(it, msPlayed, title, artist, albumArtist, album, durationMs, path).also(::validateHistoryEntry) }
     }
 }
 
@@ -87,10 +88,24 @@ class ListeningHistory @Inject constructor(
      * Each is matched to a song in the library by where its file is, then by unambiguous
      * names and length; a song that isn't here keeps its names, so it still counts in stats.
      */
+    internal suspend fun validateForImport(entries: List<HistoryEntry>) {
+        var total = 0L
+        fun accumulate(ms: Long?, duration: Long?) {
+            validateListenDuration(ms)
+            validateListenDuration(duration)
+            val value = ms ?: duration ?: 0L
+            if (value > MAX_HISTORY_TOTAL_MS - total) throw IOException("Listening history total exceeds limit")
+            total += value
+        }
+        dao.allPlays().forEach { accumulate(it.msPlayed, it.durationMs) }
+        entries.forEach { validateHistoryEntry(it); accumulate(it.msPlayed, it.durationMs) }
+    }
+
     internal suspend fun add(
         entries: List<HistoryEntry>,
         resolveId: ((HistoryEntry) -> Long)? = null,
     ): Int = db.withTransaction {
+        validateForImport(entries)
         val have = dao.allPlays().mapTo(HashSet()) { sameListen(it.playedAt, it.title) }
         val idOf = resolveId ?: SongMatcher(db.songs().getAll(), dao.allKeys().associateBy { it.songId }).let { match -> { e: HistoryEntry -> match(e) } }
         val adding = entries
@@ -178,4 +193,23 @@ internal class SongMatcher(songs: List<SongEntity>, keys: Map<Long, SongKeyEntit
     private companion object {
         const val DURATION_TOLERANCE_MS = 1_000L
     }
+}
+
+/** Generous upper bound of one year for a single recording/listen, and aggregate headroom. */
+internal const val MAX_LISTEN_DURATION_MS = 366L * 24 * 60 * 60 * 1000
+private const val MAX_HISTORY_TOTAL_MS = Long.MAX_VALUE / 2
+internal fun validateListenDuration(value: Long?) {
+    if (value != null && value !in 0..MAX_LISTEN_DURATION_MS) throw IOException("Invalid listening duration")
+}
+internal fun validateHistoryEntry(entry: HistoryEntry) {
+    if (entry.playedAt !in 0..253402300799999L) throw IOException("Invalid listening timestamp")
+    validateListenDuration(entry.msPlayed)
+    validateListenDuration(entry.durationMs)
+    validateBackupStrings(entry.title, entry.artist, entry.albumArtist, entry.album, entry.path)
+}
+
+/** A backed-up label/path must fit comfortably within an Android database cursor row. */
+internal fun validateBackupStrings(vararg fields: String?) {
+    if (fields.any { (it?.length ?: 0) > 16_384 } ||
+        fields.sumOf { (it?.length ?: 0).toLong() } > 65_536L) throw IOException("Backup metadata exceeds limit")
 }

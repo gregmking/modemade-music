@@ -27,4 +27,14 @@ class PlaylistImporterTest {
         assertNull(PlaylistImporter.readAtMost(ByteArrayInputStream(ByteArray(11)), 10))
         assertNotNull(PlaylistImporter.readAtMost(ByteArrayInputStream(ByteArray(10)), 10))
     }
+
+    @Test fun boundedUtf8ExportAllowsExactBytesAndRejectsOneByteLess() {
+        val song = com.gregmking.modemade.music.library.db.SongEntity(
+            1, "content://media/external_primary/audio/media/1", "Music", "Music/", "歌曲.flac",
+            0, size=1, mime="audio/flac", title="Écoute", sortTitle="ecoute", artist="示例",
+            album="Album", albumArtistTag=null, trackNo=null, discNo=null, year=null, durationMs=60_000)
+        val expected = com.gregmking.modemade.music.library.model.M3u.write(listOf(song)) { com.gregmking.modemade.music.library.model.M3u.volumeRoot(it.uri) }.toByteArray()
+        org.junit.Assert.assertArrayEquals(expected, PlaylistImporter.encodeExport(listOf(song), expected.size))
+        org.junit.Assert.assertTrue(runCatching { PlaylistImporter.encodeExport(listOf(song), expected.size - 1) }.isFailure)
+    }
 }

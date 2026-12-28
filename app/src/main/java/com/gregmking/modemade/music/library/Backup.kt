@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.room.withTransaction
 import com.gregmking.modemade.music.di.ApplicationScope
 import com.gregmking.modemade.music.library.db.BackupSongRow
+import com.gregmking.modemade.music.library.db.FolderEntity
 import com.gregmking.modemade.music.library.db.LikedEntity
 import com.gregmking.modemade.music.library.db.PlaylistEntity
 import com.gregmking.modemade.music.library.db.PlaylistSongEntity
@@ -46,6 +47,8 @@ data class SongRef(
     val durationMs: Long?,
 )
 
+private const val IDENTITY_ONLY = "\u001Eidentity1:"
+
 data class LikeEntry(val likedAt: Long, val song: SongRef)
 
 data class PlaylistBackup(val name: String, val createdAt: Long, val updatedAt: Long, val songs: List<SongRef>)
@@ -82,6 +85,7 @@ object BackupFile {
     }
 
     internal fun writeBounded(out: OutputStream, b: BackupContents, maxBytes: Long, maxEntries: Int) {
+        validateBackupFields(b)
         val entryCount = b.settings.size.toLong() + b.folders.size + b.likes.size + b.playlists.size +
             b.plays.size + b.playlists.sumOf { it.songs.size.toLong() }
         if (entryCount > maxEntries) throw IOException("Backup has too many entries")
@@ -174,7 +178,7 @@ object BackupFile {
         r.endObject()
         require(r.peek() == JsonToken.END_DOCUMENT) { "Unexpected backup content" }
         require((format == FORMAT || format == LEGACY_FORMAT) && version in 1..VERSION) { "Not a supported music backup" }
-        BackupContents(createdAt, settings, folders, likes, playlists, plays)
+        BackupContents(createdAt, settings, folders, likes, playlists, plays).also(::validateBackupFields)
     }
 
     private class EntryBudget(private var remaining: Int) {
@@ -387,7 +391,8 @@ class Backup @Inject constructor(
             val folders = db.folders().getAll().sortedBy { it.path }.map { FolderChoice(it.path, it.enabled) }
             Parts(likes, playlists, plays, folders)
         }
-        return BackupContents(System.currentTimeMillis(), settings.choices(), folders, likes, playlists, plays)
+        val mergedFolders = settings.pendingFolders() + folders.associate { it.path to it.enabled }
+        return BackupContents(System.currentTimeMillis(), settings.choices(), mergedFolders.toSortedMap().map { FolderChoice(it.key, it.value) }, likes, playlists, plays)
     }
 
     private data class Parts(
@@ -397,8 +402,16 @@ class Backup @Inject constructor(
         val folders: List<FolderChoice>,
     )
 
-    private fun ref(row: BackupSongRow) =
-        SongRef(row.path, row.title, row.artist, row.album, row.durationMs)
+    private fun ref(row: BackupSongRow): SongRef {
+        // Orphan rows cannot join song metadata. The saved key contains a validated folded
+        // identity and rounded duration; carry that identity across subsequent portable exports.
+        val parts = row.tagKey?.let(SongKeys::unqualified)?.removePrefix(IDENTITY_ONLY)?.split('\u001F')
+            ?.takeIf { it.size == 5 }
+        val seconds = parts?.get(4)?.toLongOrNull()?.takeIf { it in 0..MAX_LISTEN_DURATION_MS / 1000 }
+        return SongRef(row.path?.takeIf { it.isNotBlank() }, row.title ?: parts?.get(1)?.ifBlank { null },
+            row.artist ?: parts?.get(2)?.ifBlank { null }, row.album ?: parts?.get(3)?.ifBlank { null },
+            row.durationMs ?: seconds?.times(1000))
+    }
 
     /** Restores the backup in [uri]; null if it isn't a backup file. See [restore]. */
     suspend fun import(uri: Uri): RestoreResult? = withContext(Dispatchers.IO) {
@@ -418,7 +431,12 @@ class Backup @Inject constructor(
      * with a key that lets the next scan move it when its file turns up (see relinkSongs).
      */
     internal suspend fun restore(b: BackupContents): RestoreResult {
+        validateBackupFields(b)
         val result = db.withTransaction {
+            // Preflight the entire selected file before any database or preference mutation.
+            history.validateForImport(b.plays)
+            b.likes.forEach { validateListenDuration(it.song.durationMs) }
+            b.playlists.forEach { list -> list.songs.forEach { validateListenDuration(it.durationMs) } }
             upgradeLiveSongKeys(db)
             val match = SongMatcher(db.songs().getAll(), dao.allKeys().associateBy { it.songId })
             // Keep an established but missing song's exact path under its own id until a
@@ -454,10 +472,10 @@ class Backup @Inject constructor(
                     }
                 }
                 val found = match(s.path, s.title, s.artist, s.album, s.durationMs)
-                if (found >= 0 || normPath == null) return found
+                if (found >= 0 || (normPath == null && s.title.isNullOrBlank() && s.artist.isNullOrBlank() && s.album.isNullOrBlank())) return found
                 val existing = keys[found]
                 if (existing == null || (existing.tagKey.isEmpty() && s.title != null)) {
-                    keys[found] = keyOf(found, s, normPath)
+                    keys[found] = keyOf(found, s, normPath.orEmpty())
                 }
                 return found
             }
@@ -484,22 +502,36 @@ class Backup @Inject constructor(
 
             dao.addKeys(keys.values.toList())
             dao.upsertKeys(upgrades.values.toList())
-            val folders = db.folders().getAll().associate { it.path to it.enabled }
-            val folderChanges = b.folders.filter { f -> folders[f.path]?.let { it != f.enabled } == true }
+            val folders = db.folders().getAll().associateBy { it.path }
+            val chosen = b.folders.associate { it.path to it.enabled }
+            val folderChanges = chosen.mapNotNull { (path, enabled) ->
+                folders[path]?.takeIf { it.enabled != enabled }?.let { FolderChoice(path, enabled) }
+            }
+            // Include unavailable folders with count zero: the next scan retains their switch.
+            db.folders().upsertAll(chosen.mapNotNull { (path, enabled) ->
+                val old = folders[path]
+                when {
+                    old == null -> FolderEntity(path, enabled, 0)
+                    old.enabled != enabled -> old.copy(enabled = enabled)
+                    else -> null
+                }
+            })
             RestoreResult(likes.size, playlists, plays, settings = b.settings.isNotEmpty(), folderChanges)
         }
         if (b.settings.isNotEmpty()) settings.restoreChoices(b.settings)
-        val here = db.folders().getAll().mapTo(HashSet()) { it.path }
-        settings.addPendingFolders(b.folders.filter { it.path !in here }.associate { it.path to it.enabled })
+        // Room now owns all restored choices, including absent folders. Older pending entries
+        // for those paths are superseded; other pending preferences remain intact.
+        settings.forgetPendingFolders(b.folders.mapTo(HashSet()) { it.path })
         return result
     }
 
     /** How the next scan recognises a song that isn't here yet: its path, and its names in that folder. */
     private fun keyOf(id: Long, s: SongRef, path: String): SongKeyEntity {
         val folder = SongKeys.unqualified(path).substringBeforeLast('/', "")
-        val tags = if (s.title == null) "" else
-            SongKeys.qualify(SongKeys.tags(folder, s.title, s.artist.orEmpty(), s.album.orEmpty(), s.durationMs ?: 0),
-                SongKeys.volumeOf(path))
+        val rawTags = if (s.title.isNullOrBlank() && s.artist.isNullOrBlank() && s.album.isNullOrBlank()) "" else
+            SongKeys.tags(folder, s.title.orEmpty(), s.artist.orEmpty(), s.album.orEmpty(), s.durationMs ?: 0)
+        val tags = if (rawTags.isBlank()) "" else if (path.isBlank()) IDENTITY_ONLY + rawTags else
+            SongKeys.qualify(rawTags, SongKeys.volumeOf(path))
         return SongKeyEntity(id, path, tags)
     }
 }
@@ -554,7 +586,8 @@ class BackupCoordinator @Inject constructor(
         appScope.launch {
             val result = try {
                 backup.import(uri)?.also { imported ->
-                    imported.folderChanges.forEach { library.setFolderEnabled(it.path, it.enabled) }
+                    // The restore transaction already persisted every switch; request one scan.
+                    library.refresh()
                 }
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
@@ -568,4 +601,20 @@ class BackupCoordinator @Inject constructor(
         }
         return true
     }
+}
+
+/** Verify every portable metadata row before any restore mutation or successful export. */
+internal fun validateBackupFields(b: BackupContents) {
+    fun song(ref: SongRef) {
+        validateBackupStrings(ref.path, ref.title, ref.artist, ref.album)
+        validateListenDuration(ref.durationMs)
+    }
+    b.folders.forEach { validateBackupStrings(it.path) }
+    b.likes.forEach { song(it.song) }
+    b.playlists.forEach { list ->
+        validateBackupStrings(list.name)
+        list.songs.forEach(::song)
+    }
+    b.plays.forEach(::validateHistoryEntry)
+    b.settings.forEach { (key, value) -> validateBackupStrings(key, value as? String) }
 }
