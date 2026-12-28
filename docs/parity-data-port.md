@@ -20,6 +20,7 @@ No music, artwork or lyric recordings are bundled.
   or automatic lookup during listening. The UI must call `hide()` when closing the lyrics screen,
   and pass `allowOnline = true` only with actual user opt-in. Render `LyricsViewModel.presentation`
   only when its request matches the current song, preventing previous timed cues from driving a new seek.
+  Found lyrics carry actual Embedded, Cached or Online provenance.
 
 Integration requires AndroidX Media3 inspector (same version as Media3 playback), ACCESS_NETWORK_STATE and
 INTERNET for optional lyrics, and disclosure in the privacy policy/settings. SAF document selection needs

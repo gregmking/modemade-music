@@ -57,6 +57,7 @@ class LyricsViewModelTest {
             vm.show(first)
             val found = vm.presentation.first { it.request == first && it.state is LyricsState.Found }
             assertEquals(first, found.request)
+            assertEquals(LyricsSource.Cached, (found.state as LyricsState.Found).source)
             vm.show(second)
             val current = vm.presentation.first { it.request == second && it.state !is LyricsState.Loading }
             assertEquals(LyricsState.LookupOff, current.state)

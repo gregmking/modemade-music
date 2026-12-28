@@ -134,6 +134,7 @@ class LyricsRepositoryTest {
             file.writeText(cached.put("matchVersion", 1).toString())
             val result = repo.load(song, lookUpOnline = false)
             assertTrue(result is LyricsResult.Found && result.lyrics is Lyrics.Synced)
+            assertEquals(LyricsSource.Cached, (result as LyricsResult.Found).source)
         } finally {
             cacheDir.deleteRecursively()
         }

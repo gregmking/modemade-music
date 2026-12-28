@@ -23,7 +23,7 @@ import javax.inject.Inject
 /** What the lyrics view shows. */
 sealed interface LyricsState {
     data object Loading : LyricsState
-    data class Found(val lyrics: Lyrics) : LyricsState
+    data class Found(val lyrics: Lyrics, val source: LyricsSource) : LyricsState
     data object NotFound : LyricsState
     data object Untagged : LyricsState
     data object LookupOff : LyricsState
@@ -62,7 +62,7 @@ class LyricsViewModel @Inject constructor(
                 while (true) {
                     emit(LyricsPresentation(song, LyricsState.Loading))
                     when (val result = repository.load(song, lookUpOnline)) {
-                        is LyricsResult.Found -> { emit(LyricsPresentation(song, LyricsState.Found(result.lyrics))); return@flow }
+                        is LyricsResult.Found -> { emit(LyricsPresentation(song, LyricsState.Found(result.lyrics, result.source))); return@flow }
                         LyricsResult.NotFound -> { emit(LyricsPresentation(song, LyricsState.NotFound)); return@flow }
                         LyricsResult.Untagged -> { emit(LyricsPresentation(song, LyricsState.Untagged)); return@flow }
                         LyricsResult.LookupOff -> { emit(LyricsPresentation(song, LyricsState.LookupOff)); return@flow }

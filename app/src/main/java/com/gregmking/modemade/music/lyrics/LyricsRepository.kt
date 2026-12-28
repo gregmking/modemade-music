@@ -53,9 +53,12 @@ data class LyricsRequest(
     val durationMs: Long,
 )
 
+/** Actual provenance of the selected lyric payload, not the availability of a network. */
+enum class LyricsSource { Embedded, Cached, Online }
+
 /** The outcome of a lookup. */
 sealed interface LyricsResult {
-    data class Found(val lyrics: Lyrics) : LyricsResult
+    data class Found(val lyrics: Lyrics, val source: LyricsSource) : LyricsResult
     data object NotFound : LyricsResult
     /** Nothing in the file, and too few tags to look it up by, so nothing was sent. */
     data object Untagged : LyricsResult
@@ -100,9 +103,9 @@ class LyricsRepository @Inject constructor(
 
     suspend fun load(song: LyricsRequest, lookUpOnline: Boolean = false): LyricsResult = withContext(Dispatchers.IO) {
         val embedded = song.uri?.takeIf { it.scheme == "content" || it.scheme == "file" }?.let { embedded(it) }
-        if (embedded is Lyrics.Synced) return@withContext LyricsResult.Found(embedded)
+        if (embedded is Lyrics.Synced) return@withContext LyricsResult.Found(embedded, LyricsSource.Embedded)
         if (!canLookUpOnline(song)) {
-            return@withContext embedded?.let { LyricsResult.Found(it) }
+            return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) }
                 ?: if (lookUpOnline) LyricsResult.Untagged else LyricsResult.LookupOff
         }
 
@@ -110,24 +113,26 @@ class LyricsRepository @Inject constructor(
         val cached = readCache(cacheFile)
         val remote: Entry = when {
             cached != null -> cached
-            !lookUpOnline -> return@withContext embedded?.let { LyricsResult.Found(it) } ?: LyricsResult.LookupOff
-            !isOnline() -> return@withContext embedded?.let { LyricsResult.Found(it) } ?: LyricsResult.Offline
+            !lookUpOnline -> return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) } ?: LyricsResult.LookupOff
+            !isOnline() -> return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) } ?: LyricsResult.Offline
             else -> try {
                 fetch(song).also { writeCache(cacheFile, it); trimCacheOnce() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) { // I/O, or an answer that isn't the JSON expected
                 Log.w(TAG, "LRCLIB lookup failed", e)
-                return@withContext embedded?.let { LyricsResult.Found(it) }
+                return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) }
                     ?: if (isOnline()) LyricsResult.Failed else LyricsResult.Offline
             }
         }
-        val best = remote.synced?.let(Lrc::parse)?.let { Lyrics.Synced(it) }
-            ?: embedded
-            ?: if (remote.instrumental) Lyrics.Instrumental else remote.plain?.let(Lrc::lyricsOf)
+        val remoteSource = if (cached != null) LyricsSource.Cached else LyricsSource.Online
+        val synced = remote.synced?.let(Lrc::parse)
+        if (synced != null) return@withContext LyricsResult.Found(Lyrics.Synced(synced), remoteSource)
+        if (embedded != null) return@withContext LyricsResult.Found(embedded, LyricsSource.Embedded)
+        val best = if (remote.instrumental) Lyrics.Instrumental else remote.plain?.let(Lrc::lyricsOf)
         // An answer saved while lookups were on says nothing once they're off: then "none" means
         // "not looked up", not "LRCLIB doesn't have them".
-        best?.let { LyricsResult.Found(it) } ?: if (lookUpOnline) LyricsResult.NotFound else LyricsResult.LookupOff
+        best?.let { LyricsResult.Found(it, remoteSource) } ?: if (lookUpOnline) LyricsResult.NotFound else LyricsResult.LookupOff
     }
 
     // --- Embedded lyrics: ID3 USLT (MP3), ©lyr (M4A), LYRICS comments (FLAC, Ogg) ---
