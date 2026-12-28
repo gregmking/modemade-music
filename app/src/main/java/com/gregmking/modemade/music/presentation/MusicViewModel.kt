@@ -1,8 +1,29 @@
 package com.gregmking.modemade.music.presentation
 
+import android.app.PendingIntent
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.MediaStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gregmking.modemade.music.R
+import com.gregmking.modemade.music.library.BackupCoordinator
+import com.gregmking.modemade.music.library.ImportResult
+import com.gregmking.modemade.music.library.ListeningStats
+import com.gregmking.modemade.music.library.PlaylistImporter
+import com.gregmking.modemade.music.library.SmartList
+import com.gregmking.modemade.music.library.StatsPeriod
+import com.gregmking.modemade.music.library.StatsRange
 import com.gregmking.modemade.music.library.LibraryRepository
+import com.gregmking.modemade.music.library.db.PlaylistSummary
+import com.gregmking.modemade.music.library.model.Folders
+import com.gregmking.modemade.music.library.model.GenreSummary
+import com.gregmking.modemade.music.library.model.Genres
+import com.gregmking.modemade.music.lyrics.LyricsRequest
+import com.gregmking.modemade.music.settings.ThemeMode
 import com.gregmking.modemade.music.library.UserDataRepository
 import com.gregmking.modemade.music.library.db.AlbumEntity
 import com.gregmking.modemade.music.library.db.ArtistEntity
@@ -16,6 +37,28 @@ import com.gregmking.modemade.music.playback.PlayContext
 import com.gregmking.modemade.music.playback.PlayerConnection
 import com.gregmking.modemade.music.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.asStateFlow
+import java.time.LocalDate
+import java.time.Month
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.WeekFields
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,12 +114,17 @@ data class MusicLibraryUiState(
 )
 
 /** The two skins receive identical immutable library and playback state, with ID-based actions. */
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class MusicViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val userData: UserDataRepository,
     private val settings: SettingsRepository,
     private val connection: PlayerConnection,
+    private val playlistImporter: PlaylistImporter,
+    private val listeningStats: ListeningStats,
+    private val backup: BackupCoordinator,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private data class RawLibrary(val tracks: List<SongEntity>, val albums: List<AlbumEntity>, val artists: List<ArtistEntity>)
     private data class Sorts(val artist: ArtistSort, val album: AlbumSort, val song: SongSort)
@@ -151,6 +199,337 @@ class MusicViewModel @Inject constructor(
         }
     }
 
+    // Shared content routes, derived from the same scanned library as both skin renderers.
+    private val trackIndex = presentation.map { it?.tracks?.associateBy(MusicTrackUi::id) }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val albumIndex = presentation.map { it?.albums?.associateBy(MusicAlbumUi::id) }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val genreSummaries = library.songsWithGenre.map(Genres::summaries)
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val rootFolder = library.songs.map(Folders::top).flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+    private val smartCounts = combine(
+        userData.songCount(SmartList.Liked), userData.songCount(SmartList.RecentlyAdded),
+        userData.songCount(SmartList.RecentlyPlayed),
+    ) { liked, added, played ->
+        mapOf(SmartList.Liked to liked, SmartList.RecentlyAdded to added, SmartList.RecentlyPlayed to played)
+    }
+
+    private fun smartName(list: SmartList): String = context.getString(when (list) {
+        SmartList.Liked -> R.string.liked_songs
+        SmartList.RecentlyAdded -> R.string.recently_added
+        SmartList.RecentlyPlayed -> R.string.recently_played
+    })
+    private fun playlistUi(raw: PlaylistSummary, albums: Map<Long, MusicAlbumUi>) =
+        MusicPlaylistSummaryUi(raw.playlist.id, raw.playlist.name, raw.songCount,
+            raw.firstAlbumId?.let(albums::get)?.artworkPath)
+    private fun genreUi(raw: GenreSummary, albums: Map<Long, MusicAlbumUi>) =
+        MusicGenreUi(raw.id, raw.name, raw.songCount, raw.coverAlbumId?.let(albums::get)?.artworkPath)
+
+    val collectionsState: StateFlow<MusicCollectionsUiState> = combine(
+        combine(userData.playlists, smartCounts, genreSummaries, rootFolder) { playlists, smart, genres, root ->
+            CollectionData(playlists, smart, genres, root)
+        },
+        albumIndex, library.hasPermission,
+    ) { raw, albums, granted ->
+        if (!granted) MusicCollectionsUiState(loading = false)
+        else MusicCollectionsUiState(
+            loading = albums == null,
+            playlists = SmartList.entries.map { MusicPlaylistSummaryUi(it.id, smartName(it), raw.smart[it] ?: 0, null, it) } +
+                raw.playlists.map { playlistUi(it, albums.orEmpty()) },
+            genres = raw.genres.map { genreUi(it, albums.orEmpty()) },
+            rootFolder = raw.root,
+        )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicCollectionsUiState())
+
+    private data class CollectionData(
+        val playlists: List<PlaylistSummary>, val smart: Map<SmartList, Int>,
+        val genres: List<GenreSummary>, val root: String,
+    )
+
+    private val selectedPlaylist = MutableStateFlow<Long?>(null)
+    val playlistDetailState: StateFlow<MusicPlaylistDetailUiState?> =
+        combine(selectedPlaylist, library.hasPermission) { id, granted -> id.takeIf { granted } }
+            .flatMapLatest { id ->
+                if (id == null) flowOf<MusicPlaylistDetailUiState?>(null)
+                else {
+                    val smart = SmartList.of(id)
+                    if (smart != null) {
+                        combine(userData.songs(smart), trackIndex) { songs, index ->
+                            MusicPlaylistDetailUiState(id, smartName(smart), loading = index == null,
+                                entries = songs.mapIndexedNotNull { position, song ->
+                                    index?.get(song.id)?.let { MusicPlaylistEntryUi(position, it) }
+                                })
+                        }
+                    } else {
+                        combine(userData.playlist(id), userData.tracks(id), userData.editingPlaylists, trackIndex) { playlist, tracks, editing, index ->
+                            playlist?.let {
+                                MusicPlaylistDetailUiState(id, it.name, loading = index == null,
+                                    entries = playlistEntries(tracks, index.orEmpty()),
+                                    editable = true, editing = id in editing)
+                            }
+                        }
+                    }
+                }
+            }.flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun selectPlaylist(id: Long?) { selectedPlaylist.value = id }
+    fun playPlaylist(id: Long, shuffle: Boolean = false) = withPermission {
+        connection.play(PlayContext.Playlist(id), shuffle = shuffle)
+    }
+    fun playPlaylistTrack(id: Long, songId: Long) = withPermission {
+        connection.play(PlayContext.Playlist(id), startSongId = songId)
+    }
+
+    private val selectedGenre = MutableStateFlow<Long?>(null)
+    val genreDetailState: StateFlow<MusicGenreDetailUiState?> =
+        combine(selectedGenre, library.songs, trackIndex, library.hasPermission) { id, songs, index, granted ->
+            val genre = id?.takeIf { granted }?.let { Genres.one(songs, it) }
+            genre?.let { MusicGenreDetailUiState(it.id, it.name, it.songs.mapNotNull { song -> index?.get(song.id) }) }
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun selectGenre(id: Long?) { selectedGenre.value = id }
+    fun playGenre(id: Long, shuffle: Boolean = false) = withPermission { connection.play(PlayContext.Genre(id), shuffle = shuffle) }
+    fun playGenreTrack(id: Long, songId: Long) = withPermission { connection.play(PlayContext.Genre(id), startSongId = songId) }
+
+    private val selectedFolder = MutableStateFlow<String?>(null)
+    val folderDetailState: StateFlow<MusicFolderDetailUiState?> =
+        combine(selectedFolder, library.songs, trackIndex, albumIndex, library.hasPermission) { path, songs, index, albums, granted ->
+            path?.takeIf { granted }?.let {
+                val contents = Folders.list(songs, it)
+                MusicFolderDetailUiState(it, Folders.name(it).ifEmpty { context.getString(R.string.folders) },
+                    contents.folders.map { folder ->
+                        MusicFolderEntryUi(folder.path, folder.name, folder.songCount, folder.coverAlbumId?.let { id -> albums?.get(id)?.artworkPath })
+                    },
+                    contents.songs.mapNotNull { song -> index?.get(song.id) })
+            }
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun selectFolder(path: String?) { selectedFolder.value = path }
+    fun playFolder(path: String, shuffle: Boolean = false) = withPermission { connection.play(PlayContext.Folder(Folders.id(path)), shuffle = shuffle) }
+    fun playFolderTrack(path: String, songId: Long) = withPermission { connection.play(PlayContext.Folder(Folders.id(path)), startSongId = songId) }
+
+    fun artistLikedTracks(artistId: Long): Flow<List<MusicTrackUi>> =
+        combine(userData.likedBy(artistId), trackIndex, library.hasPermission) { songs, index, granted ->
+            if (granted) songs.mapNotNull { index?.get(it.id) } else emptyList()
+        }.flowOn(Dispatchers.Default)
+    fun playArtistLiked(artistId: Long, shuffle: Boolean = false) = withPermission {
+        connection.play(PlayContext.LikedByArtist(artistId), shuffle = shuffle)
+    }
+    fun playArtistLikedTrack(artistId: Long, songId: Long) = withPermission {
+        connection.play(PlayContext.LikedByArtist(artistId), startSongId = songId)
+    }
+
+    // All callbacks are on the ViewModel scope's main dispatcher; database work is suspend/IO.
+    // A denied permission, stale slot or failed operation gets a failure result, not a fake success.
+    private fun <T> action(failure: T, onResult: (T) -> Unit, block: suspend () -> T) {
+        library.refreshPermission()
+        if (!library.hasPermission.value) { onResult(failure); return }
+        viewModelScope.launch {
+            val result = try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { failure }
+            onResult(result)
+        }
+    }
+
+    fun createPlaylist(name: String, trackIds: List<Long> = emptyList(), onCreated: (Long?) -> Unit = {}) {
+        if (name.isBlank()) { onCreated(null); return }
+        action<Long?>(null, onCreated) { userData.createPlaylist(name, library.songsByIds(trackIds).map { it.id }) }
+    }
+    fun renamePlaylist(id: Long, name: String, onResult: (Boolean) -> Unit = {}) {
+        if (id <= 0 || name.isBlank()) { onResult(false); return }
+        action(false, onResult) {
+            if (userData.playlist(id).first() == null) false
+            else { userData.renamePlaylist(id, name); true }
+        }
+    }
+    fun deletePlaylist(id: Long, onResult: (Boolean) -> Unit = {}) {
+        if (id <= 0) { onResult(false); return }
+        action(false, onResult) {
+            if (userData.playlist(id).first() == null) false
+            else { userData.deletePlaylist(id); true }
+        }
+    }
+    fun addPlaylistTracks(id: Long, trackIds: List<Long>, onResult: (Int?) -> Unit = {}) {
+        if (id <= 0) { onResult(null); return }
+        action<Int?>(null, onResult) {
+            if (userData.playlist(id).first() == null) null
+            else userData.addToPlaylist(id, library.songsByIds(trackIds).map { it.id })
+        }
+    }
+    fun reorderPlaylist(id: Long, positions: List<Int>, onResult: (Boolean) -> Unit = {}) {
+        if (id <= 0) { onResult(false); return }
+        action(false, onResult) { userData.reorderPlaylist(id, positions) }
+    }
+    fun removePlaylistTrack(id: Long, position: Int, onResult: (Long?) -> Unit = {}) {
+        if (id <= 0) { onResult(null); return }
+        action<Long?>(null, onResult) { userData.removeFromPlaylist(id, position) }
+    }
+    fun undoRemovePlaylistTrack(id: Long, position: Int, songId: Long, onResult: (Boolean) -> Unit = {}) {
+        if (id <= 0) { onResult(false); return }
+        action(false, onResult) {
+            if (userData.playlist(id).first() == null) false
+            else { userData.insertIntoPlaylist(id, position, songId); true }
+        }
+    }
+
+    // Live Room search invalidation follows the original implementation instead of stale list snapshots.
+    private val searchQuery = MutableStateFlow("")
+    private val rawSearch = liveSearchUi(
+        queries = combine(searchQuery, library.hasPermission) { query, granted -> if (granted) query.trim() else "" }
+            .distinctUntilChanged().debounce { if (it.isEmpty()) 0L else 120L },
+        songs = library.songs,
+        genres = genreSummaries,
+        playlists = userData.playlists,
+        search = library::search,
+    )
+    val searchState: StateFlow<MusicSearchUiState> =
+        combine(rawSearch, searchQuery, presentation, library.hasPermission) { raw, query, content, granted ->
+            if (!granted || query.isBlank()) MusicSearchUiState()
+            else if (raw.query != query.trim() || content == null) MusicSearchUiState(query, loading = true)
+            else {
+                val byArtist = content.artists.associateBy { it.id }
+                val byAlbum = content.albums.associateBy { it.id }
+                val byTrack = content.tracks.associateBy { it.id }
+                MusicSearchUiState(query = query,
+                    artists = raw.results.artists.mapNotNull { byArtist[it.id] },
+                    albums = raw.results.albums.mapNotNull { byAlbum[it.id] },
+                    tracks = raw.results.songs.mapNotNull { byTrack[it.id] },
+                    genres = raw.genres.map { genreUi(it, byAlbum) },
+                    playlists = raw.playlists.map { playlistUi(it, byAlbum) })
+            }
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicSearchUiState())
+
+    fun setSearchQuery(query: String) { searchQuery.value = query }
+
+    private val statsPeriod = MutableStateFlow(StatsPeriod.Week)
+    private val recapYear = MutableStateFlow<Int?>(null)
+    val statsState: StateFlow<MusicStatisticsUiState> =
+        combine(statsPeriod, recapYear, listeningStats.changes, today()) { period, year, _, date -> Triple(period, year, date) }
+            .mapLatest { (period, year, date) ->
+                val zone = ZoneId.systemDefault()
+                val now = ZonedDateTime.now(zone)
+                val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+                val years = recapYears(listeningStats.playYears(zone), date)
+                val selected = year?.takeIf { it in years }
+                val latest = if (date.month == Month.DECEMBER) date.year else date.year - 1
+                val ready = latest.takeIf { (date.month == Month.DECEMBER || date.dayOfYear <= 7) && it in years }
+                val todayRange = StatsRange(date.atStartOfDay(zone).toInstant().toEpochMilli(), date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+                MusicStatisticsUiState(
+                    period = period,
+                    summary = listeningStats.summary(StatsRange.of(period, now, firstDay), zone),
+                    years = years,
+                    recapYear = selected,
+                    recap = selected?.let { listeningStats.summary(StatsRange.year(it, zone), zone) },
+                    todayMinutes = listeningStats.minutes(todayRange),
+                    weeklyMinutes = listeningStats.minutes(StatsRange.of(StatsPeriod.Week, now, firstDay)),
+                    recapReadyYear = ready,
+                )
+            }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicStatisticsUiState())
+
+    fun selectStatsPeriod(period: StatsPeriod) { statsPeriod.value = period }
+    fun selectRecapYear(year: Int?) { recapYear.value = year }
+    fun statsArtworkPath(artKey: String?, large: Boolean = false): String? = if (large) this.large(artKey) else small(artKey)
+
+    private data class PlaybackSettings(val theme: ThemeMode, val lyrics: Boolean, val normalize: Boolean, val crossfade: Int)
+    val settingsState: StateFlow<MusicSettingsUiState> =
+        combine(combine(settings.themeMode, settings.lyricsOnline, settings.normalizeVolume, settings.crossfadeSeconds, ::PlaybackSettings),
+            settings.lastSyncedAt, library.stats) { prefs, synced, stats ->
+            MusicSettingsUiState(prefs.theme, prefs.lyrics, prefs.normalize, prefs.crossfade, synced, stats)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicSettingsUiState())
+
+    fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { settings.setThemeMode(mode) } }
+    fun setLyricsOnline(enabled: Boolean) { viewModelScope.launch { settings.setLyricsOnline(enabled) } }
+    fun setNormalization(enabled: Boolean) { viewModelScope.launch { settings.setNormalizeVolume(enabled) } }
+    fun setCrossfadeSeconds(seconds: Int) { viewModelScope.launch { settings.setCrossfadeSeconds(seconds) } }
+    fun setSleepTimer(minutes: Int) = withPermission { connection.setSleepTimer(minutes) }
+
+    // The caller launches SAF document pickers; only the explicitly returned content URI is used.
+    val backupActivity = backup.activity
+    val backupOutcomes = backup.outcomes
+    fun backUp(uri: Uri): Boolean = uri.scheme == "content" && backup.backUp(uri)
+    fun restore(uri: Uri): Boolean {
+        library.refreshPermission()
+        return library.hasPermission.value && uri.scheme == "content" && backup.restore(uri)
+    }
+    private val _playlistFileBusy = MutableStateFlow(false)
+    val playlistFileBusy = _playlistFileBusy.asStateFlow()
+    fun importPlaylist(uri: Uri, onResult: (ImportResult?) -> Unit = {}) {
+        playlistFileAction<ImportResult?>(uri, null, onResult) { playlistImporter.import(uri) }
+    }
+    fun exportPlaylist(id: Long, uri: Uri, onResult: (Boolean) -> Unit = {}) {
+        playlistFileAction(uri, false, onResult) {
+            val smart = SmartList.of(id)
+            val songs = if (smart != null) userData.songs(smart).first()
+            else {
+                if (userData.playlist(id).first() == null) return@playlistFileAction false
+                userData.playlistSongs(id)
+            }
+            playlistImporter.export(uri, songs)
+        }
+    }
+    private fun <T> playlistFileAction(uri: Uri, failure: T, onResult: (T) -> Unit, block: suspend () -> T) {
+        if (uri.scheme != "content" || !_playlistFileBusy.compareAndSet(false, true)) {
+            onResult(failure); return
+        }
+        action(failure, { result -> _playlistFileBusy.value = false; onResult(result) }, block)
+    }
+
+    fun lyricsRequest(trackId: Long): LyricsRequest? = trackIndex.value?.get(trackId)?.let {
+        LyricsRequest(Uri.parse(it.uri), it.title, it.artist, it.album, it.durationMs)
+    }
+    fun currentLyricsRequest(): LyricsRequest? = playbackState.value.current?.let { current ->
+        trackIndex.value?.get(current.id)?.let { lyricsRequest(it.id) }
+            ?: LyricsRequest(current.uri?.let(Uri::parse), current.title, current.artist, current.album, current.durationMs)
+    }
+
+    // Local file tools never act on arbitrary caller URIs; resolve the indexed ID first.
+    suspend fun trackMetadata(id: Long): MusicTrackMetadata? = withContext(Dispatchers.IO) {
+        val row = library.song(id) ?: return@withContext null
+        val track = trackIndex.value?.get(id) ?: return@withContext null
+        val details = try {
+            MediaMetadataRetriever().use { r ->
+                r.setDataSource(context, Uri.parse(row.uri))
+                Triple(
+                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)?.toIntOrNull(),
+                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITS_PER_SAMPLE)?.toIntOrNull(),
+                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull(),
+                )
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { Triple(null, null, null) }
+        MusicTrackMetadata(track, row.fileName, row.relativePath, row.mime, row.size, row.dateModified, row.year, row.genre,
+            details.first, details.second, details.third)
+    }
+
+    suspend fun shareTrack(id: Long): Intent? = withContext(Dispatchers.IO) {
+        val row = library.song(id) ?: return@withContext null
+        val uri = Uri.parse(row.uri)
+        try {
+            val send = Intent(Intent.ACTION_SEND).setType(row.mime ?: "audio/*")
+                .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newUri(context.contentResolver, row.fileName, uri)
+            Intent.createChooser(send, row.title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
+    /** Only creates Android's own confirmation prompt. The renderer launches its IntentSender. */
+    suspend fun deleteTrackRequest(id: Long): PendingIntent? = withContext(Dispatchers.IO) {
+        val row = library.song(id) ?: return@withContext null
+        try {
+            MediaStore.createDeleteRequest(context.contentResolver, listOf(Uri.parse(row.uri)))
+        } catch (e: CancellationException) { throw e } catch (_: Exception) {
+            library.refresh()
+            null
+        }
+    }
+
+    /** Call only after successful ActivityResult for the actual MediaStore deletion request. */
+    fun onTrackDeleted(id: Long) {
+        withPermission { connection.removeSong(id) }
+        library.refresh()
+    }
+
     private fun small(key: String?) = library.smallArt(key)?.takeIf { it.isFile }?.absolutePath
     private fun large(key: String?) = library.largeArt(key)?.takeIf { it.isFile }?.absolutePath
     fun refreshPermission() = library.refreshPermission()
@@ -168,6 +547,7 @@ class MusicViewModel @Inject constructor(
     }
     fun playAlbum(id: Long, shuffle: Boolean = false) = withPermission { connection.play(PlayContext.Album(id), shuffle = shuffle) }
     fun playArtist(id: Long, shuffle: Boolean = false) = withPermission { connection.play(PlayContext.Artist(id), shuffle = shuffle) }
+    fun playArtistTrack(artistId: Long, songId: Long) = withPermission { connection.play(PlayContext.Artist(artistId), startSongId = songId) }
     fun shuffleAll() = withPermission { connection.play(PlayContext.AllSongs, shuffle = true) }
     fun setLiked(id: Long, liked: Boolean) = withPermission {
         viewModelScope.launch {
@@ -175,6 +555,15 @@ class MusicViewModel @Inject constructor(
         }
     }
     fun enqueue(id: Long, next: Boolean = false) = withPermission { connection.enqueue("song", id, next) }
+    fun enqueueAlbum(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.Album(id).kind, id, next) }
+    fun enqueueArtist(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.Artist(id).kind, id, next) }
+    fun enqueuePlaylist(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.Playlist(id).kind, id, next) }
+    fun enqueueGenre(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.Genre(id).kind, id, next) }
+    fun enqueueFolder(path: String, next: Boolean = false) = withPermission {
+        val id = Folders.id(path)
+        connection.enqueue(PlayContext.Folder(id).kind, id, next)
+    }
+    fun enqueueArtistLiked(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.LikedByArtist(id).kind, id, next) }
     fun moveQueue(from: Int, to: Int) = withPermission { connection.moveQueue(from, to) }
     fun playQueueIndex(index: Int) = withPermission { connection.playQueueIndex(index) }
     fun clearUpNext() = withPermission { connection.clearUpNext() }

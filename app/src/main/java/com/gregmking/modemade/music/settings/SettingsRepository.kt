@@ -101,8 +101,8 @@ class SettingsRepository @Inject constructor(
         store.edit { it[CROSSFADE] = seconds.coerceIn(0, MAX_CROSSFADE_SECONDS) }
     }
 
-    /** Lyrics lookups on LRCLIB. On by default; off keeps Refrain fully offline (embedded lyrics still show). */
-    val lyricsOnline: Flow<Boolean> = store.data.map { it[LYRICS_ONLINE] ?: true }.distinctUntilChanged()
+    /** Optional LRCLIB lookups. Explicit opt-in on this install; embedded and cached lyrics are local. */
+    val lyricsOnline: Flow<Boolean> = store.data.map { it[LYRICS_ONLINE] ?: false }.distinctUntilChanged()
 
     suspend fun setLyricsOnline(on: Boolean) {
         store.edit { it[LYRICS_ONLINE] = on }
@@ -229,7 +229,8 @@ class SettingsRepository @Inject constructor(
         private val PENDING_FOLDERS_OFF = stringSetPreferencesKey("pending_folders_off")
 
         /** What a backup file carries: every key of [store]. A new setting must be added here too. */
-        private val BOOLEAN_CHOICES = listOf(ALBUMS_GRID, NORMALIZE, LYRICS_ONLINE)
+        // A backup must never transfer consent to optional network lookups.
+        private val BOOLEAN_CHOICES = listOf(ALBUMS_GRID, NORMALIZE)
         private val INT_CHOICES = listOf(REPEAT_MODE, CROSSFADE)
         private val STRING_CHOICES = listOf(THEME, ARTIST_SORT, ALBUM_SORT, SONG_SORT)
 

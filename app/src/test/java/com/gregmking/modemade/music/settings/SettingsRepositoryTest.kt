@@ -88,4 +88,20 @@ class SettingsRepositoryTest {
         assertEquals(0, repo.repeatMode.first())
         assertEquals(0, repo.crossfadeSeconds.first())
     }
+
+    @Test fun onlineLyricsRequireLocalOptInAndAreNotRestoredFromBackup() = runTest {
+        val settings = PreferenceDataStoreFactory.create(scope = scope) { file("lyrics-settings") }
+        val device = PreferenceDataStoreFactory.create(scope = scope) { file("lyrics-device") }
+        val repo = SettingsRepository(settings, device)
+        assertEquals(false, repo.lyricsOnline.first())
+        repo.restoreChoices(mapOf("lyrics_online" to true))
+        assertEquals(false, repo.lyricsOnline.first())
+        repo.setLyricsOnline(true)
+        assertEquals(true, repo.lyricsOnline.first())
+        assertEquals(false, "lyrics_online" in repo.choices())
+        repo.restoreChoices(mapOf("lyrics_online" to false))
+        assertEquals(true, repo.lyricsOnline.first()) // consent belongs to this install
+        repo.setLyricsOnline(false)
+        assertEquals(false, repo.lyricsOnline.first())
+    }
 }
