@@ -2,7 +2,7 @@
 
 An experimental open-source Android local music player, built to use different design languages without changing how music is indexed or played.
 
-**Status: foundation only.** The current app launches a neutral placeholder in two build flavors. It does not yet read or play audio, implement either design language, or replace [Refrain](https://github.com/gregmking/Refrain). No production releases are available.
+**Status: Stage 4 foundation, under development.** Both visual languages are wired through the pinned shared UI, with a neutral launching placeholder until the vertical slice is integrated. This is not yet a replacement for [Refrain](https://github.com/gregmking/Refrain). No production releases are available.
 
 ## Direction
 
@@ -16,6 +16,7 @@ An experimental open-source Android local music player, built to use different d
 Android 13 or newer (API 33+) is required. Use JDK 21 to run Gradle (the app targets JVM 17) and the checked-in wrapper.
 
 ```sh
+git submodule update --init --recursive
 ./gradlew :app:assembleMaterialDebug :app:assembleNothingDebug
 ```
 
