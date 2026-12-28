@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
@@ -35,6 +36,8 @@ internal fun MusicSettingsScreen(
 ) {
     val settings = state.settings
     val resources = LocalResources.current
+    val links = LocalUriHandler.current
+    fun openLink(url:String) { try { links.openUri(url) } catch (_:Exception) { onMessage(resources.getString(R.string.ui_parity_operation_failed)) } }
     var restoreConfirm by rememberSaveable { mutableStateOf(false) }
     val writer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null && !actions.backUp(uri)) onMessage(resources.getString(R.string.ui_parity_backup_busy))
@@ -89,9 +92,11 @@ internal fun MusicSettingsScreen(
             PlatformMusicSection(stringResource(R.string.ui_parity_about))
             AppListGroup {
                 AppListRow(stringResource(R.string.app_name),subtitle = BuildConfig.VERSION_NAME,
-                    groupPosition = GroupPosition(0,2),leading = { AppSymbol(UiSymbol.Info) })
+                    groupPosition = GroupPosition(0,4),leading = { AppSymbol(UiSymbol.Info) })
                 AppListRow(stringResource(R.string.ui_parity_licenses),leading = { AppSymbol(UiSymbol.Info) },
-                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(1,2),onClick = openNotices)
+                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(1,4),onClick = openNotices)
+                AppListRow(stringResource(R.string.ui_parity_feedback),groupPosition=GroupPosition(2,4),onClick={openLink("https://github.com/gregmking/modemade-music/issues")})
+                AppListRow(stringResource(R.string.ui_parity_privacy),groupPosition=GroupPosition(3,4),onClick={openLink("https://github.com/gregmking/modemade-music/blob/main/PRIVACY.md")})
             }
         }
     }

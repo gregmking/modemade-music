@@ -92,9 +92,9 @@ internal class ViewModelParityActions(private val model: MusicViewModel) : Music
     override fun renamePlaylist(id: Long, name: String, result: (Boolean) -> Unit) { model.renamePlaylist(id,name,result) }
     override fun deletePlaylist(id: Long, result: (Boolean) -> Unit) { model.deletePlaylist(id,result) }
     override fun addPlaylistTracks(id: Long, ids: List<Long>, result: (Int?) -> Unit) { model.addPlaylistTracks(id,ids,result) }
-    override fun reorderPlaylist(id: Long, positions: List<Int>, result: (Boolean) -> Unit) { model.reorderPlaylist(id,positions,expectedSlots,result) }
-    override fun removePlaylistTrack(id: Long, position: Int, result: (Long?) -> Unit) { model.removePlaylistTrack(id,position,expectedSlots,result) }
-    override fun undoRemove(id: Long, position: Int, songId: Long, result: (Boolean) -> Unit) { model.undoRemovePlaylistTrack(id,position,songId,expectedSlots,result) }
+    override fun reorderPlaylist(id: Long, positions: List<Int>, expectedSlots: List<Long>, result: (Boolean) -> Unit) { model.reorderPlaylist(id,positions,expectedSlots,result) }
+    override fun removePlaylistTrack(id: Long, position: Int, expectedSlots: List<Long>, result: (Long?) -> Unit) { model.removePlaylistTrack(id,position,expectedSlots,result) }
+    override fun undoRemove(id: Long, position: Int, songId: Long, expectedSlots: List<Long>, result: (Boolean) -> Unit) { model.undoRemovePlaylistTrack(id,position,songId,expectedSlots,result) }
     override fun importPlaylist(uri: Uri, result: (ImportResult?) -> Unit) { model.importPlaylist(uri,result) }
     override fun exportPlaylist(id: Long, uri: Uri, result: (Boolean) -> Unit) { model.exportPlaylist(id,uri,result) }
     override fun enqueuePlaylist(id: Long, next: Boolean) { model.enqueuePlaylist(id,next) }

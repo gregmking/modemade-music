@@ -180,4 +180,12 @@
     <string name="ui_parity_timer_active">Sleep timer active</string>
     <string name="ui_parity_more_options">More options</string>
     <string name="ui_parity_lyrics_lookup_synced">Look up synced lyrics</string>
+    <string name="ui_parity_newest">Newest</string>
+    <string name="ui_parity_oldest">Oldest</string>
+    <string name="ui_parity_disc">Disc %1$d</string>
+    <string name="ui_parity_fast_scroll">Fast scroll</string>
+    <string name="ui_parity_open_album">Go to album</string>
+    <string name="ui_parity_open_artist">Go to artist</string>
+    <string name="ui_parity_feedback">Feedback</string>
+    <string name="ui_parity_privacy">Privacy policy</string>
 </resources>

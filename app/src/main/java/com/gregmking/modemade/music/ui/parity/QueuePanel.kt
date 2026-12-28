@@ -100,8 +100,10 @@ internal fun MusicParityQueuePanel(
                     AppListRow(entry.title,subtitle = entry.artist,
                         artwork = { MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri),Modifier.fillMaxSize()) },
                         artworkSize = 44.dp,groupPosition = GroupPosition(index,rows.size),
-                        interactionKey = Triple(row.canonicalIndex,entry.id,playback.interactionRevision),
+                        interactionKey = Triple(row.canonicalIndex,entry.id,playback.queueRevision),
                         onClick = if (actionEnabled) ({ actions.playQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }) else null,
+                        swipeStart = if (actionEnabled) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
+                            { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },icon = { AppSymbol(UiSymbol.Close) }) else null,
                         swipeEnd = if (actionEnabled) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
                             { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },icon = { AppSymbol(UiSymbol.Close) }) else null,
                         supportingContent = {

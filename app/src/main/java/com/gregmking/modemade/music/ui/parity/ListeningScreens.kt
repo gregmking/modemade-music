@@ -221,6 +221,7 @@ private fun StatsBars(title: String,values: List<Long>,labels: List<String>,desc
 internal fun MusicRecapScreen(
     state: MusicStatisticsUiState, requestedYear: Int, library: MusicLibraryUiState, playback: PlaybackState,
     basic: MusicActions, actions: MusicParityActions, onMessage: (String)->Unit,
+    openAlbum: (Long)->Unit = {}, openArtist: (Long)->Unit = {},
 ) {
     val summary = state.recap?.takeIf { state.recapYear == requestedYear }
     if (summary == null) { AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_loading)); return }
@@ -233,7 +234,7 @@ internal fun MusicRecapScreen(
     val topAlbum = summary.topAlbums.firstOrNull()
     val topArtist = summary.topArtists.firstOrNull()
     val pages = remember(summary) { buildList {
-        add(0); if (topSong != null) add(1); if (topAlbum != null) add(2); if (topArtist != null) add(3); add(4)
+        add(0); if (topSong != null) add(1); if (topAlbum != null) add(2); if (topArtist != null) add(3); if(summary.patterns.peakHour!=null || summary.patterns.peakMonth!=null) add(5); add(4)
     } }
     val pager = rememberPagerState { pages.size }
     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -266,6 +267,7 @@ internal fun MusicRecapScreen(
                                     AppText(stringResource(R.string.ui_parity_top_song),role = TextRole.Headline)
                                     MusicArtwork(topTrack?.largeArtworkPath ?: topTrack?.artworkPath,Modifier.fillMaxWidth().aspectRatio(1f).clip(Modemade.tokens.shapes.artwork))
                                     topSong?.let { AppText(it.title,role = TextRole.Headline); AppText(it.artist.orEmpty(),role = TextRole.Title) }
+                                    RankedRecap(summary,true)
                                 }
                                 2 -> {
                                     AppText(stringResource(R.string.ui_parity_top_album),role = TextRole.Headline)
@@ -279,12 +281,16 @@ internal fun MusicRecapScreen(
                                     MusicArtwork(art,Modifier.fillMaxWidth().aspectRatio(1f).clip(Modemade.tokens.shapes.artwork),UiSymbol.Artists)
                                     topArtist?.let { AppText(it.name,role = TextRole.Headline) }
                                     Metric(summary.newArtists.toString(),stringResource(R.string.ui_parity_new_artists))
+                                    RankedRecap(summary,false)
                                 }
+                                5 -> { ListeningPatterns(summary) }
                                 else -> {
                                     AppText(stringResource(R.string.ui_parity_your_year),role = TextRole.Headline)
                                     ListeningTotals(summary)
                                     Metric(summary.patterns.activeDays.toString(),stringResource(R.string.ui_parity_active_days))
                                     Metric(summary.patterns.longestStreak.toString(),stringResource(R.string.ui_parity_streak))
+                                    RankedRecap(summary,true)
+                                    RankedRecap(summary,false)
                                 }
                             }
                             AppText(stringResource(R.string.app_name),role = TextRole.Label,tone = TextTone.Secondary)
@@ -293,6 +299,8 @@ internal fun MusicRecapScreen(
                 }
                 if (page == 1 && topTrack != null) AppButton(stringResource(R.string.ui_parity_play_top_song),
                     { basic.playTrack(topTrack.id,topTrack.albumId) },enabled = playback.connected)
+                if(page==2) topAlbum?.albumId?.takeIf { id -> library.albums.any { it.id==id } }?.let { id -> AppButton(stringResource(R.string.ui_parity_open_album),{ openAlbum(id) }) }
+                if(page==3) topArtist?.artistId?.takeIf { id -> library.artists.any { it.id==id } }?.let { id -> AppButton(stringResource(R.string.ui_parity_open_artist),{ openArtist(id) }) }
                 AppButton(stringResource(R.string.ui_parity_share_recap), {
                     if (sharing) return@AppButton
                     sharing = true
@@ -310,6 +318,14 @@ internal fun MusicRecapScreen(
             AppButton(stringResource(R.string.ui_parity_next_card),{ scope.launch { pager.animateScrollToPage((pager.currentPage+1).coerceAtMost(pager.pageCount-1)) } },
                 Modifier.weight(1f),enabled = pager.currentPage < pager.pageCount-1)
         }
+    }
+}
+
+@Composable private fun RankedRecap(summary: ListeningSummary,songs:Boolean) {
+    val names=if(songs)summary.topSongs.take(5).map { it.title } else summary.topArtists.take(5).map { it.name }
+    if(names.isNotEmpty()) {
+        AppText(stringResource(if(songs) R.string.ui_parity_top_songs else R.string.ui_parity_top_artists),role=TextRole.Title)
+        names.forEachIndexed { index,name -> AppText("${index+1}. $name",role=TextRole.Supporting) }
     }
 }
 

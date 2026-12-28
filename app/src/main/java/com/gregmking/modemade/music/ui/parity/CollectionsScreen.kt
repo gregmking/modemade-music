@@ -411,8 +411,8 @@ private fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiState
         onClick = if (playback.connected && enableSwipes) play else null, onLongClick = if (enableSwipes) more else null, interactionKey = interactionKey,
         swipeStart = if (enableSwipes) LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
             { basic.setLiked(track.id,!liked) },icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }) else null,
-        swipeEnd = if (enableSwipes && playback.connected && playback.current != null && !current) LabeledAction(stringResource(R.string.ui_music_queue_next),
-            { basic.enqueue(track.id,true) },icon = { AppSymbol(UiSymbol.Queue) }) else null,
+        swipeEnd = if (enableSwipes && playback.connected) LabeledAction(stringResource(R.string.ui_music_queue_add),
+            { basic.enqueue(track.id,false) },icon = { AppSymbol(UiSymbol.Queue) }) else null,
         supportingContent = edit)
 }
 

@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private val externalNavigation: ExternalNavigationState by viewModels()
     private var notificationSequence = 0L
     private var pendingNotificationOpen by mutableLongStateOf(0L)
+    private var pendingShortcut by mutableStateOf<String?>(null)
 
     /** Consume each explicit Android launch action once; notification navigation never starts playback. */
     private fun handlePlayerIntent(intent: Intent?) {
@@ -50,7 +51,13 @@ class MainActivity : ComponentActivity() {
             opensMusicPlayer(intent.action,intent.data != null,intent.clipData != null) -> {
                 pendingNotificationOpen = ++notificationSequence
             }
+            intent.action in setOf(AppShortcuts.ACTION_SHUFFLE_ALL, AppShortcuts.ACTION_OPEN_LIKED, AppShortcuts.ACTION_OPEN_SEARCH) && intent.data == null && intent.clipData == null -> {
+                pendingShortcut = intent.action
+                pendingNotificationOpen = 0L
+                externalNavigation.invalidate()
+            }
             intent.action == OpenFileActivity.ACTION_OPEN_FILE -> {
+                pendingShortcut = null
                 // Only a content URI forwarded from the explicit Open With flow is considered.
                 // The ViewModel re-resolves local identity and checks the grant before playback.
                 pendingNotificationOpen = 0L
@@ -82,7 +89,9 @@ class MainActivity : ComponentActivity() {
         else {
             pendingNotificationOpen = savedInstanceState.getLong(PLAYER_REQUEST)
             notificationSequence = pendingNotificationOpen
+            pendingShortcut = savedInstanceState.getString(SHORTCUT_REQUEST)
         }
+        AppShortcuts.publish(this)
         setContent {
             val library by model.libraryState.collectAsStateWithLifecycle()
             val search by model.searchState.collectAsStateWithLifecycle()
@@ -134,6 +143,18 @@ class MainActivity : ComponentActivity() {
                             actions = actions,
                             onRequestPermission = { requestAudio.launch(Manifest.permission.READ_MEDIA_AUDIO) },
                             notificationOpenRequest = pendingNotificationOpen,
+                            shortcutRequest = pendingShortcut,
+                            onShortcutHandled = { action ->
+                                if (pendingShortcut == action) {
+                                    pendingShortcut = null
+                                    val id = when(action) {
+                                        AppShortcuts.ACTION_SHUFFLE_ALL -> AppShortcuts.ID_SHUFFLE_ALL
+                                        AppShortcuts.ACTION_OPEN_LIKED -> AppShortcuts.ID_LIKED_SONGS
+                                        else -> AppShortcuts.ID_SEARCH
+                                    }
+                                    AppShortcuts.reportUsed(this@MainActivity,id)
+                                }
+                            },
                             externalOpenRequest = externalNavigation.pending,
                             onExternalOpenHandled = { nonce, ok ->
                                 if (externalNavigation.consume(nonce) && !ok) message = resources.getString(R.string.ui_parity_open_file_failed)
@@ -159,6 +180,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putLong(PLAYER_REQUEST, pendingNotificationOpen)
+        outState.putString(SHORTCUT_REQUEST,pendingShortcut)
         super.onSaveInstanceState(outState)
     }
 
@@ -170,6 +192,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val PLAYER_REQUEST = "pending_notification_open"
+        const val SHORTCUT_REQUEST = "pending_shortcut"
     }
 }
 
