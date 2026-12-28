@@ -23,7 +23,7 @@ class OpenedFileTest {
     @Test fun mergedAliasUsesAuthoritativeVolumeAndRejectsMissingOrAmbiguousRows() {
         val alias = Uri.parse("content://media/external/audio/media/123")
         fun rows(vararg values: Pair<Long,String>) = MatrixCursor(arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.VOLUME_NAME)).apply {
-            values.forEach { addRow(arrayOf(it.first, it.second)) }
+            values.forEach { addRow(arrayOf<Any>(it.first, it.second)) }
         }
         val primary = FileOpener.canonicalAudioUri(alias) { rows(123L to "external_primary") }!!
         val sd = FileOpener.canonicalAudioUri(alias) { rows(123L to "1234-5678") }!!
