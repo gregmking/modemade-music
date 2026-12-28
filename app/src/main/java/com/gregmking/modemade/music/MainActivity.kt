@@ -10,6 +10,9 @@ import android.provider.MediaStore
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -116,6 +119,19 @@ class MainActivity : ComponentActivity() {
             pendingDeleteId = savedInstanceState.getLong(DELETE_REQUEST).takeIf { savedInstanceState.containsKey(DELETE_REQUEST) }
         }
         AppShortcuts.publish(this)
+        // Android's splash stays up until the permission, setup and theme are read. Otherwise a
+        // returning user can see the permission page or the wrong theme for a moment.
+        val content = findViewById<View>(android.R.id.content)
+        val giveUpAt = SystemClock.uptimeMillis() + FIRST_FRAME_LIMIT_MS
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val ready = (model.libraryState.value.restored && model.settingsState.value.restored) ||
+                    SystemClock.uptimeMillis() >= giveUpAt
+                if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+                return ready
+            }
+        })
+        val openPlayerIfPlaying = savedInstanceState == null && pendingShortcut == null && pendingNotificationOpen == 0L
         setContent {
             val library by model.libraryState.collectAsStateWithLifecycle()
             val search by model.searchState.collectAsStateWithLifecycle()
@@ -170,6 +186,7 @@ class MainActivity : ComponentActivity() {
                                 onRequestPermission = { requestAudio.launch(Manifest.permission.READ_MEDIA_AUDIO) },
                                 notificationOpenRequest = pendingNotificationOpen,
                                 shortcutRequest = pendingShortcut,
+                                openPlayerIfPlaying = openPlayerIfPlaying,
                                 onShortcutHandled = { action ->
                                     if (pendingShortcut == action) {
                                         pendingShortcut = null
@@ -219,6 +236,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val FIRST_FRAME_LIMIT_MS = 1_500L
         const val PLAYER_REQUEST = "pending_notification_open"
         const val SHORTCUT_REQUEST = "pending_shortcut"
         const val DELETE_REQUEST = "pending_delete_id"
