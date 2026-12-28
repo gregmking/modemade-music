@@ -100,7 +100,7 @@ internal fun MusicSongToolsPanel(
                 AppListGroup {
                     if (showPlay) AppListRow(stringResource(R.string.ui_music_play),leading = { AppSymbol(UiSymbol.Play) },enabled = playback.connected,
                         onClick = { play(); onDismiss() })
-                    if (playback.current != null && playback.connected && playback.current?.id != track.id) {
+                    if (playback.connected && !playback.externalPlaying) {
                         AppListRow(stringResource(R.string.ui_music_queue_next),leading = { AppSymbol(UiSymbol.Queue) },
                             onClick = { basic.enqueue(track.id,true); onDismiss() })
                         AppListRow(stringResource(R.string.ui_music_queue_add),leading = { AppSymbol(UiSymbol.PlaylistsAdd) },

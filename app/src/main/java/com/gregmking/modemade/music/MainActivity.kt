@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
         if (intent == null) return
         when {
             opensMusicPlayer(intent.action,intent.data != null,intent.clipData != null) -> {
+                pendingShortcut = null
+                externalNavigation.invalidate()
                 pendingNotificationOpen = ++notificationSequence
             }
             intent.action in setOf(AppShortcuts.ACTION_SHUFFLE_ALL, AppShortcuts.ACTION_OPEN_LIKED, AppShortcuts.ACTION_OPEN_SEARCH) && intent.data == null && intent.clipData == null -> {
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
                 else model.openExternalFileResult(uri,intent.type) { navigation.complete(nonce,it) }
             }
             intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> {
+                pendingShortcut = null
                 externalNavigation.invalidate()
                 model.playFromSearch(intent.getStringExtra(SearchManager.QUERY).orEmpty(),intent.extras ?: Bundle.EMPTY)
                 pendingNotificationOpen = ++notificationSequence

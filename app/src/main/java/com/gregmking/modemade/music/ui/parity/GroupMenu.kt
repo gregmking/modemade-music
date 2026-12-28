@@ -54,7 +54,7 @@ internal fun MusicGroupMenu(target: MusicGroupTarget, state: MusicParityState, p
                 enabled=playback.connected && target.ids.isNotEmpty(),onClick={target.play(false);close()})
             AppListRow(stringResource(R.string.ui_music_shuffle),leading={AppSymbol(UiSymbol.Shuffle)},
                 enabled=playback.connected && target.ids.isNotEmpty(),onClick={target.play(true);close()})
-            if (playback.connected && playback.current != null && !playback.externalPlaying) {
+            if (playback.connected && !playback.externalPlaying) {
                 AppListRow(stringResource(R.string.ui_music_queue_next),leading={AppSymbol(UiSymbol.Queue)},
                     enabled=target.ids.isNotEmpty(),onClick={target.enqueue(true);close()})
                 AppListRow(stringResource(R.string.ui_music_queue_add),leading={AppSymbol(UiSymbol.PlaylistsAdd)},

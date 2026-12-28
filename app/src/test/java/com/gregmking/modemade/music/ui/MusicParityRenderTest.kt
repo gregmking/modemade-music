@@ -66,6 +66,31 @@ class MusicParityRenderTest {
         rule.runOnIdle { assertEquals(2,handled); assertEquals(1,calls.count{it.first=="shuffleAll"}) }
     }
 
+    @Test fun undoUnlikeUsesActualLikedSnapshotAndPersistsThroughRowRemoval() {
+        val track = MusicTrackUi(1L,"Liked example","Artist","Album",10L,20L,60000L,"content://test/1",null,null,1,1)
+        val calls = mutableListOf<Pair<String,List<Any?>>>()
+        var liked by mutableStateOf(true)
+        val recording = recording<MusicActions>(calls)
+        val actions = object : MusicActions by recording {
+            override fun setLiked(id:Long,value:Boolean) { assertEquals(1L,id); liked=value }
+        }
+        var request by mutableStateOf<String?>(com.gregmking.modemade.music.AppShortcuts.ACTION_OPEN_LIKED)
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,tracks=listOf(track),
+                    likedIds=if(liked)setOf(1L)else emptySet(),likedTracks=if(liked)listOf(track)else emptyList()),
+                    PlaybackState(connected=true),actions,{}, {},shortcutRequest=request,onShortcutHandled={request=null})
+            }
+        }
+        val unlike = rule.onNodeWithText("Liked example").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].first { it.label=="Unlike track" }
+        rule.runOnIdle { assertTrue(unlike.action()) }
+        rule.onNodeWithText("Liked example").assertDoesNotExist()
+        rule.onNodeWithText("Removed from Liked songs").assertIsDisplayed()
+        rule.onNodeWithText("Undo").performClick()
+        rule.onNodeWithText("Liked example").assertIsDisplayed()
+        rule.onNodeWithText("Removed from Liked songs").assertDoesNotExist()
+    }
+
     @Test fun playlistDetailUsesStoredDuplicateSlot() {
         rule.mainClock.autoAdvance = false
         val track = MusicTrackUi(1L,"Same song","Artist","Album",10L,20L,60000L,
