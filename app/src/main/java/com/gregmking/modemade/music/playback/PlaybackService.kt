@@ -10,6 +10,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -231,6 +232,42 @@ class PlaybackService : MediaLibraryService() {
         crossfadeReady.await()
     }
 
+    private fun beginIndexed(queue: Queue, start: Int, shuffle: Boolean): SessionResult {
+        publishError(null)
+        badItems = 0
+        crossfader.cancel()
+        player.pause()
+        player.setMediaItems(queue.items, start, 0L)
+        player.playlistMetadata = queue.metadata
+        order(shuffle)
+        updateAlbumInOrder()
+        measureUpcoming()
+        touched = true
+        player.prepare()
+        player.play()
+        saveSoon()
+        return result()
+    }
+
+    private suspend fun playPlaylistSlot(id: Long, position: Int, expectedId: Long): SessionResult {
+        val requested = ++generation
+        pendingInstall = null
+        pendingPlay?.complete(Unit)
+        val barrier = CompletableDeferred<Unit>()
+        pendingPlay = barrier
+        try {
+            awaitAudioPreferences()
+            val selection = queues.playlistSlot(id, position, expectedId)
+            if (requested != generation) return result(SessionError.ERROR_INVALID_STATE)
+            if (!permitted()) { permissionLost(); return result(SessionError.ERROR_PERMISSION_DENIED) }
+            if (selection == null) { publishError(R.string.music_playback_unavailable); return result(SessionError.ERROR_BAD_VALUE) }
+            return beginIndexed(selection.first, selection.second, false)
+        } finally {
+            barrier.complete(Unit)
+            if (pendingPlay === barrier) pendingPlay = null
+        }
+    }
+
     private suspend fun playContext(context: PlayContext, startId: Long?, shuffle: Boolean): SessionResult {
         val requested = ++generation
         pendingInstall = null
@@ -255,20 +292,7 @@ class PlaybackService : MediaLibraryService() {
                 publishError(R.string.music_playback_unavailable)
                 return result(SessionError.ERROR_BAD_VALUE)
             }
-            publishError(null)
-            badItems = 0
-            crossfader.cancel()
-            player.pause()
-            player.setMediaItems(queue.items, start, 0L)
-            player.playlistMetadata = queue.metadata
-            order(shuffle)
-            updateAlbumInOrder()
-            measureUpcoming()
-            touched = true
-            player.prepare()
-            player.play()
-            saveSoon()
-            return result()
+            return beginIndexed(queue, start, shuffle)
         } finally {
             barrier.complete(Unit)
             if (pendingPlay === barrier) pendingPlay = null
@@ -357,6 +381,45 @@ class PlaybackService : MediaLibraryService() {
         return installForSession(requested, queue.items, start, 0L, queue.metadata, play.shuffle)
     }
 
+    /** Temporary file granted by an explicit Open With: never stored or measured. */
+    private fun currentExternalUri(): Uri? = player.currentMediaItem
+        ?.takeIf { it.mediaId.startsWith(EXTERNAL_PREFIX) }?.localConfiguration?.uri
+
+    private fun grantedExternal(): Boolean = currentExternalUri()?.let { ExternalAudioAccess.hasReadGrant(this, it) } == true
+
+    private suspend fun playExternal(args: Bundle): SessionResult {
+        val raw = args.getString("uri") ?: return result(SessionError.ERROR_BAD_VALUE)
+        if (raw.length > 8192) return result(SessionError.ERROR_BAD_VALUE)
+        val uri = Uri.parse(raw)
+        if (!ExternalAudioAccess.hasReadGrant(this, uri)) return result(SessionError.ERROR_PERMISSION_DENIED)
+        val requested = startSessionRequest()
+        val mime = withContext(Dispatchers.IO) {
+            ExternalAudioAccess.acceptedMime(runCatching { contentResolver.getType(uri) }.getOrNull(), args.getString("mime"))
+        }
+        if (mime == null || requested != generation || !ExternalAudioAccess.hasReadGrant(this, uri)) return result(SessionError.ERROR_BAD_VALUE)
+        awaitAudioPreferences()
+        if (requested != generation || !ExternalAudioAccess.hasReadGrant(this, uri)) return result(SessionError.ERROR_PERMISSION_DENIED)
+        // Preserve the last indexed session, never write the temporary URI or its title to storage.
+        saving?.cancel()
+        if (touched) persistNow()
+        touched = false
+        crossfader.cancel()
+        player.pause()
+        player.setMediaItem(MediaItem.Builder().setMediaId(EXTERNAL_PREFIX + java.util.UUID.randomUUID())
+            .setUri(uri).setMimeType(mime).setMediaMetadata(MediaMetadata.Builder()
+                .setTitle(args.getString("title")?.take(256)?.ifBlank { null } ?: getString(R.string.music_shared_audio))
+                .setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()).build())
+        player.playlistMetadata = MediaMetadata.EMPTY
+        order(false)
+        updateAlbumInOrder()
+        measureUpcoming()
+        publishError(null)
+        badItems = 0
+        player.prepare()
+        player.play()
+        return result()
+    }
+
     private suspend fun voiceRequest(query: String, extras: Bundle?): SessionResult {
         if (!CarLibrary.validVoiceRequest(query, extras)) return result(SessionError.ERROR_BAD_VALUE)
         val requested = startSessionRequest()
@@ -380,7 +443,7 @@ class PlaybackService : MediaLibraryService() {
         val requested = generation
         return enqueueLock.withLock {
             pendingPlay?.await()
-            if (requested != generation || pendingInstall != null || !permitted()) return@withLock result(SessionError.ERROR_INVALID_STATE)
+            if (requested != generation || pendingInstall != null || currentExternalUri() != null || !permitted()) return@withLock result(SessionError.ERROR_INVALID_STATE)
             val context = if (kind == EnqueueArgs.KIND_SONG) PlayContext.AllSongs else PlayContext.of(kind, id)
                 ?: return@withLock result(SessionError.ERROR_BAD_VALUE)
             awaitAudioPreferences()
@@ -663,7 +726,18 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlayerError(error: PlaybackException) {
             if (recovering) return
             crossfader.cancel()
-            if (!permitted()) { permissionLost(); return }
+            if (!permitted() && !grantedExternal()) {
+                if (currentExternalUri() != null) {
+                    player.pause(); player.stop(); player.clearMediaItems()
+                    publishError(R.string.music_shared_audio_unavailable)
+                } else permissionLost()
+                return
+            }
+            if (currentExternalUri() != null) {
+                player.pause()
+                publishError(R.string.music_shared_audio_unavailable)
+                return
+            }
             if (!error.isTheSong() || ++badItems > MAX_BAD_ITEMS) {
                 player.pause()
                 publishError(R.string.music_playback_failed)
@@ -713,10 +787,12 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<SessionResult> {
             if (!controller.isOwnApp(this@PlaybackService)) return Futures.immediateFuture(result(SessionError.ERROR_PERMISSION_DENIED))
             if (customCommand.customAction == Commands.PERMISSION_LOST) {
-                if (!permitted()) permissionLost()
+                if (!permitted() && !grantedExternal()) permissionLost()
                 return Futures.immediateFuture(result())
             }
-            if (!permitted()) {
+            val externalCommand = customCommand.customAction == Commands.PLAY_EXTERNAL ||
+                (grantedExternal() && customCommand.customAction in listOf(Commands.TOGGLE_PLAY_PAUSE, Commands.CYCLE_REPEAT, Commands.SET_SLEEP_TIMER))
+            if (!permitted() && !externalCommand) {
                 permissionLost()
                 return Futures.immediateFuture(result(SessionError.ERROR_PERMISSION_DENIED))
             }
@@ -729,6 +805,8 @@ class PlaybackService : MediaLibraryService() {
                         }
                         Commands.RESTORE -> restore()
                         Commands.PLAY_FROM_SEARCH -> voiceRequest(args.getString("query").orEmpty(), args)
+                        Commands.PLAY_EXTERNAL -> playExternal(args)
+                        Commands.PLAY_PLAYLIST_SLOT -> playPlaylistSlot(args.getLong("playlistId", -1), args.getInt("position", -1), args.getLong("songId", -1))
                         Commands.SET_SLEEP_TIMER -> {
                             val minutes = SleepArgs.minutes(args)
                             if (!SleepArgs.isValid(minutes)) {
@@ -816,7 +894,7 @@ class PlaybackService : MediaLibraryService() {
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> = scope.future {
             if (!controller.isVerifiedCar(this@PlaybackService) || !permitted()) throw SecurityException("Not authorized to add library items")
-            if (mediaItems.size !in 1..CarLibrary.MAX_PAGE_SIZE || player.mediaItemCount == 0) error("Invalid addition")
+            if (mediaItems.size !in 1..CarLibrary.MAX_PAGE_SIZE || player.mediaItemCount == 0 || currentExternalUri() != null) error("Invalid addition")
             val requested = generation
             val ids = mediaItems.map { item ->
                 if (item.localConfiguration != null || item.requestMetadata.mediaUri != null) error("Indexed IDs only")
@@ -883,6 +961,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     internal companion object {
+        internal const val EXTERNAL_PREFIX = "external:"
         private const val RECENT_ROOT = "recent"
         const val ERROR_EXTRA = "musicPlaybackError"
         const val NORMALIZATION_EXTRA = "musicNormalizationEnabled"

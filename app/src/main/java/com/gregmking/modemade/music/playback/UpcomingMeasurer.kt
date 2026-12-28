@@ -69,6 +69,8 @@ internal class UpcomingMeasurer(
     }
 
     private suspend fun measureOne(item: MediaItem) {
+        // Transient externally granted audio is not an indexed library measurement.
+        if (item.mediaId.toLongOrNull() == null) return
         val uri = item.localConfiguration?.uri ?: return
         // The same size the player looks gains up by (see NormalizationProcessor).
         val size = item.mediaMetadata.extras?.getLong(PlaybackExtras.FILE_SIZE)?.takeIf { it > 0 }

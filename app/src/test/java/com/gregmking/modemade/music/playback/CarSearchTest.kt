@@ -19,6 +19,7 @@ import com.gregmking.modemade.music.library.model.TagNormalizer
 import com.gregmking.modemade.music.library.scan.ArtworkStore
 import com.gregmking.modemade.music.settings.SettingsRepository
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -36,6 +37,8 @@ class CarSearchTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var db: MusicDatabase
     private lateinit var car: CarLibrary
+    private lateinit var queueBuilder: QueueBuilder
+    private lateinit var userData: UserDataRepository
 
     private val juniper = ArtistEntity(1, "Juniper Vale", "juniper vale", albumCount = 2, songCount = 3, artKey = null)
     private val velvet = ArtistEntity(2, "Velvet Arcade", "velvet arcade", albumCount = 1, songCount = 1, artKey = null)
@@ -64,8 +67,9 @@ class CarSearchTest {
         val carContext = object : ContextWrapper(context) {
             override fun getResources(): Resources = stubResources
         }
-        val userData = UserDataRepository(db)
-        car = CarLibrary(carContext, db, userData, QueueBuilder(carContext, db, artwork, settings, userData), artwork)
+        userData = UserDataRepository(db)
+        queueBuilder = QueueBuilder(carContext, db, artwork, settings, userData)
+        car = CarLibrary(carContext, db, userData, queueBuilder, artwork)
 
         db.artists().upsertAll(listOf(juniper, velvet))
         db.albums().upsertAll(
@@ -168,6 +172,17 @@ class CarSearchTest {
     fun oversizedSearchIsRefused() {
         assertNull(search("a".repeat(513)))
         assertNull(search("", MediaStore.EXTRA_MEDIA_TITLE to "a".repeat(513)))
+    }
+
+    @Test
+    fun repeatedPlaylistSlotSelectsExactOccurrenceAndRejectsStalePosition() = runBlocking {
+        val id = userData.createPlaylist("Repeated", listOf(100L, 101L, 100L))
+        val tracks = userData.tracks(id).first()
+        val chosen = tracks.last().position
+        val selection = queueBuilder.playlistSlot(id, chosen, 100L)!!
+        assertEquals(listOf("100", "101", "100"), selection.first.items.map { it.mediaId })
+        assertEquals(2, selection.second)
+        assertNull(queueBuilder.playlistSlot(id, chosen, 101L))
     }
 
     @Test

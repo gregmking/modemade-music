@@ -9,6 +9,7 @@ data class PlaybackTrack(
     val album: String?,
     val durationMs: Long,
     val artworkUri: String? = null,
+    val isExternal: Boolean = false,
 )
 
 enum class RepeatMode { Off, All, One }
@@ -37,4 +38,5 @@ data class PlaybackState(
     val crossfadeSeconds: Int = 0,
 ) {
     val current: PlaybackTrack? get() = queue.getOrNull(currentIndex)
+    val externalPlaying: Boolean get() = current?.isExternal == true
 }

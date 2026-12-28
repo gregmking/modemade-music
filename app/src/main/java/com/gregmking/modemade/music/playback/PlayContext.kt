@@ -86,6 +86,8 @@ internal object Commands {
     const val CYCLE_REPEAT = "com.gregmking.modemade.music.CYCLE_REPEAT"
     const val MOVE_IN_QUEUE = "com.gregmking.modemade.music.MOVE_IN_QUEUE"
     const val REMOVE_SONG = "com.gregmking.modemade.music.REMOVE_SONG"
+    const val PLAY_EXTERNAL = "com.gregmking.modemade.music.PLAY_EXTERNAL"
+    const val PLAY_PLAYLIST_SLOT = "com.gregmking.modemade.music.PLAY_PLAYLIST_SLOT"
     const val PLAY_FROM_SEARCH = "com.gregmking.modemade.music.PLAY_FROM_SEARCH"
     const val SET_SLEEP_TIMER = "com.gregmking.modemade.music.SET_SLEEP_TIMER"
     const val RESTORE = "com.gregmking.modemade.music.RESTORE"
@@ -95,7 +97,7 @@ internal object Commands {
     const val TOGGLE_PLAY_PAUSE = "com.gregmking.modemade.music.TOGGLE_PLAY_PAUSE"
     const val PLAY_QUEUE_INDEX = "com.gregmking.modemade.music.PLAY_QUEUE_INDEX"
     val all = listOf(PLAY_CONTEXT, TOGGLE_SHUFFLE, CYCLE_REPEAT, MOVE_IN_QUEUE, RESTORE,
-        ENQUEUE, CLEAR_UP_NEXT, PERMISSION_LOST, TOGGLE_PLAY_PAUSE, PLAY_QUEUE_INDEX, SET_SLEEP_TIMER, REMOVE_SONG, PLAY_FROM_SEARCH)
+        ENQUEUE, CLEAR_UP_NEXT, PERMISSION_LOST, TOGGLE_PLAY_PAUSE, PLAY_QUEUE_INDEX, SET_SLEEP_TIMER, REMOVE_SONG, PLAY_FROM_SEARCH, PLAY_EXTERNAL, PLAY_PLAYLIST_SLOT)
 }
 
 /** Arguments of [Commands.ENQUEUE]. A song, or an album or artist as a [PlayContext] kind. */
