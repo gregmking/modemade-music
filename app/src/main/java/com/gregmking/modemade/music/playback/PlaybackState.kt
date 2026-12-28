@@ -9,6 +9,7 @@ data class PlaybackTrack(
     val album: String?,
     val durationMs: Long,
     val artworkUri: String? = null,
+    val isExternal: Boolean = false,
 )
 
 enum class RepeatMode { Off, All, One }
@@ -22,6 +23,8 @@ data class PlaybackState(
     val durationMs: Long = 0,
     val playing: Boolean = false,
     val playWhenReady: Boolean = false,
+    // The label describes the service toggle, not the instantaneous audio output.
+    val showPause: Boolean = playWhenReady,
     val buffering: Boolean = false,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.Off,
@@ -31,8 +34,13 @@ data class PlaybackState(
     val error: String? = null,
     /** Identity of the active media occurrence; never changes on position ticks. */
     val interactionRevision: Long = 0L,
-    /** True when the service's next toggle pauses, including buffering but not ended replay. */
-    val showPause: Boolean = playWhenReady,
+    val sleepTimer: SleepTimer = SleepTimer.OFF,
+    val audioSessionId: Int = 0,
+    val normalizationEnabled: Boolean = false,
+    val crossfadeSeconds: Int = 0,
+    /** Service-owned queue edit revision; captured at drag start and checked on mutation. */
+    val queueRevision: Long = 0L,
 ) {
     val current: PlaybackTrack? get() = queue.getOrNull(currentIndex)
+    val externalPlaying: Boolean get() = current?.isExternal == true
 }

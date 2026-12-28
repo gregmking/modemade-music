@@ -37,6 +37,7 @@ jobs:
           :app:assembleMaterialDebug :app:assembleNothingDebug
           :app:assembleMaterialRelease :app:assembleNothingRelease
           :app:bundleMaterialRelease :app:bundleNothingRelease
+          :app:assembleMaterialDebugAndroidTest :app:assembleNothingDebugAndroidTest
           --console=plain
       - name: Verify tracked Room schemas match generated schema
         run: |
@@ -56,7 +57,9 @@ jobs:
           root = Path("app/build/music-renders")
           expected = ("albums-light", "album-detail-light", "player-playing-light", "player-paused-light",
                       "albums-expanded-dark", "album-detail-expanded-dark", "player-expanded-dark",
-                      "albums-large-text", "player-large-text", "controls-large-text", "permission-light", "notification-player")
+                      "albums-large-text", "player-large-text", "controls-large-text", "permission-light", "notification-player",
+                      "parity-library-light", "parity-playlist-light", "parity-external-player-light",
+                      "parity-lyrics-dark", "parity-listening-light", "parity-recap-light")
           for skin in ("material", "nothing"):
               for screen in expected:
                   path = root / f"{skin}-{screen}.png"

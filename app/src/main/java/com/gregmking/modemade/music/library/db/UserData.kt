@@ -100,6 +100,7 @@ data class BackupSongRow(
     val album: String?,
     val durationMs: Long?,
     val path: String?,
+    val tagKey: String? = null,
 )
 
 /** A playlist with what its row needs: songs still in the library, and the first one's album for art. */
@@ -195,6 +196,9 @@ interface UserDataDao {
     @Query("SELECT songId FROM playlist_song WHERE playlistId = :id ORDER BY position")
     suspend fun playlistSongIds(id: Long): List<Long>
 
+    @Query("SELECT songId FROM playlist_song WHERE playlistId = :id ORDER BY position")
+    fun observePlaylistSongIds(id: Long): Flow<List<Long>>
+
     @Insert suspend fun insertPlaylist(playlist: PlaylistEntity): Long
 
     @Query("UPDATE playlist SET name = :name, updatedAt = :now WHERE id = :id")
@@ -213,14 +217,14 @@ interface UserDataDao {
 
     // Backup
     @Query(
-        """SELECT 0 AS listId, l.likedAt AS at, s.title, s.artist, s.album, s.durationMs, k.pathKey AS path
+        """SELECT 0 AS listId, l.likedAt AS at, s.title, s.artist, s.album, s.durationMs, k.pathKey AS path, k.tagKey AS tagKey
            FROM liked l LEFT JOIN song s ON s.id = l.songId LEFT JOIN song_key k ON k.songId = l.songId
            ORDER BY l.likedAt""",
     )
     suspend fun likesForBackup(): List<BackupSongRow>
 
     @Query(
-        """SELECT ps.playlistId AS listId, ps.position AS at, s.title, s.artist, s.album, s.durationMs, k.pathKey AS path
+        """SELECT ps.playlistId AS listId, ps.position AS at, s.title, s.artist, s.album, s.durationMs, k.pathKey AS path, k.tagKey AS tagKey
            FROM playlist_song ps LEFT JOIN song s ON s.id = ps.songId LEFT JOIN song_key k ON k.songId = ps.songId
            ORDER BY ps.playlistId, ps.position""",
     )

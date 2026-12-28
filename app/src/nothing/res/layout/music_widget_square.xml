@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adapted from Refrain (MIT), v1.9.3 commit 711d7d3b56832b8f6f97a116242ef65b163a1960. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/music_widget_background"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/music_widget_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/music_widget_art_placeholder"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="center"
+        android:layout_marginBottom="20dp"
+        android:contentDescription="@null"
+        android:src="@drawable/music_widget_ic_music_note"
+        android:tint="@color/music_widget_icon" />
+
+    <ImageView
+        android:id="@+id/music_widget_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/music_widget_square_scrim"
+        android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/music_widget_like"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="10dp"
+        android:background="@drawable/music_widget_skip_bg"
+        android:contentDescription="@string/music_widget_like"
+        android:padding="7dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/music_widget_ic_favorite"
+        android:tint="@color/music_widget_icon"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:id="@+id/music_widget_text_area"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/music_widget_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/geist_sans"
+                android:maxLines="1"
+                android:text="@string/music_widget_empty_title"
+                android:textColor="@color/music_widget_title"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/music_widget_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/music_widget_empty_subtitle"
+                android:textColor="@color/music_widget_subtitle"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/music_widget_play_pause"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/music_widget_play_bg"
+            android:contentDescription="@string/music_widget_play"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/music_widget_ic_play_arrow_fill"
+            android:tint="@color/music_widget_play_fg" />
+    </LinearLayout>
+</FrameLayout>

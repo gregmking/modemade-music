@@ -6,10 +6,12 @@ from zipfile import ZipFile
 root = Path("modemade-ui/licenses")
 notices = {
     "material": ["GoogleSansFlex-OFL.txt", "Apache-2.0.txt", "MaterialKolor-MIT.txt"],
-    "nothing": ["Geist-OFL.txt", "Geist-Legacy-OFL.txt", "Lucide-ISC-MIT.txt", "MaterialKolor-MIT.txt"],
+    "nothing": ["Geist-OFL.txt", "Geist-Legacy-OFL.txt", "Lucide-ISC-MIT.txt", "MaterialKolor-MIT.txt", "Apache-2.0.txt"],
 }
 payloads = {skin: [(name, (root / name).read_bytes()) for name in names]
             for skin, names in notices.items()}
+for skin in payloads:
+    payloads[skin].append(("Reorderable-Apache-2.0.txt", Path("licenses/Reorderable-Apache-2.0.txt").read_bytes()))
 for path in Path("app/build/outputs/apk").rglob("output-metadata.json"):
     meta = json.loads(path.read_text(encoding="utf-8"))
     variant = meta["variantName"]

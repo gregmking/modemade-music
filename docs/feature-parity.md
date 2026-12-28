@@ -2,16 +2,16 @@
 
 Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), commit `711d7d3b56832b8f6f97a116242ef65b163a1960`. Existing Refrain and its user data remain independent. Items distinguish implementation scope from verification. Actual device behavior and full parity remain outstanding.
 
-## Initial vertical slice (source implementation present; see both-flavor CI for verification)
+## Initial vertical slice (source complete; both-flavor host/CI verification completed)
 
 - [x] Port local music permissions and MediaStore scan pipeline; incremental indexing, changed/missing media handling, volume-aware content URIs and folder selection preservation.
 - [x] Establish library data model, persistence and observable state; browse songs/artists/albums and select a playable track.
 - [x] Media3 playback session, active track/queue and track selection, play/pause, seeking, queue transitions, audio focus and media notification; preserve paused restoration.
 - [x] Library and Now Playing (including shared mini-player and controls) in both design flavors; shared actions, not duplicate state.
 - [x] Source regression tests for scanning, identity, queue, search bounds, terminal playback controls and both-skin host rendering; CI runs both debug test suites and release lint/build.
-- [ ] Actual device playback/background, MediaStore/SD removal/replug, TalkBack and same-signer release upgrade/skin-switch storage compatibility before signed publication.
+- [ ] Actual physical-device playback/background, MediaStore/SD removal/replug, TalkBack and same-signer release upgrade/skin-switch storage compatibility before signed publication.
 
-## Later parity (authorized follow-on work, not complete)
+## Follow-on parity candidate (source implemented; full integrated CI, independent audits and device tests required)
 
 - [ ] Library search, genres/folders, sort options, permission/onboarding and storage edge cases. Initial local search, folder setup and sort actions are present; full genres/folder browse and edge-case verification remain.
 - [ ] Likes, playlists, multi-select search, queue insertion/reorder, Recent tracks, swipes and volume-aware M3U import/export; reject ambiguous or nonmatching paths. Initial liked views and queue controls are present; full workflows remain.

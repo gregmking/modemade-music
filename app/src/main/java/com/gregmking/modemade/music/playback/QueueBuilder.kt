@@ -56,6 +56,18 @@ class QueueBuilder @Inject constructor(
         Queue(songs.mapNotNull { item(it, albums[it.albumId], art) }, metadata(playContext))
     }
 
+    /** A persisted playlist occurrence: require the slot and ID to still agree with the UI. */
+    suspend fun playlistSlot(playlistId: Long, position: Int, expectedId: Long): Pair<Queue, Int>? = withContext(Dispatchers.IO) {
+        if (playlistId < 0 || position < 0 || expectedId < 0) return@withContext null
+        val rows = userData.tracks(playlistId).first()
+        val albums = db.albums().getAll().associateBy { it.id }
+        val art = HashMap<Long, Uri?>()
+        val projected = rows.mapNotNull { row -> item(row.song, albums[row.song.albumId], art)?.let { row.position to it } }
+        val index = projected.indexOfFirst { it.first == position && it.second.mediaId == expectedId.toString() }
+        if (index < 0) return@withContext null
+        Queue(projected.map { it.second }, metadata(PlayContext.Playlist(playlistId))) to index
+    }
+
     /** Songs by id, in the order given; any no longer in the library are left out. */
     suspend fun songs(ids: List<Long>): List<MediaItem> = withContext(Dispatchers.IO) {
         val albums = db.albums().getAll().associateBy { it.id }

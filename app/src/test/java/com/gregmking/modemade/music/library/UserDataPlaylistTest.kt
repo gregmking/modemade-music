@@ -63,4 +63,23 @@ class UserDataPlaylistTest {
         assertNull(repo.removeFromPlaylist(id, 5))
         assertTrue(repo.editingPlaylists.value.isEmpty())
     }
+
+    @Test fun staleSlotSnapshotsCannotRemoveMoveOrUndoDifferentEntries() = runBlocking {
+        db.songs().upsertAll(listOf(song(1), song(2), song(3)))
+        // ID 99 is an unresolved/hidden slot; duplicate ID 2 is intentionally retained.
+        val id = repo.createPlaylist("Mix", listOf(1L, 99L, 2L, 2L, 3L))
+        val original = repo.slotIds(id).first()
+        assertEquals(listOf(1L, 99L, 2L, 2L, 3L), original)
+        assertEquals(1L, repo.removeFromPlaylist(id, 0, original))
+        assertNull(repo.removeFromPlaylist(id, 2, original))
+        assertFalse(repo.reorderPlaylist(id, listOf(4, 2), original))
+        val postRemoval = original.drop(1)
+        assertEquals(postRemoval, repo.slotIds(id).first())
+        assertTrue(repo.reorderPlaylist(id, listOf(3, 1), postRemoval))
+        assertFalse(repo.insertIntoPlaylist(id, 0, 1L, postRemoval))
+        assertEquals(listOf(99L, 3L, 2L, 2L), repo.slotIds(id).first())
+        val latest = repo.slotIds(id).first()
+        assertTrue(repo.insertIntoPlaylist(id, 0, 1L, latest))
+        assertEquals(listOf(1L, 99L, 3L, 2L, 2L), repo.slotIds(id).first())
+    }
 }

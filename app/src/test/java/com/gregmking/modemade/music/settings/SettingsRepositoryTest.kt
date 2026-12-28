@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -87,5 +88,53 @@ class SettingsRepositoryTest {
         }
         assertEquals(0, repo.repeatMode.first())
         assertEquals(0, repo.crossfadeSeconds.first())
+    }
+
+    @Test fun onlineLyricsRequireLocalOptInAndAreNotRestoredFromBackup() = runTest {
+        val settings = PreferenceDataStoreFactory.create(scope = scope) { file("lyrics-settings") }
+        val device = PreferenceDataStoreFactory.create(scope = scope) { file("lyrics-device") }
+        val repo = SettingsRepository(settings, device)
+        assertEquals(false, repo.lyricsOnline.first())
+        repo.restoreChoices(mapOf("lyrics_online" to true))
+        assertEquals(false, repo.lyricsOnline.first())
+        repo.setLyricsOnline(true)
+        assertEquals(true, repo.lyricsOnline.first())
+        assertEquals(false, "lyrics_online" in repo.choices())
+        repo.restoreChoices(mapOf("lyrics_online" to false))
+        assertEquals(true, repo.lyricsOnline.first()) // consent belongs to this install
+        repo.setLyricsOnline(false)
+        assertEquals(false, repo.lyricsOnline.first())
+    }
+
+    @Test fun androidRestoredSettingsCannotTransferLyricsNetworkConsent() = runTest {
+        val settings = PreferenceDataStoreFactory.create(scope = scope) { file("restored-lyrics-settings") }
+        val consentKey = booleanPreferencesKey("lyrics_online")
+        settings.edit { it[consentKey] = true; it[stringPreferencesKey("theme")] = "Dark" }
+        val device = PreferenceDataStoreFactory.create(
+            scope = scope,
+            migrations = listOf(SettingsRepository.deviceStateMigration(settings)),
+        ) { file("restored-lyrics-device") }
+        val repo = SettingsRepository(settings, device)
+        assertEquals(false, repo.lyricsOnline.first())
+        assertNull(settings.data.first()[consentKey])
+        assertEquals(ThemeMode.Dark, repo.themeMode.first())
+        repo.setLyricsOnline(true)
+        assertEquals(true, device.data.first()[consentKey])
+        assertNull(settings.data.first()[consentKey])
+    }
+
+    @Test fun wallpaperPreferenceUsesSkinDefaultUntilExplicitAndIsPortable() = runTest {
+        val settings = PreferenceDataStoreFactory.create(scope = scope) { file("wallpaper-settings") }
+        val device = PreferenceDataStoreFactory.create(scope = scope) { file("wallpaper-device") }
+        val repo = SettingsRepository(settings, device)
+        assertNull(repo.wallpaperColors.first())
+        repo.setWallpaperColors(true)
+        assertEquals(true, repo.wallpaperColors.first())
+        assertEquals(true, repo.choices()["wallpaper_colors"])
+        repo.restoreChoices(mapOf("wallpaper_colors" to false))
+        assertEquals(false, repo.wallpaperColors.first())
+        repo.setWallpaperColors(null)
+        assertNull(repo.wallpaperColors.first())
+        assertFalse("wallpaper_colors" in repo.choices())
     }
 }

@@ -27,7 +27,7 @@ Both flavors use the pinned shared UI library. The same common app state is rend
 ## Test
 
 ```sh
-./gradlew :app:lintMaterialRelease :app:lintNothingRelease :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest :app:assembleMaterialDebug :app:assembleNothingDebug :app:assembleMaterialRelease :app:assembleNothingRelease :app:bundleMaterialRelease :app:bundleNothingRelease --console=plain
+./gradlew :app:lintMaterialRelease :app:lintNothingRelease :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest :app:assembleMaterialDebug :app:assembleNothingDebug :app:assembleMaterialRelease :app:assembleNothingRelease :app:bundleMaterialRelease :app:bundleNothingRelease :app:assembleMaterialDebugAndroidTest :app:assembleNothingDebugAndroidTest --console=plain
 ./gradlew :app:checkSkinIsolation --no-configuration-cache --console=plain
 ```
 
@@ -36,3 +36,13 @@ CI uses the same checks, validates the wrapper and all four packaged APK variant
 ## Changes
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/feature-parity.md](docs/feature-parity.md) before porting code. Work on branches with reviewed pull requests to main. Record source version/commit and preserve license/third-party notices for reused code. Avoid copying old IDs, credentials, signing config, store metadata, artwork or generated files. New release publication requires its own review.
+
+### Optional actual Android emulator smoke
+
+The separate Music device-smoke workflow uses the source-proven Gradle-managed Pixel 6 API 34 AOSP ATD emulator and debug APKs (no release signing). The instrumentation test generates an isolated silent WAV through MediaStore, grants the test app its audio permission, uses the real setup and Songs UI, and verifies Media3 position advance, pause and seek. Run when an emulator with hardware acceleration is available:
+
+```sh
+./gradlew :app:modemadeSmokeApi34MaterialDebugAndroidTest :app:modemadeSmokeApi34NothingDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect --console=plain
+```
+
+This tests actual Android/MediaStore/session interaction, not audible output or physical-device/OEM behavior. Verify on physical targets before signed publication: new-install grant/deny/revoke; removable storage loss/replug; screen-off background/resume/headset/Bluetooth/notification; Android Auto on real host; external Open with/voice; widget resize/action/restart; TalkBack and large text/RTL, insets/IME; Nothing and Pixel dynamic wallpaper/haptics; backup/import/share behavior; and same-signer release upgrade/skin replacement on a disposable install. Do not claim physical verification from emulator or host tests.

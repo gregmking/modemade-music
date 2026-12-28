@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="music_widget_bg">#FFFFFF</color>
+    <color name="music_widget_title">#171717</color>
+    <color name="music_widget_subtitle">#BC1029</color>
+    <color name="music_widget_secondary_text">#565656</color>
+    <color name="music_widget_play_bg">#171717</color>
+    <color name="music_widget_play_fg">#FFFFFF</color>
+    <color name="music_widget_skip_bg">#E4E4E2</color>
+    <color name="music_widget_mode_on_bg">#E4E4E2</color>
+    <color name="music_widget_icon">#171717</color>
+    <color name="music_widget_art_bg">#E4E4E2</color>
+    <color name="music_widget_art_stroke">#33000000</color>
+    <color name="music_widget_liked">#BC1029</color>
+</resources>

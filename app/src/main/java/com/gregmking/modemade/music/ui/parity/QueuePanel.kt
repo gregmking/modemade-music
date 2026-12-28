@@ -1,0 +1,141 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package com.gregmking.modemade.music.ui.parity
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.gregmking.modemade.design.api.*
+import com.gregmking.modemade.music.R
+import com.gregmking.modemade.music.playback.PlaybackState
+import com.gregmking.modemade.music.presentation.MusicLibraryUiState
+import com.gregmking.modemade.music.ui.*
+import kotlinx.coroutines.delay
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
+/** The queue UI holds only a drag projection; the Media3 service owns its real canonical queue. */
+@Composable
+internal fun MusicParityQueuePanel(
+    playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicParityActions,
+    close: ()->Unit,
+) {
+    val current = playback.current ?: return
+    val occurrence = playback.interactionKey()
+    val server = remember(playback.playOrder,playback.currentIndex,playback.queue) {
+        upcomingQueuePositions(playback.playOrder,playback.currentIndex,playback.queue.size)
+    }
+    var rows by remember(occurrence) { mutableStateOf(server) }
+    var dragging by remember(occurrence) { mutableStateOf(false) }
+    var busy by remember(occurrence) { mutableStateOf(false) }
+    val latestPlayback by rememberUpdatedState(playback)
+    val latestServer by rememberUpdatedState(server)
+    val listState = rememberLazyListState()
+    val haptics = rememberUiHaptics()
+    val byId = remember(library.tracks) { library.tracks.associateBy { it.id } }
+    var original by remember(occurrence) { mutableStateOf<List<QueuePosition>>(emptyList()) }
+    var originalKey by remember(occurrence) { mutableStateOf<PlaybackInteractionKey?>(null) }
+    var originalRevision by remember(occurrence) { mutableLongStateOf(0L) }
+    var originalId by remember(occurrence) { mutableLongStateOf(-1L) }
+    var originalIds by remember(occurrence) { mutableStateOf<List<Long>>(emptyList()) }
+    var lifted by remember(occurrence) { mutableStateOf<QueuePosition?>(null) }
+    fun key(row: QueuePosition): Pair<Int,Long> = row.canonicalIndex to (playback.queue.getOrNull(row.canonicalIndex)?.id ?: -1L)
+    LaunchedEffect(server,occurrence,playback.queueRevision) {
+        if (dragging && playback.queueRevision != originalRevision) {
+            // A real queue/track change interrupted the gesture. Retire the drag before
+            // it can issue a stale edit against different canonical occurrences.
+            dragging = false; lifted = null
+        }
+        if (!dragging) { rows = server; busy = false }
+    }
+    LaunchedEffect(busy) { if (busy) { delay(3_000); busy = false; rows = latestServer } }
+    val reorder = rememberReorderableLazyListState(listState) { from,to ->
+        if (dragging && !busy) {
+            val i = rows.indexOfFirst { key(it) == from.key }
+            val j = rows.indexOfFirst { key(it) == to.key }
+            if (i>=0 && j>=0 && i!=j) {
+                rows = rows.toMutableList().apply { add(j,removeAt(i)) }
+                haptics(UiHaptic.Select)
+            }
+        }
+    }
+    fun commitDrag() {
+        val start = lifted
+        val unchanged = originalKey == latestPlayback.interactionKey() && original == latestServer &&
+            originalRevision == latestPlayback.queueRevision
+        val targetIndex = start?.let(rows::indexOf) ?: -1
+        dragging = false
+        lifted = null
+        if (unchanged && start != null && targetIndex in original.indices) {
+            val destination = original[targetIndex]
+            if (start.displayIndex != destination.displayIndex) {
+                busy = true
+                actions.moveQueue(start.displayIndex,destination.displayIndex,originalId,originalRevision,
+                    originalIds.getOrNull(destination.canonicalIndex) ?: -1L)
+                return
+            }
+        }
+        rows = latestServer
+    }
+    MusicModalPanel(stringResource(R.string.ui_music_queue),close) {
+        AppListRow(current.title,subtitle = current.artist,
+            artwork = { MusicArtwork(byId[current.id]?.artworkPath ?: localArtworkPath(current.artworkUri),Modifier.fillMaxSize()) },
+            current = true,playing = playback.playing,
+            stateDescription = stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused))
+        if (rows.isEmpty()) AppStatus(StatusKind.Empty,stringResource(R.string.ui_music_queue_empty))
+        else LazyColumn(state = listState,modifier = Modifier.weight(1f,fill = false),verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            itemsIndexed(rows,key = { _,row -> key(row) }) { index,row ->
+                val entry = playback.queue.getOrNull(row.canonicalIndex) ?: return@itemsIndexed
+                val actionEnabled = playback.connected && !busy && !dragging
+                ReorderableItem(reorder,key = key(row)) { isLifted ->
+                    AppListRow(entry.title,subtitle = entry.artist,
+                        artwork = { MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri),Modifier.fillMaxSize()) },
+                        artworkSize = 44.dp,groupPosition = GroupPosition(index,rows.size),
+                        interactionKey = Triple(row.canonicalIndex,entry.id,playback.queueRevision),
+                        onClick = if (actionEnabled) ({ actions.playQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }) else null,
+                        swipeStart = if (actionEnabled) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
+                            { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },icon = { AppSymbol(UiSymbol.Close) }) else null,
+                        swipeEnd = if (actionEnabled) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
+                            { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },icon = { AppSymbol(UiSymbol.Close) }) else null,
+                        supportingContent = {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.size(48.dp).pointerInput(Unit) {
+                                    awaitEachGesture { awaitFirstDown(requireUnconsumed=false).consume() }
+                                }.draggableHandle(enabled = !busy && playback.connected,
+                                    onDragStarted = {
+                                        original = server; originalKey = occurrence; lifted = row
+                                        originalRevision = playback.queueRevision; originalId = entry.id
+                                        originalIds = playback.queue.map { it.id }
+                                        dragging = true; haptics(UiHaptic.Select)
+                                    },
+                                    onDragStopped = { commitDrag(); haptics(UiHaptic.Confirm) }),contentAlignment = Alignment.Center) { MusicDragGlyph() }
+                                PlatformMusicIcon(UiSymbol.Previous,stringResource(R.string.ui_music_move_up),enabled = actionEnabled && index>0) {
+                                    val target = rows[index-1]
+                                    actions.moveQueue(row.displayIndex,target.displayIndex,entry.id,playback.queueRevision,
+                                        playback.queue.getOrNull(target.canonicalIndex)?.id ?: -1L)
+                                }
+                                PlatformMusicIcon(UiSymbol.Next,stringResource(R.string.ui_music_move_down),enabled = actionEnabled && index<rows.lastIndex) {
+                                    val target = rows[index+1]
+                                    actions.moveQueue(row.displayIndex,target.displayIndex,entry.id,playback.queueRevision,
+                                        playback.queue.getOrNull(target.canonicalIndex)?.id ?: -1L)
+                                }
+                                PlatformMusicIcon(UiSymbol.Close,stringResource(R.string.ui_parity_queue_remove),
+                                    enabled = actionEnabled && !isLifted) { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }
+                            }
+                        })
+                }
+            }
+        }
+        if (rows.isNotEmpty()) AppButton(stringResource(R.string.ui_music_clear_queue),basic::clearUpNext,
+            kind = ButtonKind.Text,enabled = playback.connected && !busy && !dragging)
+    }
+}
