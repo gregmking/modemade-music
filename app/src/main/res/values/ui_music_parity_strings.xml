@@ -198,4 +198,5 @@
     <string name="ui_parity_lyrics_enable_confirm">Enable and look up</string>
     <string name="ui_parity_ranked_name">%1$d. %2$s</string>
     <plurals name="ui_parity_play_count"><item quantity="one">%d play</item><item quantity="other">%d plays</item></plurals>
+    <string name="ui_parity_all_albums">See all albums</string>
 </resources>

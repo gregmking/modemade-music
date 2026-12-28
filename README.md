@@ -9,7 +9,7 @@ An experimental open-source Android local music player, built to use different d
 - Local-first music, without accounts, advertising, telemetry, or a streaming service.
 - Shared [Modemade UI](https://github.com/gregmking/modemade-ui) components with Material 3 Expressive and independently developed Nothing OS-inspired implementations. Neither variant is an official OEM product.
 - One app-owned library, database, playback session and settings implementation across both visual styles.
-- A fresh app identity and data directory separate from Refrain. Existing Refrain features are the reference, not functionality already available here.
+- A fresh app identity and data directory separate from Refrain. This candidate ports Refrain v1.9.3 feature implementations into the new app; the original repository and its private data remain independent. Physical-device parity requires validation.
 
 ## Build
 
@@ -20,7 +20,7 @@ git submodule update --init --recursive
 ./gradlew :app:assembleMaterialDebug :app:assembleNothingDebug
 ```
 
-For installation, testing, and the application-ID contract, see [CONTRIBUTING.md](CONTRIBUTING.md). Read [ARCHITECTURE.md](ARCHITECTURE.md), the [feature parity plan](docs/feature-parity.md), [privacy scope](PRIVACY.md), and [security policy](SECURITY.md) for project details.
+For installation, testing, and the application-ID contract, see [CONTRIBUTING.md](CONTRIBUTING.md). Read [ARCHITECTURE.md](ARCHITECTURE.md), the [feature parity scope](docs/feature-parity.md), [privacy scope](PRIVACY.md), and [security policy](SECURITY.md) for project details.
 
 ## License and attribution
 

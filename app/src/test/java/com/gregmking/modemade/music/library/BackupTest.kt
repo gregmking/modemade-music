@@ -391,4 +391,94 @@ class BackupTest {
         assertEquals(listOf(old), dao.likedIds())
         assertEquals(RestoreResult(0,0,0,false,emptyList()), phone.backup.restore(file))
     }
+
+    @Test fun exactPathlessDurationAgreesBetweenDirectRestoreAndDelayedRelink() = runBlocking {
+        val file = backupFor(SongRef(null, "Moth", "Juniper Vale", "Paper Lanterns", 120_499))
+        val direct = Phone("duration-direct")
+        direct.scan(song(71, "wrong.flac", "Moth", durationMs = 119_100))
+        direct.backup.restore(file)
+        assertTrue(direct.db.userData().likedIds().single() < 0)
+
+        val delayed = Phone("duration-delayed")
+        delayed.backup.restore(file)
+        val dao = delayed.db.userData()
+        val old = dao.likedIds().single()
+        delayed.scan(song(71, "wrong.flac", "Moth", durationMs = 119_100))
+        assertEquals(listOf(old), dao.likedIds())
+        assertEquals(listOf(old), dao.allPlays().map { it.songId })
+        assertEquals(120_499L, roundTrip(delayed.backup.collect()).likes.single().song.durationMs)
+        assertEquals(RestoreResult(0,0,0,false,emptyList()), delayed.backup.restore(file))
+
+        delayed.scan(song(72, "right.flac", "Moth", durationMs = 121_499))
+        assertEquals(listOf(72L), dao.likedIds())
+        assertEquals(listOf(72L), dao.playlistSongIds(dao.allPlaylists().single().id))
+        assertEquals(listOf(72L), dao.allPlays().map { it.songId })
+        assertEquals(RestoreResult(0,0,0,false,emptyList()), delayed.backup.restore(file))
+    }
+
+    @Test fun legacyRoundedPathlessKeyIsConservativeAndRetainsPrecisionOnExport() = runBlocking {
+        val raw = """{"format":"modemade-music-backup","version":1,"likes":[{"likedAt":1,"title":"Moth","artist":"Juniper Vale","album":"Paper Lanterns","durationMs":120000}]}"""
+        val legacy = BackupFile.read(ByteArrayInputStream(raw.toByteArray()))
+        assertTrue(legacy.likes.single().song.durationRounded)
+        val phone = Phone("rounded-old")
+        phone.backup.restore(legacy)
+        val dao = phone.db.userData()
+        val old = dao.likedIds().single()
+        phone.scan(song(71, "uncertain.flac", "Moth", durationMs = 119_100))
+        assertEquals(listOf(old), dao.likedIds())
+        val exported = roundTrip(phone.backup.collect())
+        assertTrue(exported.likes.single().song.durationRounded)
+        val fresh = Phone("rounded-fresh")
+        fresh.scan(song(71, "uncertain.flac", "Moth", durationMs = 119_100))
+        fresh.backup.restore(exported)
+        assertTrue(fresh.db.userData().likedIds().single() < 0)
+
+        // A second recording is definitely compatible, but the previous one could
+        // match some of the original rounded interval, so neither is safe yet.
+        phone.scan(song(72, "certain.flac", "Moth", durationMs = 120_000))
+        assertEquals(listOf(old), dao.likedIds())
+        phone.db.songs().deleteByIds(listOf(71L))
+        relinkSongs(phone.db)
+        assertEquals(listOf(72L), dao.likedIds())
+    }
+
+    @Test fun pathlessIndexUsesUniqueExactAndPrecisionBucketsAndUpdatesRefinements() {
+        fun key(id: Long, name: String, ms: Long, rounded: Boolean = false) =
+            SongKeyEntity(id, "", SongKeys.identityKey(name, "Artist", "Album", ms, rounded))
+        val legacy = key(-1, "Shared", 120_000, rounded = true)
+        val entries = (1L..10_000L).map { key(-it - 10, "Synthetic $it", 120_499) }
+        val index = PathlessOrphanIndex(entries + legacy)
+        // All lookups are exact or one opposite-precision bucket; even a dense
+        // bucket retains all IDs but resolves only when it is uniquely identified.
+        entries.forEach { assertEquals(PathlessOrphanIndex.Match(it.songId, false), index.find(it.tagKey)) }
+        val exact = key(-1, "Shared", 120_499)
+        assertEquals(PathlessOrphanIndex.Match(-1, true), index.find(exact.tagKey))
+        index.put(exact)
+        assertEquals(PathlessOrphanIndex.Match(-1, false), index.find(exact.tagKey))
+        assertEquals(PathlessOrphanIndex.Match(-1, false), index.find(legacy.tagKey))
+        val another = key(-2, "Shared", 119_500)
+        index.put(another)
+        assertEquals(null, index.find(legacy.tagKey))
+        assertEquals(PathlessOrphanIndex.Match(-2, false), index.find(another.tagKey))
+        assertEquals(null, index.find(key(-3, "Shared", 120_500).tagKey))
+        index.put(another.copy(pathKey = "music/another.flac"))
+        assertEquals(PathlessOrphanIndex.Match(-1, false), index.find(legacy.tagKey))
+        index.put(exact.copy(songId = -3))
+        assertEquals(null, index.find(exact.tagKey))
+        assertEquals(null, index.find(legacy.tagKey))
+    }
+
+    @Test fun roundedAndTwoExactVersionsRemainSeparateRegardlessOfIncomingOrder() = runBlocking {
+        val rounded = SongRef(null, "Moth", "Juniper Vale", "Paper Lanterns", 120_000, true)
+        val a = rounded.copy(durationMs = 119_900, durationRounded = false)
+        val b = rounded.copy(durationMs = 120_100, durationRounded = false)
+        for ((i, refs) in listOf(listOf(rounded, a, b), listOf(b, a, rounded), listOf(a, rounded, b)).withIndex()) {
+            val phone = Phone("rounded-order-$i")
+            val backup = BackupContents(1, emptyMap(), emptyList(), refs.mapIndexed { n, ref -> LikeEntry(n.toLong(), ref) }, emptyList(), emptyList())
+            phone.backup.restore(backup)
+            assertEquals(3, phone.db.userData().likedIds().size)
+            assertEquals(refs.map { it.durationMs to it.durationRounded }.toSet(), phone.backup.collect().likes.map { it.song.durationMs to it.song.durationRounded }.toSet())
+            assertEquals(RestoreResult(0,0,0,false,emptyList()), phone.backup.restore(backup))
+        }
+    }
 }

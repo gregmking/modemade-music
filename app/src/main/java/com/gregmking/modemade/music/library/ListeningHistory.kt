@@ -14,7 +14,6 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import java.io.IOException
-import kotlin.math.abs
 
 /** One listen as a history file holds it: the names copied in when it counted, and where the file was. */
 data class HistoryEntry(
@@ -152,7 +151,7 @@ internal class SongMatcher(songs: List<SongEntity>, keys: Map<Long, SongKeyEntit
      * negative 64-bit id from its normalized path when known (so distinct files sharing tags
      * stay separate), else from its names.
      */
-    operator fun invoke(path: String?, title: String?, artist: String?, album: String?, durationMs: Long? = null): Long {
+    operator fun invoke(path: String?, title: String?, artist: String?, album: String?, durationMs: Long? = null, rounded: Boolean = false): Long {
         val normPath = path?.takeIf { it.isNotBlank() }?.lowercase(Locale.ROOT)
         val volume = normPath?.let(SongKeys::volumeOf)
         val exact = normPath?.let { path ->
@@ -164,7 +163,7 @@ internal class SongMatcher(songs: List<SongEntity>, keys: Map<Long, SongKeyEntit
         val hasNames = !title.isNullOrBlank() || !artist.isNullOrBlank() || !album.isNullOrBlank()
         val nameKey = names(title.orEmpty(), artist.orEmpty(), album.orEmpty())
         if (hasNames) {
-            matchingVersion(exact.filter { names(it.title, it.artist, it.album) == nameKey }, durationMs)
+            SongKeys.matchingVersion(exact.filter { names(it.title, it.artist, it.album) == nameKey }, durationMs, rounded)
                 ?.let { return it.id }
             val elsewhere = byNames[nameKey].orEmpty().filter { song ->
                 // A qualified path's look-alike on another volume can be a separate copy
@@ -172,27 +171,15 @@ internal class SongMatcher(songs: List<SongEntity>, keys: Map<Long, SongKeyEntit
                 volume == null || SongKeys.unqualified(paths.getValue(song.id)) != normPath?.let(SongKeys::unqualified) ||
                     SongKeys.volumeOf(paths.getValue(song.id)) == volume
             }
-            matchingVersion(elsewhere, durationMs)?.let { return it.id }
+            SongKeys.matchingVersion(elsewhere, durationMs, rounded)?.let { return it.id }
         }
-        val key = if (normPath != null) "path:$normPath" else "names:$nameKey:${durationMs?.takeIf { it > 0 }?.let { (it + 500) / 1000 } ?: 0}"
+        val key = if (normPath != null) "path:$normPath" else "names:$nameKey:${durationMs ?: 0}:${if (rounded) "rounded" else "exact"}"
         return -(TagNormalizer.stableId(key) and Long.MAX_VALUE) - 1
-    }
-
-    private fun matchingVersion(candidates: List<SongEntity>, durationMs: Long?): SongEntity? {
-        // Old history/backup entries can lack a length. Names alone are safe only when unique.
-        if (durationMs == null || durationMs <= 0) return candidates.singleOrNull()
-        candidates.singleOrNull()?.takeIf { it.durationMs <= 0 }?.let { return it }
-        // The same recording may differ slightly in length due to container/metadata rounding.
-        // More than one compatible duration leaves the match ambiguous, regardless of ordering.
-        return candidates.singleOrNull { it.durationMs > 0 && abs(it.durationMs - durationMs) <= DURATION_TOLERANCE_MS }
     }
 
     private fun names(title: String, artist: String, album: String) =
         listOf(title, artist, album).joinToString("\u001F") { TagNormalizer.searchKey(it) }
 
-    private companion object {
-        const val DURATION_TOLERANCE_MS = 1_000L
-    }
 }
 
 /** Generous upper bound of one year for a single recording/listen, and aggregate headroom. */

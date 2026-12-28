@@ -3,6 +3,11 @@ package com.gregmking.modemade.music.ui
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +34,7 @@ import com.gregmking.modemade.music.presentation.*
 import com.gregmking.modemade.music.ui.parity.*
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +52,75 @@ import java.time.LocalDate
 @Config(sdk = [36],application = Application::class,qualifiers = "w411dp-h914dp-notnight-420dpi")
 class MusicParityRenderTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun storyAreaTapsMirrorAndDoNotInterceptChildControls() {
+        var rtl by mutableStateOf(false)
+        val taps=mutableListOf<Int>()
+        var controls=0
+        val callback:(Int)->Unit={taps.add(it)}
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                Box(Modifier.size(300.dp,300.dp).testTag("recap-story").recapStoryTaps(rtl,callback)) {
+                    com.gregmking.modemade.design.api.AppButton("Child action",{controls++},Modifier.align(Alignment.Center))
+                }
+            }
+        }
+        val story=rule.onNodeWithTag("recap-story")
+        story.performTouchInput { click(Offset(width*.15f,height*.10f)) }
+        story.performTouchInput { click(Offset(width*.85f,height*.10f)) }
+        rule.runOnIdle { assertEquals(listOf(-1,1),taps);rtl=true }
+        story.performTouchInput { click(Offset(width*.15f,height*.10f)) }
+        story.performTouchInput { click(Offset(width*.85f,height*.10f)) }
+        rule.runOnIdle { assertEquals(listOf(-1,1,1,-1),taps) }
+        rule.onNodeWithText("Child action").performTouchInput { click(center) }
+        rule.runOnIdle { assertEquals(1,controls);assertEquals(4,taps.size) }
+        story.performTouchInput { swipe(Offset(width*.8f,height*.2f),Offset(width*.2f,height*.2f),200) }
+        rule.runOnIdle { assertEquals(4,taps.size) }
+    }
+
+    @Test fun actualSearchLabelsStaySingleAndSamplingKeepsResults() {
+        val track=MusicTrackUi(1L,"Ólafur track","Artist","Album",2L,3L,60000L,"content://test/1",null,null,null,null)
+        val calls=mutableListOf<Pair<String,List<Any?>>>()
+        val basic=recording<MusicActions>(calls)
+        var closed=false
+        var keyboardHidden=false
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                MusicSearchResults(MusicSearchUiState(query="olaf",tracks=listOf(track)),MusicLibraryUiState(tracks=listOf(track)),
+                    PlaybackState(connected=true),basic,MusicNavigation(),"olaf",{closed=true},{keyboardHidden=true})
+            }
+        }
+        assertEquals(1,rule.onAllNodesWithText("Ólafur track").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Ólafur track").performClick()
+        rule.runOnIdle { assertTrue(keyboardHidden);assertFalse(closed);assertTrue(calls.any{it.first=="playTrack"&&it.second==listOf(1L,2L)}) }
+        rule.onNodeWithText("Ólafur track").assertIsDisplayed()
+    }
+
+    @Test fun artistPreviewUsesThreeActualLikedTracksAndTheirContext() {
+        val songs=(1L..4L).map { id -> MusicTrackUi(id,"Liked preview $id","Artist","Album",10L,20L,60000L,"content://test/$id",null,null,null,null) }
+        val calls=mutableListOf<Pair<String,List<Any?>>>()
+        val proxy=recording<MusicParityActions>(calls)
+        val parity=object:MusicParityActions by proxy {
+            override fun artistLikedTracks(id:Long)=flowOf(songs)
+        }
+        val basic=recording<MusicActions>(calls)
+        val host=MusicParityHost(MusicParityState(),parity,LyricsPresentation(),{}, {}, {}, {},null,{}, {})
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                CompositionLocalProvider(LocalMusicParity provides host) {
+                    MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,tracks=songs,
+                        artists=listOf(MusicArtistUi(20L,"Artist",0,4,null)),likedIds=songs.map{it.id}.toSet(),likedTracks=songs),
+                        PlaybackState(connected=true),basic,{}, {})
+                }
+            }
+        }
+        rule.onNodeWithText("Artists").performClick()
+        rule.onNodeWithText("Artist").performClick()
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Liked preview 3"))
+        rule.onNodeWithText("Liked preview 3").performClick()
+        rule.runOnIdle { assertTrue(calls.any{it.first=="playArtistLikedTrack"&&it.second==listOf(20L,3L)}) }
+        rule.onNodeWithText("Liked preview 4").assertDoesNotExist()
+    }
 
     @Test fun shortcutsWaitForSetupAndDispatchExactlyOnce() {
         val calls = mutableListOf<Pair<String,List<Any?>>>()
