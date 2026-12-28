@@ -1,5 +1,9 @@
 package com.gregmking.modemade.music.ui
 
+import com.gregmking.modemade.design.api.PaneWindow
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
@@ -54,6 +58,79 @@ import java.time.LocalDate
 @Config(sdk = [36],application = Application::class,qualifiers = "w411dp-h914dp-notnight-420dpi")
 class MusicParityRenderTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun fullPlayerPortrait() = fullPlayer("portrait", 1f)
+
+    @Test @Config(qualifiers = "w320dp-h620dp-notnight-mdpi")
+    fun fullPlayerNarrow() = fullPlayer("narrow", 1.5f)
+
+    @Test @Config(qualifiers = "w900dp-h700dp-land-night-mdpi")
+    fun fullPlayerWide() = fullPlayer("wide", 1f)
+
+    @Test @Config(qualifiers = "w900dp-h700dp-land-notnight-mdpi")
+    fun foldKeepsTheSelectedAlbumScrollAndPlayback() = fullPlayer("fold", 1f)
+
+    private fun fullPlayer(scene: String, scale: Float) {
+        rule.mainClock.autoAdvance = false
+        val calls = mutableListOf<Pair<String, List<Any?>>>()
+        val actions = recording<MusicActions>(calls)
+        val host = MusicParityHost(MusicParityState(), recording<MusicParityActions>(calls),
+            LyricsPresentation(), {}, {}, {}, {}, null, {}, {})
+        val song = MusicTrackUi(1L, "Morning Light", "Juniper Vale", "Northline", 10L, 20L, 252000L,
+            "content://test/1", null, 0xFFB56A35.toInt(), 1, 1)
+        val songs = listOf(song) + (2..30).map { song.copy(id = it.toLong(), title = "Track $it", trackNo = it, uri = "content://test/$it") }
+        val library = MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false,
+            foldersLoaded = true, tracks = songs, albumTracks = mapOf(10L to songs),
+            albums = listOf(MusicAlbumUi(10L, "Northline", "Juniper Vale", 20L, songs.size, 7560000L, null, song.seedArgb)))
+        val track = PlaybackTrack(1L, song.uri, song.title, song.artist, song.album, song.durationMs)
+        val playback = PlaybackState(connected = true, queue = listOf(track), playOrder = listOf(0), currentIndex = 0,
+            positionMs = 78000L, durationMs = 252000L, playing = true, showPause = true, playWhenReady = true,
+            contextLabel = "Playlist · Road trip")
+        var fold by mutableStateOf<IntRect?>(null)
+        rule.setContent {
+            val density = Density(LocalDensity.current.density, scale)
+            CompositionLocalProvider(LocalMusicParity provides host, LocalDensity provides density) {
+                ModemadeTheme(SelectedSkin, if (scene == "wide") ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
+                    PaneWindow(fold) { MusicScreen(library, playback, actions, {}, {}) }
+                }
+            }
+        }
+        settle()
+        val mini = rule.onNodeWithContentDescription("Open Now Playing for Morning Light")
+        if (scene == "fold") {
+            rule.onNodeWithText("Northline").performClick()
+            settle()
+            rule.onAllNodesWithText("Northline").assertCountEquals(2)
+            rule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Track 2")))
+                .performScrollToIndex(13)
+            settle()
+            for (crease in listOf(IntRect(440, 0, 460, 700), null)) {
+                rule.runOnIdle { fold = crease }
+                settle()
+                settle()
+                rule.onAllNodesWithText("Northline").assertCountEquals(if (crease == null) 1 else 0)
+                rule.onNodeWithText("Track 15").assertIsDisplayed()
+                mini.assertIsDisplayed()
+                capture(if (crease == null) "full-unfolded" else "full-folded")
+            }
+            return
+        }
+        mini.performClick()
+        settle()
+        rule.onNodeWithContentDescription("Lyrics").assertIsDisplayed()
+        rule.onNodeWithContentDescription("More options").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
+        capture("full-$scene-initial")
+        // Only the narrow page is taller than the screen, so only it scrolls.
+        if (scene == "narrow") repeat(2) {
+            rule.onNode(hasScrollAction() and hasAnyDescendant(hasText("Northline"))).performTouchInput { swipeUp() }
+            settle()
+        }
+        rule.onNodeWithText("Northline").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Media volume").assertIsDisplayed()
+        rule.onNodeWithText("This phone").assertIsDisplayed()
+        capture("full-$scene-controls")
+    }
 
     @Test fun storyAreaTapsMirrorAndDoNotInterceptChildControls() {
         var rtl by mutableStateOf(false)

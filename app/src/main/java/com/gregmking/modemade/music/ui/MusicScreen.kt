@@ -355,6 +355,11 @@ internal fun MusicFolderList(library: MusicLibraryUiState, actions: MusicActions
     }
 }
 
+private val splitRoutes = setOf(
+    MusicRoute.Album, MusicRoute.Artist, MusicRoute.ArtistAlbums, MusicRoute.Playlist,
+    MusicRoute.Genre, MusicRoute.Folder, MusicRoute.ArtistLiked,
+)
+
 /** The skin implements the header, detail hero and player layout; routes and actions stay here. */
 @Composable
 internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: PlaybackState,
@@ -471,13 +476,22 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                if (route != null && route in setOf(MusicRoute.Album,MusicRoute.Artist,MusicRoute.ArtistAlbums,MusicRoute.Playlist,MusicRoute.Genre,MusicRoute.Folder,MusicRoute.ArtistLiked) && splitDetails && maxWidth >= 736.dp && maxHeight >= 480.dp) {
+                if (route != null) {
+                    val pane = libraryPaneWidth(maxWidth, maxHeight, LocalDensity.current.fontScale)
+                    // Keep the detail at a stable composition site across fold and resize.
                     Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(350.dp).fillMaxHeight()) { browseState.SaveableStateProvider("browse-${nav.tab.name}") { MusicBrowse(library, playback, actions, nav) } }
-                        Box(Modifier.weight(1f).fillMaxHeight()) { key(route, nav.id, nav.path) { MusicDetail(library, playback, actions, nav) } }
+                        if (pane != null && splitDetails && route in splitRoutes) {
+                            Box(Modifier.width(pane).fillMaxHeight()) {
+                                browseState.SaveableStateProvider("browse-${nav.tab.name}") {
+                                    MusicBrowse(library, playback, actions, nav)
+                                }
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            key(route, nav.id, nav.path) { MusicDetail(library, playback, actions, nav) }
+                        }
                     }
-                } else if (route != null) key(route, nav.id) { MusicDetail(library, playback, actions, nav) }
-                else key(nav.tab) { browseState.SaveableStateProvider("browse-${nav.tab.name}") { MusicBrowse(library, playback, actions, nav) } }
+                } else key(nav.tab) { browseState.SaveableStateProvider("browse-${nav.tab.name}") { MusicBrowse(library, playback, actions, nav) } }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.gregmking.modemade.music
 
+import com.gregmking.modemade.design.api.FoldAwareWindow
 import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
@@ -158,38 +159,40 @@ class MainActivity : ComponentActivity() {
             ModemadeTheme(SelectedSkin,ThemeMode.valueOf(settings.themeMode.name),
                 dynamicColor = settings.wallpaperColors ?: SelectedSkin.defaultDynamicColor) {
                 PlatformMusicHaptics {
-                    CompositionLocalProvider(LocalMusicParity provides parity) {
-                        MusicScreen(
-                            library = library,
-                            searchState = search,
-                            playback = playback,
-                            playbackPosition = playbackPosition,
-                            actions = actions,
-                            onRequestPermission = { requestAudio.launch(Manifest.permission.READ_MEDIA_AUDIO) },
-                            notificationOpenRequest = pendingNotificationOpen,
-                            shortcutRequest = pendingShortcut,
-                            onShortcutHandled = { action ->
-                                if (pendingShortcut == action) {
-                                    pendingShortcut = null
-                                    val id = when(action) {
-                                        AppShortcuts.ACTION_SHUFFLE_ALL -> AppShortcuts.ID_SHUFFLE_ALL
-                                        AppShortcuts.ACTION_OPEN_LIKED -> AppShortcuts.ID_LIKED_SONGS
-                                        else -> AppShortcuts.ID_SEARCH
+                    FoldAwareWindow {
+                        CompositionLocalProvider(LocalMusicParity provides parity) {
+                            MusicScreen(
+                                library = library,
+                                searchState = search,
+                                playback = playback,
+                                playbackPosition = playbackPosition,
+                                actions = actions,
+                                onRequestPermission = { requestAudio.launch(Manifest.permission.READ_MEDIA_AUDIO) },
+                                notificationOpenRequest = pendingNotificationOpen,
+                                shortcutRequest = pendingShortcut,
+                                onShortcutHandled = { action ->
+                                    if (pendingShortcut == action) {
+                                        pendingShortcut = null
+                                        val id = when(action) {
+                                            AppShortcuts.ACTION_SHUFFLE_ALL -> AppShortcuts.ID_SHUFFLE_ALL
+                                            AppShortcuts.ACTION_OPEN_LIKED -> AppShortcuts.ID_LIKED_SONGS
+                                            else -> AppShortcuts.ID_SEARCH
+                                        }
+                                        AppShortcuts.reportUsed(this@MainActivity,id)
                                     }
-                                    AppShortcuts.reportUsed(this@MainActivity,id)
-                                }
-                            },
-                            externalOpenRequest = externalNavigation.pending,
-                            onExternalOpenHandled = { nonce, ok ->
-                                if (externalNavigation.consume(nonce) && !ok) message = resources.getString(R.string.ui_parity_open_file_failed)
-                            },
-                            onNotificationOpenHandled = { request ->
-                                if (pendingNotificationOpen == request) pendingNotificationOpen = 0L
-                            },
-                            onAppSettings = {
-                                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-                            },
-                        )
+                                },
+                                externalOpenRequest = externalNavigation.pending,
+                                onExternalOpenHandled = { nonce, ok ->
+                                    if (externalNavigation.consume(nonce) && !ok) message = resources.getString(R.string.ui_parity_open_file_failed)
+                                },
+                                onNotificationOpenHandled = { request ->
+                                    if (pendingNotificationOpen == request) pendingNotificationOpen = 0L
+                                },
+                                onAppSettings = {
+                                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                                },
+                            )
+                        }
                     }
                 }
             }
