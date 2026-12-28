@@ -93,8 +93,27 @@ internal fun MusicScreen(
     actions: MusicActions,
     onRequestPermission: () -> Unit,
     onAppSettings: () -> Unit,
+    notificationOpenRequest: Long = 0L,
+    onNotificationOpenHandled: (Long) -> Unit = {},
 ) {
     val navigation = rememberSaveable(saver = MusicNavigation.Saver) { MusicNavigation() }
+    // A notification can arrive before the controller has restored its paused/current track.
+    // Wait for actual playback state, never start music, and abandon a stale request instead
+    // of opening the player for an unrelated track selected much later.
+    LaunchedEffect(notificationOpenRequest, library.permissionGranted, library.onboarded, playback.connected, playback.current?.id) {
+        if (notificationOpenRequest != 0L && library.permissionGranted && library.onboarded &&
+            playback.connected && playback.current != null) {
+            navigation.queueOpen = false
+            navigation.playerOpen = true
+            onNotificationOpenHandled(notificationOpenRequest)
+        }
+    }
+    LaunchedEffect(notificationOpenRequest) {
+        if (notificationOpenRequest != 0L) {
+            kotlinx.coroutines.delay(10_000)
+            onNotificationOpenHandled(notificationOpenRequest)
+        }
+    }
     // Permission is the gate for both UI metadata and playback; the model independently
     // guards the actual scanner and controller. Never show retained paths after revocation.
     if (!library.permissionGranted) {

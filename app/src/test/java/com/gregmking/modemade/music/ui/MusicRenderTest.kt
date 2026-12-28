@@ -93,6 +93,36 @@ class MusicRenderTest {
         assertTrue(actions.commands.contains("queue:1"))
     }
 
+    @Test fun notificationWaitsForRealTrackThenOpensPlayerWithoutPlaying() {
+        rule.mainClock.autoAdvance = false
+        val playback = mutableStateOf(PlaybackState(connected = true))
+        val request = mutableStateOf(7L)
+        val handled = mutableListOf<Long>()
+        val actions = FakeMusicActions()
+        rule.setContent {
+            ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+                MusicScreen(MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false),
+                    playback.value, actions, {}, {}, notificationOpenRequest = request.value,
+                    onNotificationOpenHandled = { handled.add(it); request.value = 0L })
+            }
+        }
+        settle()
+        assertTrue(handled.isEmpty())
+        rule.runOnIdle {
+            playback.value = PlaybackState(connected = true,
+                queue = listOf(PlaybackTrack(1L, "content://test/1", "Restored", "Artist", "Album", 60000L)),
+                currentIndex = 0, playOrder = listOf(0), durationMs = 60000L)
+        }
+        settle()
+        rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        assertEquals(listOf(7L), handled)
+        assertTrue(actions.commands.isEmpty())
+        rule.onNodeWithContentDescription("Close Now Playing").performClick()
+        settle()
+        rule.onNodeWithContentDescription("Open Now Playing for Restored").assertIsDisplayed()
+    }
+
     @Test fun deniedPermissionIsNotAnEmptyLibraryAndCanRequestAgain() {
         var requested = false
         rule.setContent {
