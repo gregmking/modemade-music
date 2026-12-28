@@ -637,6 +637,12 @@ class MusicViewModel @Inject constructor(
     }
     fun enqueueArtistLiked(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.LikedByArtist(id).kind, id, next) }
     fun moveQueue(from: Int, to: Int) = withPermission { connection.moveQueue(from, to) }
+    fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long = -1L) = withPermission {
+        connection.moveQueue(from, to, expectedId, queueRevision, expectedTargetId)
+    }
+    fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long = playbackState.value.queueRevision) = withPermission {
+        connection.removeQueueIndex(canonicalIndex, expectedId, queueRevision)
+    }
     fun playQueueIndex(index: Int) = withPermission { connection.playQueueIndex(index) }
     fun clearUpNext() = withPermission { connection.clearUpNext() }
     fun togglePlaying() = withPlaybackAccess { connection.togglePlaying() }
