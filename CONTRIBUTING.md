@@ -2,6 +2,8 @@
 
 ## Build and install
 
+Clone with submodules (`git clone --recurse-submodules https://github.com/gregmking/modemade-music.git`) or initialize an existing checkout with `git submodule update --init --recursive`. The UI commit is pinned by the Git tree; do not fetch a mutable branch as part of the build.
+
 Use Android Studio with Android SDK 37.2 installed (the Gradle Android plugin may download the required SDK), JDK 21 and the checked-in Gradle wrapper. The app runs on Android 13+ and targets Java 17 bytecode. See `gradle/libs.versions.toml` and `app/build.gradle.kts` for the authoritative versions.
 
 ```sh
@@ -20,15 +22,16 @@ On Windows, use `gradlew.bat` (PowerShell: `.\gradlew.bat`). In Android Studio s
 
 The two debug flavors install side by side and have separate storage; neither replaces Refrain. Both future signed release flavors use the same application ID and will need the same signing key, compatible version codes and compatible database schema to switch styles in place. Release keystores and credentials are deliberately not configured yet. Do not generate, copy or commit any production keys in foundation work.
 
-The two flavors currently render the same neutral placeholder, with a variant label for testing. Reusable components and the actual design implementations will come from Modemade UI after its API is ready.
+Both flavors use the pinned shared UI library. The same common app state is rendered by its compile-time selected skin.
 
 ## Test
 
 ```sh
 ./gradlew :app:lintMaterialRelease :app:lintNothingRelease :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest :app:assembleMaterialDebug :app:assembleNothingDebug :app:assembleMaterialRelease :app:assembleNothingRelease :app:bundleMaterialRelease :app:bundleNothingRelease --console=plain
+./gradlew :app:checkSkinIsolation --no-configuration-cache --console=plain
 ```
 
-CI uses the same checks, validates the wrapper and all four packaged APK variant application IDs using `python3 tools/verify-apk-identities.py`, and keeps failure reports. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources. Do not treat a successful unsigned build or unit test as physical-device playback validation.
+CI uses the same checks, validates the wrapper and all four packaged APK variant application IDs using `python3 tools/verify-apk-identities.py`, checks actual packaged manifests and playback permissions, exact skin-specific licenses in each APK, verifies runtime graph isolation and tracked Room schemas, and keeps failure reports, test results, host renders when produced and successful debug APK artifacts. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources. Do not treat a successful unsigned build or unit test as physical-device playback validation.
 
 ## Changes
 

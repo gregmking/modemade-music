@@ -18,6 +18,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Check pinned shared library
+        run: test "$(git -C modemade-ui rev-parse HEAD)" = "$(git rev-parse HEAD:modemade-ui)"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -33,8 +38,64 @@ jobs:
           :app:assembleMaterialRelease :app:assembleNothingRelease
           :app:bundleMaterialRelease :app:bundleNothingRelease
           --console=plain
+      - name: Verify tracked Room schemas match generated schema
+        run: |
+          git diff --exit-code -- app/schemas
+          test -z "$(git ls-files --others --exclude-standard app/schemas)"
+      - name: Verify resolved skin isolation
+        run: ./gradlew :app:checkSkinIsolation --no-configuration-cache --console=plain
       - name: Check all packaged APK identities
         run: python3 tools/verify-apk-identities.py
+      - name: Verify exact skin notices and absence of opposite skin
+        run: python3 tools/verify-skin-notices.py
+      - name: Verify actual Music render coverage in both flavors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          root = Path("app/build/music-renders")
+          expected = ("albums-light", "album-detail-light", "player-playing-light", "player-paused-light",
+                      "albums-expanded-dark", "album-detail-expanded-dark", "player-expanded-dark",
+                      "albums-large-text", "player-large-text", "controls-large-text", "permission-light", "notification-player")
+          for skin in ("material", "nothing"):
+              for screen in expected:
+                  path = root / f"{skin}-{screen}.png"
+                  data = path.read_bytes()
+                  assert len(data) > 1000 and data[:8] == b"\x89PNG\r\n\x1a\n", f"Invalid capture: {path}"
+                  width, height = struct.unpack(">II", data[16:24])
+                  assert width > 0 and height > 0, f"Empty capture: {path}"
+                  print(f"{path.name}: {width}x{height}, {len(data)} bytes")
+          PY
+      - name: Keep Material debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: modemade-music-material-debug
+          path: app/build/outputs/apk/material/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Keep Nothing debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: modemade-music-nothing-debug
+          path: app/build/outputs/apk/nothing/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Keep actual host-rendered Music screens
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: modemade-music-renders
+          path: app/build/music-renders/*.png
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Keep test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: app/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Keep reports
         if: failure()
         uses: actions/upload-artifact@v7

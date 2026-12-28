@@ -2,7 +2,7 @@
 
 An experimental open-source Android local music player, built to use different design languages without changing how music is indexed or played.
 
-**Status: foundation only.** The current app launches a neutral placeholder in two build flavors. It does not yet read or play audio, implement either design language, or replace [Refrain](https://github.com/gregmking/Refrain). No production releases are available.
+**Status: Experimental local-playback vertical slice.** The local library, permission/folder setup, real Media3 playback session, and Music/Now Playing screens are implemented in both visual flavors. This remains an experimental subset of [Refrain](https://github.com/gregmking/Refrain), not full feature parity, and no production releases are available. Physical-device playback and accessibility checks remain outstanding.
 
 ## Direction
 
@@ -16,6 +16,7 @@ An experimental open-source Android local music player, built to use different d
 Android 13 or newer (API 33+) is required. Use JDK 21 to run Gradle (the app targets JVM 17) and the checked-in wrapper.
 
 ```sh
+git submodule update --init --recursive
 ./gradlew :app:assembleMaterialDebug :app:assembleNothingDebug
 ```
 
@@ -23,4 +24,4 @@ For installation, testing, and the application-ID contract, see [CONTRIBUTING.md
 
 ## License and attribution
 
-MIT: see [LICENSE](LICENSE). Gradle wrapper distribution files are licensed by their upstream project; see [third-party notices](NOTICE.md). No original Refrain backend or design code has been ported in this foundation change.
+MIT: see [LICENSE](LICENSE). Gradle wrapper distribution files are licensed by their upstream project; see [third-party notices](NOTICE.md). Reused MIT source and licensed shared UI assets are recorded in [NOTICE.md](NOTICE.md) and the [backend port notes](docs/backend-port.md).

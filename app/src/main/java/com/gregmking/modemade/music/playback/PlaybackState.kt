@@ -1,0 +1,38 @@
+package com.gregmking.modemade.music.playback
+
+/** Skin-independent presentation values. Queue indices are canonical; playOrder is the presentation order. */
+data class PlaybackTrack(
+    val id: Long,
+    val uri: String?,
+    val title: String,
+    val artist: String,
+    val album: String?,
+    val durationMs: Long,
+    val artworkUri: String? = null,
+)
+
+enum class RepeatMode { Off, All, One }
+
+data class PlaybackState(
+    val connected: Boolean = false,
+    val queue: List<PlaybackTrack> = emptyList(),
+    val playOrder: List<Int> = emptyList(),
+    val currentIndex: Int = -1,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val playing: Boolean = false,
+    val playWhenReady: Boolean = false,
+    val buffering: Boolean = false,
+    val shuffle: Boolean = false,
+    val repeat: RepeatMode = RepeatMode.Off,
+    val canPrevious: Boolean = false,
+    val canNext: Boolean = false,
+    val contextLabel: String? = null,
+    val error: String? = null,
+    /** Identity of the active media occurrence; never changes on position ticks. */
+    val interactionRevision: Long = 0L,
+    /** True when the service's next toggle pauses, including buffering but not ended replay. */
+    val showPause: Boolean = playWhenReady,
+) {
+    val current: PlaybackTrack? get() = queue.getOrNull(currentIndex)
+}
