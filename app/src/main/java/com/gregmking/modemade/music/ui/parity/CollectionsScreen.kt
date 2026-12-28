@@ -400,7 +400,7 @@ private fun LazyListScope.collectionRows(tracks: List<MusicTrackUi>, library: Mu
 }
 
 @Composable
-private fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiState, playback: PlaybackState, basic: MusicActions,
+internal fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiState, playback: PlaybackState, basic: MusicActions,
     index: Int,count: Int, play: ()->Unit, more: ()->Unit, interactionKey: Any, edit: UiSlot? = null, enableSwipes: Boolean = true) {
     val current = playback.current?.id == track.id
     val liked = track.id in library.likedIds
