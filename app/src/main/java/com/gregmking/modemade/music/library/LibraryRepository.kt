@@ -18,6 +18,7 @@ import com.gregmking.modemade.music.library.db.LibraryStats
 import com.gregmking.modemade.music.library.db.MusicDatabase
 import com.gregmking.modemade.music.library.db.SearchQuery
 import com.gregmking.modemade.music.library.db.SongEntity
+import com.gregmking.modemade.music.library.db.SongDetailOrder
 import com.gregmking.modemade.music.library.model.TagNormalizer
 import com.gregmking.modemade.music.library.scan.ArtworkStore
 import com.gregmking.modemade.music.library.scan.LibraryScanner
@@ -75,6 +76,7 @@ class LibraryRepository @Inject constructor(
      * opening one of them filters a list already in memory instead of reading the table again.
      */
     val songs: Flow<List<SongEntity>> = db.songs().observeAll().shareIn(scope, SharingStarted.Eagerly, replay = 1)
+    val detailOrder: Flow<List<SongDetailOrder>> = db.songs().observeDetailOrder()
     val rawGenres: Flow<List<String>> = db.songs().observeGenres()
     val songsWithGenre: Flow<List<SongEntity>> = songs.map { all -> all.filter { !it.genre.isNullOrEmpty() } }
     val stats: Flow<LibraryStats> = db.songs().observeLibraryStats()

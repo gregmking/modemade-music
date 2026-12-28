@@ -1,16 +1,10 @@
 package com.gregmking.modemade.music.presentation
 
 import com.gregmking.modemade.music.library.ListeningSummary
-import com.gregmking.modemade.music.library.SmartList
 import com.gregmking.modemade.music.library.StatsPeriod
 import com.gregmking.modemade.music.library.db.LibraryStats
 import com.gregmking.modemade.music.library.db.PlaylistTrack
 import com.gregmking.modemade.music.settings.ThemeMode
-
-data class MusicPlaylistSummaryUi(
-    val id: Long, val name: String, val trackCount: Int, val artworkPath: String?,
-    val smart: SmartList? = null,
-)
 
 /** Stored positions, not displayed indexes; duplicate songs retain separate editable slots. */
 data class MusicPlaylistEntryUi(val position: Int, val track: MusicTrackUi)
@@ -24,7 +18,6 @@ data class MusicPlaylistDetailUiState(
     val editing: Boolean = false,
 )
 
-data class MusicGenreUi(val id: Long, val name: String, val trackCount: Int, val artworkPath: String?)
 data class MusicGenreDetailUiState(val id: Long, val name: String, val tracks: List<MusicTrackUi>)
 data class MusicFolderEntryUi(val path: String, val name: String, val trackCount: Int, val artworkPath: String?)
 data class MusicFolderDetailUiState(
@@ -36,18 +29,6 @@ data class MusicCollectionsUiState(
     val genres: List<MusicGenreUi> = emptyList(),
     val rootFolder: String = "",
 )
-
-data class MusicSearchUiState(
-    val query: String = "",
-    val loading: Boolean = false,
-    val artists: List<MusicArtistUi> = emptyList(),
-    val albums: List<MusicAlbumUi> = emptyList(),
-    val tracks: List<MusicTrackUi> = emptyList(),
-    val genres: List<MusicGenreUi> = emptyList(),
-    val playlists: List<MusicPlaylistSummaryUi> = emptyList(),
-) {
-    val isEmpty get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty() && genres.isEmpty() && playlists.isEmpty()
-}
 
 data class MusicStatisticsUiState(
     val period: StatsPeriod = StatsPeriod.Week,
