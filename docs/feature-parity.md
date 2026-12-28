@@ -14,7 +14,7 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 ## Follow-on parity candidate (source implementation; integrated and physical-device validation tracked separately)
 
 - [x] Library search, genres/folders, sort options, permission/onboarding and storage edge-case handling.
-- [x] Likes, playlists, multi-select search, queue insertion/reorder, Recent tracks, swipes and volume-aware M3U import/export; reject ambiguous or nonmatching paths.
+- [x] Likes, playlists, multi-select search, queue insertion/reorder, saving the queue as a playlist, Recent tracks, swipes and volume-aware M3U import/export; reject ambiguous or nonmatching paths.
 - [x] Listening history, stats, yearly Recap and explicit share; no off-device telemetry. Recap intentionally presents the source data categories in six skin-aware cards rather than duplicating every original story step.
 - [x] Portable backup/restore (songs missing, moved, duplicated, changed duration, unresolved references, idempotent re-import) and database migration tests; never wipe user-owned data for a schema change.
 - [x] Album artwork and optional online lyrics lookup (embedded preference, conservative identity matching and verified cache behavior); explicit privacy controls.

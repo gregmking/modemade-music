@@ -188,12 +188,10 @@ internal fun MusicQueuePanel(playback: PlaybackState, library: MusicLibraryUiSta
                         onClick = if (playback.connected) ({ actions.playQueueIndex(row.canonicalIndex) }) else null,
                         supportingContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                PlatformMusicIcon(UiSymbol.Previous, stringResource(R.string.ui_music_move_up),
-                                    enabled = playback.connected && index > 0) {
+                                MusicMoveButton(up = true, enabled = playback.connected && index > 0) {
                                     if (index > 0) actions.moveQueue(row.displayIndex, rows[index - 1].displayIndex)
                                 }
-                                PlatformMusicIcon(UiSymbol.Next, stringResource(R.string.ui_music_move_down),
-                                    enabled = playback.connected && index < rows.lastIndex) {
+                                MusicMoveButton(up = false, enabled = playback.connected && index < rows.lastIndex) {
                                     if (index < rows.lastIndex) actions.moveQueue(row.displayIndex, rows[index + 1].displayIndex)
                                 }
                             }

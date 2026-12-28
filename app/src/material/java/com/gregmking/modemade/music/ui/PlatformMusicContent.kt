@@ -45,11 +45,12 @@ internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: Playba
 }
 
 @Composable
-internal fun PlatformMusicIcon(symbol: UiSymbol, label: String, enabled: Boolean = true, selected: Boolean? = null, onClick: () -> Unit) {
+internal fun PlatformMusicIcon(symbol: UiSymbol, label: String, enabled: Boolean = true, selected: Boolean? = null,
+    symbolModifier: Modifier = Modifier, onClick: () -> Unit) {
     if (selected == null) IconButton(onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-        AppSymbol(symbol, label)
+        AppSymbol(symbol, label, symbolModifier)
     } else IconToggleButton(checked = selected, onCheckedChange = { onClick() }, enabled = enabled,
-        shapes = IconButtonDefaults.toggleableShapes()) { AppSymbol(symbol, label) }
+        shapes = IconButtonDefaults.toggleableShapes()) { AppSymbol(symbol, label, symbolModifier) }
 }
 
 @Composable

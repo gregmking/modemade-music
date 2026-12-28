@@ -31,6 +31,17 @@ internal fun transportCommands(): Player.Commands =
         .remove(Player.COMMAND_SET_PLAYLIST_METADATA)
         .build()
 
+/**
+ * Media3 advertises to the whole system what its own notification controller may do, and voice
+ * requests ("play ...") are only advertised when it may set an item. It never does so itself, and
+ * PlaybackService.onSetMediaItems still refuses everyone but a verified car.
+ */
+internal fun playerCommands(car: Boolean, notificationHost: Boolean): Player.Commands =
+    transportCommands().buildUpon()
+        .addIf(Player.COMMAND_SET_MEDIA_ITEM, car || notificationHost)
+        .addIf(Player.COMMAND_CHANGE_MEDIA_ITEMS, car)
+        .build()
+
 internal val presentationCommands = setOf(Commands.TOGGLE_LIKE, Commands.TOGGLE_SHUFFLE, Commands.CYCLE_REPEAT)
 internal fun mayUsePresentation(own: Boolean, verifiedCar: Boolean, trusted: Boolean, notificationHost: Boolean): Boolean =
     own || verifiedCar || (trusted && notificationHost)
@@ -48,8 +59,7 @@ internal fun connectionResult(context: Context, session: MediaSession, controlle
     if (own) Commands.all.forEach { commands.add(SessionCommand(it, Bundle.EMPTY)) }
     else if (controller.mayUsePresentation(context, session)) presentationCommands.forEach { commands.add(SessionCommand(it, Bundle.EMPTY)) }
     return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-        .setAvailablePlayerCommands(if (car) transportCommands().buildUpon().add(Player.COMMAND_SET_MEDIA_ITEM)
-            .add(Player.COMMAND_CHANGE_MEDIA_ITEMS).build() else transportCommands())
+        .setAvailablePlayerCommands(playerCommands(car, session.isMediaNotificationController(controller)))
         .setAvailableSessionCommands(commands.build())
         .build()
 }
