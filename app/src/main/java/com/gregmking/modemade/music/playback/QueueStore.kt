@@ -8,6 +8,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import androidx.annotation.VisibleForTesting
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,13 +24,21 @@ internal data class SavedPlayback(
 
 /**
  * One atomic private snapshot keeps the queue, position and mode in the same revision. Only
- * authoritative library IDs (not URIs or arbitrary files) are persisted. Read/write off main.
+ * authoritative library IDs (not URIs or arbitrary files) are persisted. Publishing is cheap on
+ * main; atomic disk I/O is serialized at process scope, not tied to a service incarnation.
  */
 @Singleton
 class QueueStore @Inject constructor(@ApplicationContext context: Context) {
     private val file = AtomicFile(File(context.filesDir, "playback-session.json"))
+    private val writer = Executors.newSingleThreadExecutor { task -> Thread(task, "music-queue-writes").apply { isDaemon = true } }
+    private val ordered = OrderedPlaybackSnapshots(writer, ::write, ::read)
 
-    @Synchronized internal fun save(snapshot: SavedPlayback?) {
+    internal fun save(snapshot: SavedPlayback?) = ordered.save(snapshot)
+    internal fun load(): SavedPlayback? = ordered.load()
+
+    @VisibleForTesting internal fun awaitWrites() { writer.submit {}.get() }
+
+    @Synchronized private fun write(snapshot: SavedPlayback?) {
         if (snapshot == null) { file.delete(); return }
         var stream: java.io.FileOutputStream? = null
         try {
@@ -42,7 +53,7 @@ class QueueStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    @Synchronized internal fun load(): SavedPlayback? = try {
+    @Synchronized private fun read(): SavedPlayback? = try {
         file.openRead().use { input ->
             val bytes = input.readNBytes(MAX_BYTES + 1)
             if (bytes.size > MAX_BYTES) null else decode(bytes.toString(Charsets.UTF_8))
@@ -91,5 +102,39 @@ class QueueStore @Inject constructor(@ApplicationContext context: Context) {
             SavedPlayback(SavedQueue(ids, parseOrder(obj.optString("order"), ids.size)), context, id, index,
                 obj.getLong("positionMs").coerceAtLeast(0), shuffle, repeat)
         } catch (_: Exception) { null } }
+    }
+}
+
+/**
+ * One process-owned publication point and a FIFO writer. A replacement service sees the latest
+ * submitted snapshot immediately, including a deliberate clear, even if disk I/O is still
+ * blocked. Once a publication exists, an older on-disk read never replaces it.
+ */
+internal class OrderedPlaybackSnapshots(
+    private val writer: Executor,
+    private val write: (SavedPlayback?) -> Unit,
+    private val read: () -> SavedPlayback?,
+) {
+    private data class Published(val snapshot: SavedPlayback?)
+    private val lock = Any()
+    private var latest: Published? = null
+
+    fun save(snapshot: SavedPlayback?) {
+        val immutable = snapshot?.copy(queue = SavedQueue(snapshot.queue.songIds.toList(),
+            snapshot.queue.shuffleOrder?.copyOf()))
+        synchronized(lock) {
+            latest = Published(immutable)
+            writer.execute { write(immutable) }
+        }
+    }
+
+    fun load(): SavedPlayback? {
+        synchronized(lock) { latest?.let { return it.snapshot } }
+        val stored = read()
+        return synchronized(lock) {
+            val published = latest
+            if (published != null) published.snapshot
+            else stored.also { latest = Published(it) }
+        }
     }
 }

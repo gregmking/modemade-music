@@ -52,7 +52,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.concurrent.Executors
 import javax.inject.Inject
 import kotlin.random.Random
 
@@ -73,7 +72,6 @@ class PlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val persistence = Executors.newSingleThreadExecutor()
     private val enqueueLock = Mutex()
     private var pendingPlay: CompletableDeferred<Unit>? = null
     private var generation = 0L
@@ -161,8 +159,6 @@ class PlaybackService : MediaSessionService() {
         session = null
         player.release()
         scope.cancel()
-        // The final immutable snapshot is queued behind previous writes, not canceled with the player.
-        persistence.shutdown()
         super.onDestroy()
     }
 
@@ -186,9 +182,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun persistNow() {
-        if (!touched || persistence.isShutdown) return
-        val value = snapshot()
-        persistence.execute { store.save(value) }
+        if (!touched) return
+        // QueueStore belongs to the process; a replacement service sees this submission before disk I/O.
+        store.save(snapshot())
     }
 
     private fun saveSoon() {
