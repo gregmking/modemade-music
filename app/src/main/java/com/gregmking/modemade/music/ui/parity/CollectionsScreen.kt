@@ -283,8 +283,8 @@ internal fun MusicPlaylistDetailScreen(
                                             dragBase = null; dragSlots = null; haptics(UiHaptic.Confirm)
                                         }),
                                     contentAlignment = Alignment.Center) { MusicDragGlyph() }
-                                PlatformMusicIcon(UiSymbol.Previous,stringResource(R.string.ui_music_move_up),enabled = !locked && !dragging && index > 0) { move(index,index-1) }
-                                PlatformMusicIcon(UiSymbol.Next,stringResource(R.string.ui_music_move_down),enabled = !locked && !dragging && index < rows.lastIndex) { move(index,index+1) }
+                                MusicMoveButton(up = true, enabled = !locked && !dragging && index > 0) { move(index,index-1) }
+                                MusicMoveButton(up = false, enabled = !locked && !dragging && index < rows.lastIndex) { move(index,index+1) }
                                 PlatformMusicIcon(UiSymbol.Close,stringResource(R.string.ui_parity_remove_from_playlist),enabled = !locked && !dragging) { remove(index) }
                             }
                         }, enableSwipes = !lifted && !dragging && !locked)

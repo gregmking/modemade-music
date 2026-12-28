@@ -368,7 +368,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
         AppArtworkTheme(track?.seedArgb?.let { Color(it) }) {
             PlatformMusicPlayer(library, playback, actions, nav, playbackPosition)
             if (nav.queueOpen && current.isExternal.not()) {
-                if (parity != null) MusicParityQueuePanel(playback,library,actions,parity.actions) { nav.queueOpen = false }
+                if (parity != null) MusicParityQueuePanel(playback,library,actions,parity.actions,parity.onMessage) { nav.queueOpen = false }
                 else MusicQueuePanel(playback,library,actions) { nav.queueOpen = false }
             }
         }

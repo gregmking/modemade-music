@@ -36,7 +36,8 @@ internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: Playba
 }
 
 @Composable
-internal fun PlatformMusicIcon(symbol: UiSymbol, label: String, enabled: Boolean = true, selected: Boolean? = null, onClick: () -> Unit) {
+internal fun PlatformMusicIcon(symbol: UiSymbol, label: String, enabled: Boolean = true, selected: Boolean? = null,
+    symbolModifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = Modemade.tokens.colors
     val haptic = rememberUiHaptics()
     val feedback = { haptic(UiHaptic.Select); onClick() }
@@ -46,7 +47,7 @@ internal fun PlatformMusicIcon(symbol: UiSymbol, label: String, enabled: Boolean
     Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.38f).clip(CircleShape)
         .background(if (selected == true) colors.raised else colors.surface)
         .semantics { contentDescription = label }.then(modifier), contentAlignment = Alignment.Center) {
-        AppSymbol(symbol, modifier = Modifier.size(22.dp))
+        AppSymbol(symbol, modifier = symbolModifier.size(22.dp))
         if (selected == true) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(6.dp).clip(CircleShape).background(colors.accent))
     }
 }

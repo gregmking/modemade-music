@@ -9,9 +9,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
@@ -23,12 +25,17 @@ import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+/** The whole queue as it plays, repeats included, without files opened from outside the library. */
+internal fun savableQueueIds(playback: PlaybackState): List<Long> =
+    playback.playOrder.mapNotNull(playback.queue::getOrNull).filter { !it.isExternal }.map { it.id }
+
 /** The queue UI holds only a drag projection; the Media3 service owns its real canonical queue. */
 @Composable
 internal fun MusicParityQueuePanel(
     playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicParityActions,
-    close: ()->Unit,
+    onMessage: (String)->Unit, close: ()->Unit,
 ) {
+    val resources = LocalResources.current
     val current = playback.current ?: return
     val occurrence = playback.interactionKey()
     val server = remember(playback.playOrder,playback.currentIndex,playback.queue) {
@@ -86,6 +93,20 @@ internal fun MusicParityQueuePanel(
         }
         rows = latestServer
     }
+    val saveable = remember(playback.queue,playback.playOrder) { savableQueueIds(playback) }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    // Taken when asked: the queue may move on while a name is typed.
+    var savedIds by rememberSaveable { mutableStateOf(longArrayOf()) }
+    if (naming) {
+        MusicNameDialog(stringResource(R.string.ui_parity_queue_save),"",stringResource(R.string.ui_parity_save),{ naming = false }) { name ->
+            naming = false
+            actions.createPlaylist(name,savedIds.toList()) { id ->
+                onMessage(resources.getString(if (id == null) R.string.ui_parity_operation_failed else R.string.ui_parity_playlist_created))
+            }
+            close()
+        }
+        return
+    }
     MusicModalPanel(stringResource(R.string.ui_music_queue),close) {
         AppListRow(current.title,subtitle = current.artist,
             artwork = { MusicArtwork(byId[current.id]?.artworkPath ?: localArtworkPath(current.artworkUri),Modifier.fillMaxSize()) },
@@ -118,12 +139,12 @@ internal fun MusicParityQueuePanel(
                                         dragging = true; haptics(UiHaptic.Select)
                                     },
                                     onDragStopped = { commitDrag(); haptics(UiHaptic.Confirm) }),contentAlignment = Alignment.Center) { MusicDragGlyph() }
-                                PlatformMusicIcon(UiSymbol.Previous,stringResource(R.string.ui_music_move_up),enabled = actionEnabled && index>0) {
+                                MusicMoveButton(up = true, enabled = actionEnabled && index>0) {
                                     val target = rows[index-1]
                                     actions.moveQueue(row.displayIndex,target.displayIndex,entry.id,playback.queueRevision,
                                         playback.queue.getOrNull(target.canonicalIndex)?.id ?: -1L)
                                 }
-                                PlatformMusicIcon(UiSymbol.Next,stringResource(R.string.ui_music_move_down),enabled = actionEnabled && index<rows.lastIndex) {
+                                MusicMoveButton(up = false, enabled = actionEnabled && index<rows.lastIndex) {
                                     val target = rows[index+1]
                                     actions.moveQueue(row.displayIndex,target.displayIndex,entry.id,playback.queueRevision,
                                         playback.queue.getOrNull(target.canonicalIndex)?.id ?: -1L)
@@ -135,7 +156,12 @@ internal fun MusicParityQueuePanel(
                 }
             }
         }
-        if (rows.isNotEmpty()) AppButton(stringResource(R.string.ui_music_clear_queue),basic::clearUpNext,
-            kind = ButtonKind.Text,enabled = playback.connected && !busy && !dragging)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (saveable.isNotEmpty()) AppButton(stringResource(R.string.ui_parity_queue_save),
+                { savedIds = saveable.toLongArray(); naming = true },
+                kind = ButtonKind.Text,enabled = !busy && !dragging)
+            if (rows.isNotEmpty()) AppButton(stringResource(R.string.ui_music_clear_queue),basic::clearUpNext,
+                kind = ButtonKind.Text,enabled = playback.connected && !busy && !dragging)
+        }
     }
 }

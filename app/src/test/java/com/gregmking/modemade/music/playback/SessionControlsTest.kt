@@ -27,6 +27,16 @@ class SessionControlsTest {
         assertTrue(commands.contains(Player.COMMAND_GET_METADATA))
     }
 
+    @Test fun voiceRequestsAreAdvertisedWithoutLettingOthersEditTheQueue() {
+        val notification = playerCommands(car = false, notificationHost = true)
+        assertTrue(notification.contains(Player.COMMAND_SET_MEDIA_ITEM))
+        assertFalse(notification.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
+        val car = playerCommands(car = true, notificationHost = false)
+        assertTrue(car.contains(Player.COMMAND_SET_MEDIA_ITEM))
+        assertTrue(car.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
+        assertEquals(transportCommands(), playerCommands(car = false, notificationHost = false))
+    }
+
     @Test fun onlyOwnVerifiedCarOrActualTrustedNotificationHostGetsPresentationCommands() {
         assertTrue(mayUsePresentation(true, false, false, false))
         assertTrue(mayUsePresentation(false, true, false, false))

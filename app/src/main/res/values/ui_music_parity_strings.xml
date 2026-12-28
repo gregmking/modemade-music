@@ -58,6 +58,7 @@
     </plurals>
     <string name="ui_parity_no_playlists">Create a playlist to keep your favorites together.</string>
     <string name="ui_parity_create">Create</string>
+    <string name="ui_parity_queue_save">Save as playlist</string>
     <string name="ui_parity_operation_failed">Could not complete the change</string>
     <string name="ui_parity_exported">Playlist exported</string>
     <string name="ui_parity_export_failed">Could not export playlist</string>
