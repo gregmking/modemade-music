@@ -124,4 +124,15 @@ class M3uTest {
             ),
         )
     }
+
+    @Test fun boundsEntriesWithoutDroppingDuplicatesAndRejectsLongLines() {
+        assertEquals(listOf("a", "a"), M3u.entries("#comment\na\na", 2, 8))
+        org.junit.Assert.assertTrue(runCatching { M3u.entries("a\na\na", 2, 8) }.isFailure)
+        org.junit.Assert.assertTrue(runCatching { M3u.entries("long", 2, 3) }.isFailure)
+        val out = StringBuilder()
+        M3u.writeTo(out, library.take(2), { M3u.PRIMARY_ROOT }, 2, 200)
+        assertEquals(2, M3u.entries(out.toString(), 2, 200).size)
+        org.junit.Assert.assertTrue(runCatching { M3u.writeTo(StringBuilder(), library, { M3u.PRIMARY_ROOT }, 2, 200) }.isFailure)
+        org.junit.Assert.assertTrue(runCatching { M3u.writeTo(StringBuilder(), library.take(1), { M3u.PRIMARY_ROOT }, 2, 10) }.isFailure)
+    }
 }

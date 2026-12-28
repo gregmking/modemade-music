@@ -48,4 +48,14 @@ class SongResolverTest {
         assertEquals(1999, SongResolver.resolve(RawTags(), RawTags(year = "1999"), "a.mp3", "Music/X (1990)/").year)
         assertEquals(1990, SongResolver.resolve(RawTags(), RawTags(), "a.mp3", "Music/X (1990)/").year)
     }
+
+    @Test fun hugeFileTagsFallBackWithoutTruncatingIdentity() {
+        val huge = "x".repeat(SongResolver.MAX_LABEL_CHARS + 1)
+        val tags = SongResolver.resolve(RawTags(title = huge, artist = huge, albumArtist = huge), RawTags(title = "Écoute", artist = "東京"),
+            "Track.flac", "Music/Album/")
+        assertEquals("Écoute", tags.title)
+        assertEquals("東京", tags.artist)
+        assertEquals("Album", tags.album)
+        assertNull(tags.albumArtistTag)
+    }
 }

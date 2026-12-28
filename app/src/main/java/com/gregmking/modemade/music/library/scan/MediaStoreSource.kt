@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import java.io.IOException
 import com.gregmking.modemade.music.library.model.RawTags
+import com.gregmking.modemade.music.library.model.SongResolver
 import javax.inject.Inject
 
 /** One audio file as MediaStore sees it. */
@@ -25,6 +26,7 @@ data class AudioRow(
 )
 
 class MediaStoreSource @Inject constructor(private val resolver: ContentResolver) {
+    private val validVolume = Regex("[A-Za-z0-9_-]+")
 
     val collection: Uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
@@ -63,21 +65,27 @@ class MediaStoreSource @Inject constructor(private val resolver: ContentResolver
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val volume = if (volumeIdx >= 0 && !c.isNull(volumeIdx)) c.getString(volumeIdx)?.takeIf { it.isNotBlank() } else null
+                val path = s(1) ?: ""
+                val name = s(2) ?: ""
+                // Physical identity must remain exact; never truncate a URI/path to fit storage.
+                if (path.length.toLong() + name.length > SongResolver.MAX_PATH_CHARS ||
+                    name.length > SongResolver.MAX_LABEL_CHARS ||
+                    (volume != null && (volume.length > 128 || !volume.matches(validVolume)))) continue
                 val base = if (volume != null) volumeBases.getOrPut(volume) { MediaStore.Audio.Media.getContentUri(volume) } else collection
                 rows += AudioRow(
                     id = id,
                     uri = ContentUris.withAppendedId(base, id),
-                    relativePath = s(1) ?: "",
-                    fileName = s(2) ?: "",
+                    relativePath = path,
+                    fileName = name,
                     size = c.getLong(3),
                     dateModified = c.getLong(4),
                     dateAdded = c.getLong(14),
-                    genre = s(15),
-                    durationMs = c.getLong(5),
-                    mime = s(6),
+                    genre = SongResolver.boundedRaw(s(15)),
+                    durationMs = c.getLong(5).takeIf { it in 0..31_622_400_000L } ?: 0L,
+                    mime = s(6)?.takeIf { it.length <= 512 },
                     storeTags = RawTags(
-                        title = s(7), artist = s(8), album = s(9), albumArtist = s(10),
-                        track = s(11), disc = s(12), year = s(13),
+                        title = SongResolver.boundedRaw(s(7)), artist = SongResolver.boundedRaw(s(8)), album = SongResolver.boundedRaw(s(9)), albumArtist = SongResolver.boundedRaw(s(10)),
+                        track = SongResolver.boundedRaw(s(11)), disc = SongResolver.boundedRaw(s(12)), year = SongResolver.boundedRaw(s(13)),
                     ),
                 )
             }

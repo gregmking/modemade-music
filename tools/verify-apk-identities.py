@@ -33,9 +33,17 @@ def verify_manifest(apk, expected_id, version_code):
                 "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.WAKE_LOCK"}
     if not required <= permissions:
         raise SystemExit(f"{apk}: missing playback/library permissions {sorted(required - permissions)}")
-    prohibited = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"}
+    # Optional lyrics lookup uses both network permissions; consent is off by default
+    # and lives in per-device settings outside platform backup.
+    network = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"}
+    if not network <= permissions:
+        raise SystemExit(f"{apk}: missing opt-in lyrics permissions {sorted(network - permissions)}")
+    material = "material" in apk.name
+    if ("android.permission.VIBRATE" in permissions) != material:
+        raise SystemExit(f"{apk}: VIBRATE must be present only in the Material flavor")
+    prohibited = {"android.permission.READ_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE"}
     if prohibited & permissions:
-        raise SystemExit(f"{apk}: unexpected network permissions {sorted(prohibited & permissions)} in local-first Music slice")
+        raise SystemExit(f"{apk}: unexpected broad storage permissions {sorted(prohibited & permissions)}")
     print(f"{apk.name}: actual manifest ID={package.group(1)}, version={package.group(2)}, permissions={sorted(permissions)}")
     return package.group(3)
 seen = {}

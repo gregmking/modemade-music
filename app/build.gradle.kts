@@ -25,6 +25,7 @@ android {
         targetSdk = 37
         versionName = "0.1.0-dev"
         versionCode = 100
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     flavorDimensions += "skin"
@@ -56,6 +57,14 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Optional real emulator smoke, separate from the unsigned build gate.
+        managedDevices.localDevices {
+            create("modemadeSmokeApi34") {
+                device = "Pixel 6"
+                apiLevel = 34
+                systemImageSource = "aosp-atd"
+            }
+        }
     }
 
     buildFeatures {
@@ -114,6 +123,8 @@ dependencies {
     implementation(libs.androidx.media3.extractor)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+    implementation(libs.androidx.media3.inspector)
+    implementation(libs.reorderable)
     implementation(libs.material.color.utilities)
     // Only the chosen skin and its resources are linked into each app variant.
     implementation("com.gregmking.modemade:design-api")
@@ -131,6 +142,9 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }
 
 // Inspect the actually resolved runtime graph, not just the declared dependency list.

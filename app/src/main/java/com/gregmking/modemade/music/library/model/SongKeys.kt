@@ -1,6 +1,7 @@
 package com.gregmking.modemade.music.library.model
 
 import java.util.Locale
+import com.gregmking.modemade.music.library.db.SongEntity
 
 /**
  * Ways to recognise a song again when MediaStore gives it a new id (the file was copied back,
@@ -10,6 +11,46 @@ import java.util.Locale
  * storage without changing the Room schema. Old relative keys remain readable and unqualified.
  */
 object SongKeys {
+    internal const val IDENTITY_ONLY = "\u001Eidentity1:"
+    internal const val IDENTITY_EXACT = "\u001Eidentity2:"
+    internal data class PathlessIdentity(val names: List<String>, val durationMs: Long, val rounded: Boolean)
+
+    /** Pathless keys remain distinct from volume/folder-qualified song keys. */
+    internal fun identityNames(title: String, artist: String, album: String): List<String> =
+        listOf(title, artist, album).map(TagNormalizer::searchKey)
+
+    internal fun identityKey(title: String, artist: String, album: String, durationMs: Long?, rounded: Boolean = false): String {
+        val names = identityNames(title, artist, album)
+        if (names.all { it.isBlank() }) return ""
+        val duration = durationMs ?: 0L
+        return (if (rounded) IDENTITY_ONLY else IDENTITY_EXACT) +
+            (listOf("") + names + (if (rounded) duration / 1000 else duration).toString()).joinToString("\u001F")
+    }
+
+    internal fun identityFields(key: String): PathlessIdentity? {
+        val rounded = key.startsWith(IDENTITY_ONLY)
+        val prefix = if (rounded) IDENTITY_ONLY else IDENTITY_EXACT.takeIf { key.startsWith(it) } ?: return null
+        val parts = key.removePrefix(prefix).split('\u001F')
+        if (parts.size != 5 || parts[0].isNotEmpty() || parts.subList(1, 4).all { it.isBlank() }) return null
+        val raw = parts[4].toLongOrNull()?.takeIf { it in 0..(if (rounded) 31_622_400L else 31_622_400_000L) } ?: return null
+        return PathlessIdentity(parts.subList(1, 4), if (rounded) raw * 1000 else raw, rounded)
+    }
+
+    /** Same names and provably compatible recorded duration, for restoring or relinking. */
+    internal fun matchingVersion(candidates: List<SongEntity>, durationMs: Long?, rounded: Boolean = false): SongEntity? {
+        if (!rounded && (durationMs == null || durationMs <= 0)) return candidates.singleOrNull()
+        candidates.singleOrNull()?.takeIf { it.durationMs <= 0 }?.let { return it }
+        val center = durationMs ?: 0L
+        if (!rounded) return candidates.singleOrNull { it.durationMs > 0 && kotlin.math.abs(it.durationMs - center) <= 1_000L }
+        // v1 rounded to the nearest second. A candidate must match every plausible original
+        // duration, with no second candidate matching even one possible original duration.
+        val low = (center - 500L).coerceAtLeast(1L)
+        val high = center + 499L
+        val possible = candidates.filter { it.durationMs > 0 && it.durationMs in (low - 1_000L)..(high + 1_000L) }
+        if (center == 0L && candidates.size != 1) return null // could also mean unknown length
+        return possible.singleOrNull()?.takeIf { it.durationMs in (high - 1_000L)..(low + 1_000L) }
+    }
+
     private const val PREFIX = "\u001Evolume1:"
     private const val SEPARATOR = '\u001F'
     private val mediaUri = Regex("^content://media/([A-Za-z0-9_-]+)/audio/media/[0-9]+$")

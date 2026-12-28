@@ -79,6 +79,15 @@ class SettingsRepository @Inject constructor(
         store.edit { it[ALBUMS_GRID] = grid }
     }
 
+    /** Null keeps the skin's own wallpaper-color default; explicit choices are portable. */
+    val wallpaperColors: Flow<Boolean?> = store.data.map { it[WALLPAPER_COLORS] }.distinctUntilChanged()
+
+    suspend fun setWallpaperColors(enabled: Boolean?) {
+        store.edit { prefs ->
+            if (enabled == null) prefs.remove(WALLPAPER_COLORS) else prefs[WALLPAPER_COLORS] = enabled
+        }
+    }
+
     val themeMode: Flow<ThemeMode> = store.data.map { prefs ->
         prefs[THEME]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.System
     }.distinctUntilChanged()
@@ -101,11 +110,11 @@ class SettingsRepository @Inject constructor(
         store.edit { it[CROSSFADE] = seconds.coerceIn(0, MAX_CROSSFADE_SECONDS) }
     }
 
-    /** Lyrics lookups on LRCLIB. On by default; off keeps Refrain fully offline (embedded lyrics still show). */
-    val lyricsOnline: Flow<Boolean> = store.data.map { it[LYRICS_ONLINE] ?: true }.distinctUntilChanged()
+    /** Optional LRCLIB lookups. Consent belongs to this device, excluded from all backups. */
+    val lyricsOnline: Flow<Boolean> = device.data.map { it[LYRICS_ONLINE] ?: false }.distinctUntilChanged()
 
     suspend fun setLyricsOnline(on: Boolean) {
-        store.edit { it[LYRICS_ONLINE] = on }
+        device.edit { it[LYRICS_ONLINE] = on }
     }
 
     /** True once the first-run flow (welcome, folders, first scan) has finished. */
@@ -194,7 +203,7 @@ class SettingsRepository @Inject constructor(
          */
         fun deviceStateMigration(settings: DataStore<Preferences>) = object : DataMigration<Preferences> {
             override suspend fun shouldMigrate(currentData: Preferences) =
-                settings.data.first().asMap().keys.any { it in DEVICE_KEYS }
+                settings.data.first().asMap().keys.any { it in DEVICE_KEYS || it == LYRICS_ONLINE }
 
             override suspend fun migrate(currentData: Preferences): Preferences {
                 val old = settings.data.first().asMap()
@@ -205,11 +214,16 @@ class SettingsRepository @Inject constructor(
             }
 
             override suspend fun cleanUp() {
-                settings.edit { prefs -> DEVICE_KEYS.forEach { prefs.remove(it) } }
+                settings.edit { prefs ->
+                    DEVICE_KEYS.forEach { prefs.remove(it) }
+                    // Legacy/Android-restored consent in the backed-up store is not valid here.
+                    prefs.remove(LYRICS_ONLINE)
+                }
             }
         }
 
         private val THEME = stringPreferencesKey("theme")
+        private val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
         private val ONBOARDED = booleanPreferencesKey("onboarded")
         private val LAST_SYNCED = longPreferencesKey("last_synced_at")
         private val ALBUMS_GRID = booleanPreferencesKey("albums_grid")
@@ -229,7 +243,8 @@ class SettingsRepository @Inject constructor(
         private val PENDING_FOLDERS_OFF = stringSetPreferencesKey("pending_folders_off")
 
         /** What a backup file carries: every key of [store]. A new setting must be added here too. */
-        private val BOOLEAN_CHOICES = listOf(ALBUMS_GRID, NORMALIZE, LYRICS_ONLINE)
+        // A backup must never transfer consent to optional network lookups.
+        private val BOOLEAN_CHOICES = listOf(ALBUMS_GRID, NORMALIZE, WALLPAPER_COLORS)
         private val INT_CHOICES = listOf(REPEAT_MODE, CROSSFADE)
         private val STRING_CHOICES = listOf(THEME, ARTIST_SORT, ALBUM_SORT, SONG_SORT)
 

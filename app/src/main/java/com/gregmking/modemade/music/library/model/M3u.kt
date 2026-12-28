@@ -2,6 +2,7 @@ package com.gregmking.modemade.music.library.model
 
 import com.gregmking.modemade.music.library.db.SongEntity
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.util.Locale
 
 /**
@@ -12,10 +13,20 @@ import java.util.Locale
  */
 object M3u {
     /** The song entries, in order: everything but blank lines and #comments (#EXTM3U, #EXTINF). */
-    fun entries(text: String): List<String> = text.lineSequence()
-        .map { it.removePrefix("\uFEFF").trim() }
-        .filter { it.isNotEmpty() && !it.startsWith("#") }
-        .toList()
+    internal const val MAX_ENTRIES = 50_000
+    internal const val MAX_LINE_CHARS = 16_384
+
+    fun entries(text: String): List<String> = entries(text, MAX_ENTRIES, MAX_LINE_CHARS)
+
+    internal fun entries(text: String, maxEntries: Int, maxLineChars: Int): List<String> = buildList {
+        for (raw in text.lineSequence()) {
+            if (raw.length > maxLineChars) throw IOException("Playlist line exceeds limit")
+            val line = raw.removePrefix("\uFEFF").trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            if (size >= maxEntries) throw IOException("Playlist entry count exceeds limit")
+            add(line)
+        }
+    }
 
     /** Each entry's song id, or null for a missing or ambiguous match. */
     fun match(entries: List<String>, songs: List<SongEntity>): List<Long?> {
@@ -70,11 +81,24 @@ object M3u {
      * mounted at.
      */
     fun write(songs: List<SongEntity>, volumeRoot: (SongEntity) -> String = { PRIMARY_ROOT }): String = buildString {
+        writeTo(this, songs, volumeRoot)
+    }
+
+    fun writeTo(out: Appendable, songs: List<SongEntity>, volumeRoot: (SongEntity) -> String = { PRIMARY_ROOT }) =
+        writeTo(out, songs, volumeRoot, MAX_ENTRIES, MAX_LINE_CHARS)
+
+    internal fun writeTo(out: Appendable, songs: List<SongEntity>, volumeRoot: (SongEntity) -> String,
+        maxEntries: Int, maxLineChars: Int) = with(out) {
+        if (songs.size > maxEntries) throw IOException("Playlist entry count exceeds limit")
         append("#EXTM3U\n")
         for (s in songs) {
             val info = (if (s.artist.isBlank()) s.title else "${s.artist} - ${s.title}").replace('\n', ' ').replace('\r', ' ')
-            append("#EXTINF:").append((s.durationMs + 500) / 1000).append(',').append(info).append('\n')
-            append(mountedPath(s, volumeRoot(s))).append('\n')
+            val metadata = "#EXTINF:" + ((s.durationMs + 500) / 1000) + "," + info
+            val path = mountedPath(s, volumeRoot(s))
+            if (metadata.length > maxLineChars || path.length > maxLineChars || path.any { it == '\n' || it == '\r' })
+                throw IOException("Playlist line exceeds limit or cannot be represented")
+            append(metadata).append('\n')
+            append(path).append('\n')
         }
     }
 

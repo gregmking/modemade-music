@@ -8,16 +8,16 @@ Modemade Music, Modemade Podcasts and [Modemade UI](https://github.com/gregmking
 
 The app owns application composition, permissions, feature state/actions, Android lifecycle, library indexing and persistence, settings, and playback. The UI library owns semantic design tokens, reusable composable controls, and separate Material 3 Expressive and Nothing OS-inspired implementations. A design contract accepts display state and callbacks, not repositories, MediaStore cursors, Media3 players, or ViewModels owned by the app. Do not force distinct feature layouts into a universal abstraction; use narrowly scoped skin renderers only when the same feature requires meaningfully different layout.
 
-The shared UI integration pins public Modemade UI commit `5cdcb71957decd1ffe6c63483cf72ebbd7f288cf` via the `modemade-ui` Git submodule and Gradle composite build, with explicit module substitution for design-api, design-material and design-nothing. The app's common sources depend on the neutral API; each flavor has a flavor-only `SelectedSkin` and links only its implementation. Material-specific screen compositions and direct Material dependencies stay in Material flavor sources. The two debug packages never include the other renderer's resources. Do not add a floating branch dependency, private registry, empty submodule, or temporary copies. CI validates the actual runtime dependency graph and packaged notices.
+The shared UI integration pins public Modemade UI commit `01a38746fd60f1cd587634a726df07ca840526d7` via the `modemade-ui` Git submodule and Gradle composite build, with explicit module substitution for design-api, design-material and design-nothing. The app's common sources depend on the neutral API; each flavor has a flavor-only `SelectedSkin` and links only its implementation. Material-specific screen compositions and direct Material dependencies stay in Material flavor sources. The two debug packages never include the other renderer's resources. Do not add a floating branch dependency, private registry, empty submodule, or temporary copies. CI validates the actual runtime dependency graph and packaged notices.
 
 ## App build and state boundaries
 
 - The Gradle `skin` flavor dimension selects exactly one implementation at build time, without changing core logic.
-- Both production flavors use `com.gregmking.modemade.music`; test flavors use distinct IDs so both may be evaluated on one device. A future signed in-place flavor switch requires the same signer, compatible version and app data schema. A runtime selector is not in initial scope.
-- The fresh app has no path into the private data of Refrain. Any future migration must be user-initiated and explicitly implemented; keep backups user-owned and portable.
+- Both production flavors use `com.gregmking.modemade.music`; test flavors use distinct IDs so both may be evaluated on one device. A future signed in-place flavor switch requires the same signer, compatible version and app data schema. The design is selected by APK; there is no runtime skin selector.
+- The fresh app has no path into the private data of Refrain. Portable backup/import is user-initiated; no direct access to Refrain private storage or implicit migration.
 - Keep per-app domain and persistence separate from the shared UI package. A single Media3 playback service/session owns playback; one repository/database owns library state. Feature UI emits actions and renders observable state.
 - Retain the proven Refrain scanner, identity resolution, queue, storage and user-data invariants and regression coverage when porting. Confirm behavior against its pinned baseline rather than assuming a copy is correct.
-- Build dependency declarations use the known stable project baseline from Refrain v1.9.3; only dependencies actually used by the current foundation are declared. Add Room, Media3, Hilt or other dependencies as their features are brought over.
+- Build dependency declarations use the known stable project baseline from Refrain v1.9.3; dependencies are declared for implemented features and their tests, with no Material renderer dependence in Nothing.
 
 ## Design and licensing
 
@@ -28,6 +28,7 @@ The Nothing-inspired variant is an independent implementation, not officially af
 1. Scaffold, flavor configuration, project documentation and build gates.
 2. Shared UI contracts and a Material implementation, followed by the Nothing-inspired implementation and showcase.
 3. Music vertical slice: local media, library and Now Playing across both skins, with functioning track selection, queue and playback controls.
-4. Cross-app verification, independent review and visual/device testing before deciding whether to pursue full feature parity or prepare signed releases.
+4. Source-backed feature parity across both skins; independent reviews and host, build and emulator checks.
+5. Remaining physical-device, accessibility, upgrade and release signing/publishing validation before production publication.
 
-See [the parity checklist](docs/feature-parity.md) for intentionally deferred functionality.
+See [the parity checklist](docs/feature-parity.md) for source scope and validation still required.

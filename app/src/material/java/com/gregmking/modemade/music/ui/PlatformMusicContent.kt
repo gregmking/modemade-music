@@ -2,6 +2,11 @@
 
 package com.gregmking.modemade.music.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,9 +17,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import java.io.File
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -25,6 +36,8 @@ import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicSearchUiState
+import com.gregmking.modemade.music.ui.parity.LocalMusicParity
+import com.gregmking.modemade.music.ui.parity.MusicLyricsStage
 
 @Composable
 internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long, searchState: MusicSearchUiState) {
@@ -131,36 +144,68 @@ internal fun PlatformMusicMode(symbol: UiSymbol, active: Boolean) {
 
 @Composable
 internal fun PlatformMusicPlayer(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long) {
+    val parity = LocalMusicParity.current
+    val colors = MaterialTheme.colorScheme
+    val current = playback.current
+    val track = remember(current?.id,library.tracks) { library.tracks.firstOrNull { it.id == current?.id && current?.isExternal != true } }
+    val path = track?.largeArtworkPath ?: track?.artworkPath ?: localArtworkPath(current?.artworkUri)
     AppSurface(Modifier.fillMaxSize(), SurfaceTone.Page) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
+            if (parity != null) MaterialMusicAmbient(path,nav.lyricsOpen)
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val width = maxWidth
             val height = maxHeight
             val wide = width >= 600.dp && width > height
-            val compact = height < 650.dp || LocalDensity.current.fontScale >= 1.3f
-            val art: @Composable (Modifier) -> Unit = { m -> MusicPlayerArtwork(library, playback, m.shadow(16.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp))) }
+            val compact = height < (if (parity != null) 760.dp else 650.dp) || LocalDensity.current.fontScale >= 1.3f
+            val scale by animateFloatAsState(if (parity != null && !playback.playing) .94f else 1f,label="music-art-scale")
+            val art: @Composable (Modifier) -> Unit = { m ->
+                val frame = if (parity != null) m.graphicsLayer { scaleX=scale;scaleY=scale }
+                    .shadow(18.dp,RoundedCornerShape(22.dp),clip=false,ambientColor=colors.primary,spotColor=colors.primary).clip(RoundedCornerShape(22.dp))
+                    else m.shadow(16.dp,RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp))
+                MusicPlayerArtwork(library,playback,frame)
+            }
             if (wide) Row(Modifier.fillMaxSize().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    MusicPlayerTop(playback, nav)
+                    MusicPlayerTop(library,playback,nav)
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                        art(Modifier.size(minOf(maxWidth,maxHeight,440.dp)))
+                        if (nav.lyricsOpen && parity != null) MusicLyricsStage(playback,playbackPosition,actions,Modifier.fillMaxSize())
+                        else art(Modifier.size(minOf(maxWidth,maxHeight,440.dp)))
                     }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(8.dp)) { MusicPlayerControls(library, playback, actions, nav, playbackPosition) }
             } else if (compact) Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MusicPlayerTop(playback, nav)
-                art(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(1f))
+                MusicPlayerTop(library,playback,nav)
+                if (nav.lyricsOpen && parity != null) MusicLyricsStage(playback,playbackPosition,actions,Modifier.fillMaxWidth().height(300.dp))
+                else art(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(1f))
                 MusicPlayerControls(library, playback, actions, nav, playbackPosition)
             } else Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MusicPlayerTop(playback, nav)
+                MusicPlayerTop(library,playback,nav)
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                    art(Modifier.size(minOf(maxWidth,maxHeight,480.dp)))
+                    if (nav.lyricsOpen && parity != null) MusicLyricsStage(playback,playbackPosition,actions,Modifier.fillMaxSize())
+                    else art(Modifier.size(minOf(maxWidth,maxHeight,480.dp)))
                 }
                 MusicPlayerControls(library, playback, actions, nav, playbackPosition)
             }
         }
+        }
+    }
+}
+
+/** The approved expressive player uses the actual local cover as a blurred tonal field. */
+@Composable
+private fun MaterialMusicAmbient(artPath: String?, lyrics: Boolean) {
+    val surface = MaterialTheme.colorScheme.surfaceDim
+    Box(Modifier.fillMaxSize().background(surface)) {
+        AnimatedContent(artPath,modifier=Modifier.fillMaxSize(),transitionSpec={ fadeIn() togetherWith fadeOut() },label="music-ambient-cover") { path ->
+            if (!path.isNullOrBlank()) AsyncImage(
+                model=remember(path){ File(path) },contentDescription=null,contentScale=ContentScale.Crop,
+                modifier=Modifier.fillMaxSize().blur(78.dp).graphicsLayer { scaleX=1.25f;scaleY=1.25f })
+        }
+        // Match the approved design's strong tonal scrim; lyrics remain on a high-contrast surface.
+        Box(Modifier.fillMaxSize().background(surface.copy(alpha=if(lyrics) .96f else .87f)))
     }
 }
 

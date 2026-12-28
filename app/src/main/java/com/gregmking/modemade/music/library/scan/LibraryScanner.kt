@@ -386,18 +386,23 @@ internal suspend fun relinkSongs(db: MusicDatabase) {
     val user = db.userData()
     val orphans = user.orphanKeys()
     // Only old imports/old app databases need the legacy map. New known-volume keys use indexes.
-    val legacy = if (orphans.any { SongKeys.volumeOf(it.pathKey) == null && it.tagKey.isNotBlank() }) {
-        db.songs().getAll().groupBy { SongKeys.tags(it.relativePath, it.title, it.artist, it.album, it.durationMs) }
-    } else emptyMap()
+    val candidatesByVolumeUnknown = if (orphans.any { SongKeys.volumeOf(it.pathKey) == null && it.tagKey.isNotBlank() })
+        db.songs().getAll() else emptyList()
+    val legacy = candidatesByVolumeUnknown.groupBy { SongKeys.tags(it.relativePath, it.title, it.artist, it.album, it.durationMs) }
+    val identities = if (orphans.any { it.pathKey.isBlank() && SongKeys.identityFields(it.tagKey) != null })
+        candidatesByVolumeUnknown.groupBy { SongKeys.identityNames(it.title, it.artist, it.album) } else emptyMap()
     for (old in orphans) {
-        val now = if (SongKeys.volumeOf(old.pathKey) != null) {
+        val now = (if (SongKeys.volumeOf(old.pathKey) != null) {
             user.songsAtPath(old.pathKey).singleOrNull()
                 ?: user.songsWithTags(old.tagKey).singleOrNull()
+        } else if (old.pathKey.isBlank()) {
+            val identity = SongKeys.identityFields(old.tagKey) ?: continue
+            SongKeys.matchingVersion(identities[identity.names].orEmpty(), identity.durationMs, identity.rounded)?.id
         } else {
             val candidates = legacy[SongKeys.unqualified(old.tagKey)].orEmpty()
             val exact = candidates.filter { SongKeys.path(it.relativePath, it.fileName) == old.pathKey }
             if (exact.isNotEmpty()) exact.singleOrNull()?.id else candidates.singleOrNull()?.id
-        } ?: continue
+        }) ?: continue
         user.moveLike(old.songId, now)
         user.deleteLike(old.songId)
         user.movePlays(old.songId, now)
