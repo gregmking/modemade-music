@@ -64,7 +64,7 @@ class PlaylistImporter @Inject constructor(
 
     internal companion object {
         internal fun importName(displayName: String?, fallback: String): String =
-            displayName?.takeIf { it.length <= 204 }?.substringBeforeLast('.')?.trim()
+            displayName?.takeIf { it.length <= 512 }?.substringBeforeLast('.')?.trim()
                 ?.takeIf { it.isNotBlank() && it.length <= 200 } ?: fallback
 
         /** Far more than any real playlist: 5 MiB is around 50,000 entries. */

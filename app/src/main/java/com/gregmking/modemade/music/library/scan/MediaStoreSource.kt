@@ -26,6 +26,7 @@ data class AudioRow(
 )
 
 class MediaStoreSource @Inject constructor(private val resolver: ContentResolver) {
+    private val validVolume = Regex("[A-Za-z0-9_-]+")
 
     val collection: Uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
@@ -69,7 +70,7 @@ class MediaStoreSource @Inject constructor(private val resolver: ContentResolver
                 // Physical identity must remain exact; never truncate a URI/path to fit storage.
                 if (path.length.toLong() + name.length > SongResolver.MAX_PATH_CHARS ||
                     name.length > SongResolver.MAX_LABEL_CHARS ||
-                    (volume != null && (volume.length > 128 || !volume.matches(Regex("[A-Za-z0-9_-]+"))))) continue
+                    (volume != null && (volume.length > 128 || !volume.matches(validVolume)))) continue
                 val base = if (volume != null) volumeBases.getOrPut(volume) { MediaStore.Audio.Media.getContentUri(volume) } else collection
                 rows += AudioRow(
                     id = id,
