@@ -195,11 +195,13 @@ class MusicParityRenderTest {
         settle()
         capture("parity-playlist-light")
         // Hero controls can fill the first viewport; reach the later duplicate, not its first ID match.
-        rule.onNode(hasScrollAction()).performScrollToIndex(3)
+        rule.onNode(hasScrollAction()).performScrollToKey(3)
         settle()
-        rule.onAllNodesWithText("Same song").onLast().performClick()
+        val actualSlot = (hasTestTag("playlist-slot-3") or hasAnyAncestor(hasTestTag("playlist-slot-3"))) and hasClickAction() and hasText("Same song")
+        rule.onNode(actualSlot).assertIsDisplayed().performClick()
         settle()
-        assertTrue(calls.any { it.first == "playPlaylistSlot" && it.second == listOf(5L,3,1L) })
+        // The reflection proxy supplies java.lang.Integer for a stored position. Kotlin\n        // otherwise infers List<Long> from mixed integral literals and widens 3 to 3L.\n        val expected = listOf<Any?>(5L,3,1L)
+        assertEquals("Expected exactly the second stored occurrence; calls=$calls",listOf(expected),calls.filter { it.first=="playPlaylistSlot" }.map{it.second})
     }
 
     @Test fun externalFilePlayerWorksWithoutLibraryPermission() {

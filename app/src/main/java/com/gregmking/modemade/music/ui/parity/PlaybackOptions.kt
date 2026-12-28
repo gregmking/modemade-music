@@ -30,7 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -43,6 +42,7 @@ internal fun MusicSleepTimerPanel(
     setTimer: (Int) -> Unit, onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val locale = LocalResources.current.configuration.locales[0]
     val haptic = rememberUiHaptics()
     val now by produceState(System.currentTimeMillis(), endsAt) {
         if (endsAt > 0L) while (true) {
@@ -54,7 +54,7 @@ internal fun MusicSleepTimerPanel(
     val status = when {
         endOfSong -> stringResource(R.string.ui_parity_sleep_end_status)
         endsAt > 0L -> stringResource(R.string.ui_parity_sleep_countdown,
-            String.format(Locale.getDefault(), "%d:%02d", remaining / 60L, remaining % 60L))
+            String.format(locale, "%d:%02d", remaining / 60L, remaining % 60L))
         else -> stringResource(R.string.ui_parity_sleep_description)
     }
     // Screen readers get the actual deadline only when the timer changes, not every tick.

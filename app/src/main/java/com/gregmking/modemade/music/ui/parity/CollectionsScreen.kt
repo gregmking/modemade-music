@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -268,7 +269,7 @@ internal fun MusicPlaylistDetailScreen(
                 ReorderableItem(reorder,key = entry.position) { lifted ->
                     CollectionTrackRow(row, library, playback, basic, index, rows.size,
                         { if (!dragging && !locked) play() }, { if (!dragging && !locked) onMoreTrack(row,play) },
-                        interactionKey = entry.position to row.id, edit = {
+                        interactionKey = entry.position to row.id, modifier=Modifier.testTag("playlist-slot-${entry.position}"), edit = {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(Modifier.size(48.dp)
                                     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
@@ -401,11 +402,11 @@ private fun LazyListScope.collectionRows(tracks: List<MusicTrackUi>, library: Mu
 
 @Composable
 internal fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiState, playback: PlaybackState, basic: MusicActions,
-    index: Int,count: Int, play: ()->Unit, more: ()->Unit, interactionKey: Any, edit: UiSlot? = null, enableSwipes: Boolean = true) {
+    index: Int,count: Int, play: ()->Unit, more: ()->Unit, interactionKey: Any, edit: UiSlot? = null, enableSwipes: Boolean = true, modifier:Modifier=Modifier) {
     val current = playback.current?.id == track.id
     val liked = track.id in library.likedIds
     val currentState = if (current) stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused) else null
-    AppListRow(track.title, subtitle = stringResource(R.string.ui_music_two_parts,track.artist,track.album),
+    AppListRow(track.title, modifier=modifier, subtitle = stringResource(R.string.ui_music_two_parts,track.artist,track.album),
         artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize()) }, artworkSize = 48.dp,
         trailingText = mediaTime(track.durationMs), groupPosition = GroupPosition(index,count),
         current = current, playing = current && playback.playing, liked = liked, stateDescription = currentState,
