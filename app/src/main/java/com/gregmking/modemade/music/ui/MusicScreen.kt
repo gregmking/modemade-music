@@ -402,7 +402,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                         nav.open(if (parity != null) MusicRoute.Settings else MusicRoute.Folders)
                     }
                 },
-            ) { close -> MusicSearchResults(searchState, library, playback, actions, nav, field.text.toString(), close) }
+            ) { close -> MusicSearchResults(searchState, library, playback, actions, nav, field.text.toString(), close, hideKeyboard={keyboard?.hide()}) }
             else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PlatformMusicIcon(UiSymbol.Back, stringResource(R.string.ui_music_back)) { nav.closeDetail() }
                 Spacer(Modifier.weight(1f))
@@ -574,7 +574,7 @@ private fun MusicBrowse(library: MusicLibraryUiState, playback: PlaybackState,
                     rows.forEach { row -> add(index++ to songScrollSection(row,library.songSort)) }
                 } }
             }
-            MusicFastScroll(indexed.map {it.second},{ indexed.indexOfLast { it.first<=list.firstVisibleItemIndex }.coerceAtLeast(0) },{ list.scrollToItem(indexed[it].first) }) {
+            MusicFastScroll(indexed.map {it.second},{ (indexed.binarySearchBy(list.firstVisibleItemIndex) { it.first }.let { if(it>=0)it else -it-2 }).coerceAtLeast(0) },{ list.scrollToItem(indexed[it].first) }) {
             LazyColumn(state=list,contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
                 item("header") { heading(stringResource(R.string.ui_music_songs),
                     pluralStringResource(R.plurals.ui_music_track_count, tracks.size, tracks.size), true, true, false) }
@@ -782,7 +782,7 @@ private fun MusicDetail(library: MusicLibraryUiState, playback: PlaybackState, a
 
 @Composable
 private fun MusicSearchResults(search: MusicSearchUiState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions,
-    nav: MusicNavigation, raw: String, close: () -> Unit) {
+    nav: MusicNavigation, raw: String, close: () -> Unit, hideKeyboard:()->Unit) {
     val query = raw.trim()
     if (query.isEmpty()) return
     if (search.query != query || search.loading) {
@@ -824,7 +824,7 @@ private fun MusicSearchResults(search: MusicSearchUiState, library: MusicLibrary
                     artwork = { MusicArtwork(t.artworkPath, Modifier.fillMaxSize()) }, artworkSize = 48.dp,
                     groupPosition = GroupPosition(i, tracks.size), current = current, liked = liked,
                     playing = current && playback.playing, interactionKey = t.id,
-                    onClick = if (playback.connected) ({ close(); actions.playTrack(t.id, t.albumId) }) else null,
+                    onClick = if (playback.connected) ({ hideKeyboard(); actions.playTrack(t.id, t.albumId) }) else null,
                     onLongClick = { close(); nav.trackMenu = MusicTrackMenuRequest(t.id, MusicTrackContext.Album(t.albumId)) },
                     swipeStart = LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
                         { actions.setLiked(t.id, !liked) }, icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }),

@@ -16,7 +16,7 @@
     <string name="ui_parity_crossfade">Crossfade</string>
     <string name="ui_parity_crossfade_description">Overlap the end of a song with the beginning of the next song.</string>
     <string name="ui_parity_lyrics_online">Look up lyrics online</string>
-    <string name="ui_parity_lyrics_online_privacy">Only when viewing lyrics without embedded text, send this song’s title, artist, album and duration to LRCLIB. Turn off to keep your library completely offline.</string>
+    <string name="ui_parity_lyrics_online_privacy">Allow explicit per-track online lyric requests, including synced upgrades for plain embedded lyrics. A request sends title, artist, album and duration to LRCLIB. Turn off to keep your library offline.</string>
     <string name="ui_parity_appearance">Appearance</string>
     <string name="ui_parity_theme">Theme</string>
     <string name="ui_parity_theme_system">System</string>
@@ -189,4 +189,13 @@
     <string name="ui_parity_feedback">Feedback</string>
     <string name="ui_parity_privacy">Privacy policy</string>
     <string name="ui_parity_unliked">Removed from Liked songs</string>
+    <string name="ui_parity_meta_album_artist">Album artist tag</string>
+    <string name="ui_parity_meta_track_no">Track number</string>
+    <string name="ui_parity_meta_disc_no">Disc number</string>
+    <string name="ui_parity_meta_added">Date added</string>
+    <string name="ui_parity_lyrics_enable_title">Enable online lyric lookup?</string>
+    <string name="ui_parity_lyrics_enable_detail">This turns on the online lyrics setting and sends this track’s title, artist, album and duration to LRCLIB. Other tracks still require an explicit lookup. You can turn it off in Settings.</string>
+    <string name="ui_parity_lyrics_enable_confirm">Enable and look up</string>
+    <string name="ui_parity_ranked_name">%1$d. %2$s</string>
+    <plurals name="ui_parity_play_count"><item quantity="one">%d play</item><item quantity="other">%d plays</item></plurals>
 </resources>

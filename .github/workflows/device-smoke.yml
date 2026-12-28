@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -38,17 +38,31 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
-      - name: Real local playback smoke (both debug skins)
+          sudo udevadm settle
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::Hosted runner does not expose /dev/kvm; instrumentation has not run."
+            exit 1
+          fi
+          ls -l /dev/kvm
+          # The disposable runner has no other user workload; apply the udev rule if necessary.
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            sudo chmod 0666 /dev/kvm
+          fi
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "::error::Runner exposes /dev/kvm but job cannot read/write it; instrumentation not run."
+            exit 1
+          fi
+      - name: Real local playback smoke (Material)
         run: >-
-          ./gradlew
-          :app:modemadeSmokeApi34MaterialDebugAndroidTest
-          :app:modemadeSmokeApi34NothingDebugAndroidTest
+          ./gradlew :app:modemadeSmokeApi34MaterialDebugAndroidTest --console=plain
           -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-          --console=plain
+      - name: Real local playback smoke (Nothing)
+        run: >-
+          ./gradlew :app:modemadeSmokeApi34NothingDebugAndroidTest --console=plain
+          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Print failures
         if: failure()
-        run: find app/build -name 'TEST-*.xml' -exec cat {} +
+        run: if [ -d app/build ]; then find app/build -name 'TEST-*.xml' -exec cat {} +; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:

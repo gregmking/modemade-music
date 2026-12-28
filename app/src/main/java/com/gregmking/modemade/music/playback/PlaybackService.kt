@@ -130,7 +130,8 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, Callback()).setSessionActivity(open).build()
         announceAudioSession()
         publishExtras()
-        scope.launch { userData.likedIds.collect { likedIds = it; if (player.currentMediaItem != null) updateWidget() } }
+        refreshButtons()
+        scope.launch { userData.likedIds.collect { likedIds = it; refreshButtons(); if (player.currentMediaItem != null) updateWidget() } }
         scope.launch {
             try {
                 settings.crossfadeSeconds.collect {
@@ -530,6 +531,7 @@ class PlaybackService : MediaLibraryService() {
         player = incoming
         incoming.addListener(listener)
         session?.player = incoming
+        refreshButtons()
         bumpQueueRevision()
         announceAudioSession()
         updateAlbumInOrder()
@@ -582,6 +584,8 @@ class PlaybackService : MediaLibraryService() {
         userData.setLiked(id, id !in likedIds)
         return result()
     }
+
+    private fun refreshButtons() { session?.setMediaButtonPreferences(player.mediaButtons(this, likedIds)) }
 
     private fun publishExtras() {
         session?.setSessionExtras(SessionExtras.bundle(sleepTimer, player.audioSessionId).apply {
@@ -758,7 +762,7 @@ class PlaybackService : MediaLibraryService() {
                     Player.EVENT_PLAYBACK_STATE_CHANGED)) saveSoon()
             if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
                     Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
-                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) updateWidget()
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) { updateWidget(); refreshButtons() }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -839,7 +843,9 @@ class PlaybackService : MediaLibraryService() {
             session: MediaSession, controller: MediaSession.ControllerInfo,
             customCommand: SessionCommand, args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (!controller.isOwnApp(this@PlaybackService)) return Futures.immediateFuture(result(SessionError.ERROR_PERMISSION_DENIED))
+            if (!controller.isOwnApp(this@PlaybackService) &&
+                !(customCommand.customAction in presentationCommands && controller.mayUsePresentation(this@PlaybackService, session)))
+                return Futures.immediateFuture(result(SessionError.ERROR_PERMISSION_DENIED))
             if (customCommand.customAction == Commands.PERMISSION_LOST) {
                 if (!permitted() && !grantedExternal()) permissionLost()
                 return Futures.immediateFuture(result())

@@ -366,4 +366,29 @@ class BackupTest {
         third.backup.restore(exported)
         assertEquals(setOf(71L, 72L, 73L), third.db.userData().likedIds().toSet())
     }
+
+    @Test fun nameOnlyOrphanRelinksOnScanAndSameBackupIsIdempotent() = runBlocking {
+        val phone = Phone("name-only")
+        val file = backupFor(SongRef(null, "Moth", "Juniper Vale", "Paper Lanterns", 200_000))
+        phone.backup.restore(file)
+        val dao = phone.db.userData()
+        val old = dao.likedIds().single()
+        assertTrue(old < 0)
+        phone.scan(song(71, "copy.flac", "Moth"))
+        assertEquals(listOf(71L), dao.likedIds())
+        assertEquals(listOf(71L), dao.playlistSongIds(dao.allPlaylists().single().id))
+        assertEquals(listOf(71L), dao.allPlays().map { it.songId })
+        assertEquals(RestoreResult(0,0,0,false,emptyList()), phone.backup.restore(file))
+    }
+
+    @Test fun nameOnlyOrphanDoesNotChooseBetweenMatchingVersions() = runBlocking {
+        val phone = Phone("name-ambiguous")
+        val file = backupFor(SongRef(null, "Moth", "Juniper Vale", "Paper Lanterns", 200_000))
+        phone.backup.restore(file)
+        val dao = phone.db.userData()
+        val old = dao.likedIds().single()
+        phone.scan(song(71, "copy-a.flac", "Moth"), song(72, "copy-b.flac", "Moth"))
+        assertEquals(listOf(old), dao.likedIds())
+        assertEquals(RestoreResult(0,0,0,false,emptyList()), phone.backup.restore(file))
+    }
 }

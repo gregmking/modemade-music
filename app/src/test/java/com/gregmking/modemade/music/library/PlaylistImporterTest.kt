@@ -37,4 +37,10 @@ class PlaylistImporterTest {
         org.junit.Assert.assertArrayEquals(expected, PlaylistImporter.encodeExport(listOf(song), expected.size))
         org.junit.Assert.assertTrue(runCatching { PlaylistImporter.encodeExport(listOf(song), expected.size - 1) }.isFailure)
     }
+
+    @Test fun oversizedSafDisplayNameUsesSafePortableFallback() {
+        assertEquals("音楽 Écoute", PlaylistImporter.importName("音楽 Écoute.m3u8", "Imported"))
+        assertEquals("x".repeat(200), PlaylistImporter.importName("x".repeat(200) + ".m3u8", "Imported"))
+        assertEquals("Imported", PlaylistImporter.importName("x".repeat(201) + ".m3u", "Imported"))
+    }
 }

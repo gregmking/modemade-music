@@ -1,6 +1,9 @@
 package com.gregmking.modemade.music
 
 import android.Manifest
+import android.app.Activity
+import android.app.PendingIntent
+import androidx.activity.result.IntentSenderRequest
 import android.app.SearchManager
 import android.provider.MediaStore
 import android.content.Intent
@@ -42,6 +45,22 @@ class MainActivity : ComponentActivity() {
     private val externalNavigation: ExternalNavigationState by viewModels()
     private var notificationSequence = 0L
     private var pendingNotificationOpen by mutableLongStateOf(0L)
+    private var pendingDeleteId:Long? = null
+    private var deleteNotice by mutableStateOf<String?>(null)
+    private val deleteLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val id = pendingDeleteId
+        pendingDeleteId = null
+        if(id != null && result.resultCode == Activity.RESULT_OK) {
+            model.onTrackDeleted(id)
+            deleteNotice = getString(R.string.ui_parity_track_deleted)
+        }
+    }
+    private fun requestTrackDeletion(id:Long,request:PendingIntent):Boolean {
+        if(pendingDeleteId != null) return false
+        pendingDeleteId=id
+        return try { deleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build()); true }
+        catch (_:Exception) {pendingDeleteId=null;false}
+    }
     private var pendingShortcut by mutableStateOf<String?>(null)
 
     /** Consume each explicit Android launch action once; notification navigation never starts playback. */
@@ -93,6 +112,7 @@ class MainActivity : ComponentActivity() {
             pendingNotificationOpen = savedInstanceState.getLong(PLAYER_REQUEST)
             notificationSequence = pendingNotificationOpen
             pendingShortcut = savedInstanceState.getString(SHORTCUT_REQUEST)
+            pendingDeleteId = savedInstanceState.getLong(DELETE_REQUEST).takeIf { savedInstanceState.containsKey(DELETE_REQUEST) }
         }
         AppShortcuts.publish(this)
         setContent {
@@ -110,6 +130,7 @@ class MainActivity : ComponentActivity() {
             val lyrics by lyricsModel.presentation.collectAsStateWithLifecycle()
             val resources = LocalResources.current
             var message by rememberSaveable { mutableStateOf<String?>(null) }
+            LaunchedEffect(deleteNotice) { deleteNotice?.let { message=it;deleteNotice=null } }
             LaunchedEffect(model) { model.backupOutcomes.collect { message = backupMessage(resources,it) } }
             val failure = externalNavigation.failedNonce
             LaunchedEffect(failure) {
@@ -131,9 +152,9 @@ class MainActivity : ComponentActivity() {
             val parity = MusicParityHost(parityState,parityActions,lyrics,
                 showLyrics = { lyricsModel.show(it,allowOnline = false) },
                 hideLyrics = lyricsModel::hide,
-                allowLyrics = { model.setLyricsOnline(true); lyricsModel.setOnlineAllowed(true) },
+                allowLyrics = { if(!settings.lyricsOnline) model.setLyricsOnline(true); lyricsModel.setOnlineAllowed(true) },
                 retryLyrics = lyricsModel::retry,
-                message = message,onMessage = { message = it },dismissMessage = { message = null }, statsFlow = model.statsState)
+                message = message,onMessage = { message = it },dismissMessage = { message = null }, statsFlow = model.statsState, requestDelete = ::requestTrackDeletion)
             ModemadeTheme(SelectedSkin,ThemeMode.valueOf(settings.themeMode.name),
                 dynamicColor = settings.wallpaperColors ?: SelectedSkin.defaultDynamicColor) {
                 PlatformMusicHaptics {
@@ -184,6 +205,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putLong(PLAYER_REQUEST, pendingNotificationOpen)
         outState.putString(SHORTCUT_REQUEST,pendingShortcut)
+        pendingDeleteId?.let {outState.putLong(DELETE_REQUEST,it)}
         super.onSaveInstanceState(outState)
     }
 
@@ -196,6 +218,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val PLAYER_REQUEST = "pending_notification_open"
         const val SHORTCUT_REQUEST = "pending_shortcut"
+        const val DELETE_REQUEST = "pending_delete_id"
     }
 }
 

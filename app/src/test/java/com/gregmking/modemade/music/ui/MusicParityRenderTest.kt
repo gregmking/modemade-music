@@ -175,6 +175,36 @@ class MusicParityRenderTest {
         capture("parity-lyrics-dark")
     }
 
+    @Test fun lyricsDisabledRequiresExplicitSettingChangeConfirmation() {
+        val request=LyricsRequest(null,"Example","Artist","Album",10000L)
+        var enabled=0
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                MusicLyricsContent(request,LyricsPresentation(request,LyricsState.Found(Lyrics.Plain(listOf("Test line")),LyricsSource.Embedded)),
+                    {0L},10000L,true,{}, { enabled++ },{},Modifier.fillMaxSize(),onlineSettingEnabled=false)
+            }
+        }
+        rule.onNodeWithText("Look up synced lyrics").performClick()
+        rule.runOnIdle { assertEquals(0,enabled) }
+        rule.onNodeWithText("Enable and look up").performClick()
+        rule.runOnIdle { assertEquals(1,enabled) }
+        rule.onNodeWithText("Look up synced lyrics").assertDoesNotExist()
+    }
+
+    @Test fun songInfoShowsRealTaggedMetadataAndDateAdded() {
+        val track=MusicTrackUi(1L,"Song","Track performer","Album",2L,3L,60000L,"content://test/1",null,null,null,null,albumArtist="Grouped artist")
+        val metadata=MusicTrackMetadata(track,"song.flac","Music", "audio/flac",10000L,1700000000L,2020,"Rock",
+            albumArtistTag="Actual album artist",trackNo=7,discNo=2,addedSeconds=1600000000L)
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) { SongMetadataRows(metadata) }
+        }
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Actual album artist"))
+        rule.onNodeWithText("Actual album artist").assertIsDisplayed()
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Date added"))
+        rule.onNodeWithText("Date added").assertIsDisplayed()
+        rule.onNodeWithText("Grouped artist").assertDoesNotExist()
+    }
+
     @Test fun embeddedPlainLyricsOffersExplicitOneTimeLookup() {
         val request = LyricsRequest(null,"Example","Artist","Album",10000L)
         val result = mutableStateOf(LyricsPresentation(request,LyricsState.Found(

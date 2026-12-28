@@ -3,6 +3,8 @@
 package com.gregmking.modemade.music.library
 
 import android.content.Context
+import android.content.ContentUris
+import android.database.Cursor
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -24,19 +26,20 @@ class FileOpener @Inject constructor(@ApplicationContext private val context: Co
     suspend fun open(uri: Uri, declaredMime: String? = null): OpenedFile? = withContext(Dispatchers.IO) {
         if (!ExternalAudioAccess.isContentUri(uri)) return@withContext null
         val grant = ExternalAudioAccess.hasReadGrant(context, uri)
-        val indexed = if (ExternalAudioAccess.hasLibraryPermission(context)) {
+        val candidate = if (ExternalAudioAccess.hasLibraryPermission(context)) {
             // A document may map to MediaStore, but a numeric ID or a matching name/size alone
             // is not identity. The whole volume-qualified URI must also match the scanned song.
             val canonical = if (isLocalAudioUri(uri.toString())) uri
                 else if (uri.authority == "com.android.providers.media.documents")
                     runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()
                 else null
-            canonical?.takeIf { isLocalAudioUri(it.toString()) }?.let { media ->
+            canonical?.let { resolveMediaVolume(it) }?.let { media ->
                 val id = media.lastPathSegment?.toLongOrNull()
                 id?.let { number -> db.songs().byIds(listOf(number)).singleOrNull()?.takeIf { matchesIndexedUri(it.uri, media) } }
             }
         } else null
-        if (indexed == null && !grant) return@withContext null
+        val indexed = candidate?.takeIf { ExternalAudioAccess.hasLibraryPermission(context) }
+        if (!allowOpenedFile(indexed != null, grant && ExternalAudioAccess.hasReadGrant(context, uri))) return@withContext null
         val providerMime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
         val mime = ExternalAudioAccess.acceptedMime(providerMime, declaredMime ?: indexed?.mime)
         if (mime == null && indexed == null) return@withContext null
@@ -49,7 +52,32 @@ class FileOpener @Inject constructor(@ApplicationContext private val context: Co
         OpenedFile(uri, indexed, name, mime)
     }
 
+    private fun resolveMediaVolume(media: Uri): Uri? = runCatching {
+        canonicalAudioUri(media) { alias ->
+            context.contentResolver.query(alias, arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.VOLUME_NAME), null, null, null)
+        }
+    }.getOrNull()
+
     companion object {
+        internal fun allowOpenedFile(indexed: Boolean, grant: Boolean) = indexed || grant
+        /** Merged external URI is not identity: use the single row's authoritative actual volume. */
+        internal fun canonicalAudioUri(media: Uri, query: (Uri) -> Cursor?): Uri? {
+            if (!isLocalAudioUri(media.toString())) return null
+            if (media.pathSegments.firstOrNull() != MediaStore.VOLUME_EXTERNAL) return media
+            val requestedId = media.lastPathSegment?.toLongOrNull() ?: return null
+            return query(media)?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val idColumn = cursor.getColumnIndex(MediaStore.Audio.Media._ID)
+                val volumeColumn = cursor.getColumnIndex(MediaStore.Audio.Media.VOLUME_NAME)
+                if (idColumn < 0 || volumeColumn < 0 || cursor.isNull(idColumn) || cursor.isNull(volumeColumn)) return@use null
+                val id = cursor.getLong(idColumn)
+                val volume = cursor.getString(volumeColumn)
+                if (id != requestedId || !volume.matches(Regex("[A-Za-z0-9_-]+")) || volume == MediaStore.VOLUME_EXTERNAL || cursor.moveToNext()) return@use null
+                runCatching { ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(volume), id) }.getOrNull()
+                    ?.takeIf { isLocalAudioUri(it.toString()) }
+            }
+        }
+
         internal fun matchesIndexedUri(indexedUri: String, resolvedUri: Uri): Boolean =
             isLocalAudioUri(indexedUri) && isLocalAudioUri(resolvedUri.toString()) && indexedUri == resolvedUri.toString()
     }

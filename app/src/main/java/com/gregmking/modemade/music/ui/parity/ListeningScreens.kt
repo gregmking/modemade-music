@@ -1,6 +1,8 @@
 package com.gregmking.modemade.music.ui.parity
 
 import android.content.ClipData
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.res.pluralStringResource
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -31,6 +33,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.core.content.FileProvider
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
@@ -92,7 +96,7 @@ internal fun MusicStatisticsScreen(
                     item("songs-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_top_songs)) }
                     itemsIndexed(summary.topSongs,key = { i,song -> "top-song-${song.songId}-$i" }) { i,song ->
                         val track = bySong[song.songId]
-                        AppListRow(song.title,subtitle = song.artist, artwork = { MusicArtwork(track?.artworkPath,Modifier.fillMaxSize()) },
+                        AppListRow(stringResource(R.string.ui_parity_ranked_name,i+1,song.title),subtitle = listOfNotNull(song.artist,pluralStringResource(R.plurals.ui_parity_play_count,song.plays,song.plays)).joinToString(" · "), artwork = { MusicArtwork(track?.artworkPath,Modifier.fillMaxSize()) },
                             trailingText = stringResource(R.string.ui_parity_minutes_short,playedMinutes(song.ms)),
                             groupPosition = GroupPosition(i,summary.topSongs.size),
                             onClick = if (track != null && playback.connected) ({ basic.playTrack(track.id,track.albumId) }) else null)
@@ -103,7 +107,7 @@ internal fun MusicStatisticsScreen(
                     item("artists-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_top_artists)) }
                     itemsIndexed(summary.topArtists,key = { i,artist -> "top-artist-$i-${artist.name}" }) { i,artist ->
                         val art = remember(artist.artKey) { actions.statsArtworkPath(artist.artKey) }
-                        AppListRow(artist.name,artwork = { MusicArtwork(art,Modifier.fillMaxSize(),UiSymbol.Artists) },
+                        AppListRow(stringResource(R.string.ui_parity_ranked_name,i+1,artist.name),subtitle=pluralStringResource(R.plurals.ui_parity_play_count,artist.plays,artist.plays),artwork = { MusicArtwork(art,Modifier.fillMaxSize(),UiSymbol.Artists) },
                             artworkShape = ArtworkShape.Circle,trailingText = stringResource(R.string.ui_parity_minutes_short,playedMinutes(artist.ms)),
                             groupPosition = GroupPosition(i,summary.topArtists.size),
                             onClick = artist.artistId?.takeIf { it in artistIds }?.let { id -> { openArtist(id) } })
@@ -114,7 +118,7 @@ internal fun MusicStatisticsScreen(
                     item("albums-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_top_albums)) }
                     itemsIndexed(summary.topAlbums,key = { i,album -> "top-album-$i-${album.title}" }) { i,album ->
                         val art = remember(album.artKey) { actions.statsArtworkPath(album.artKey) }
-                        AppListRow(album.title,subtitle = album.artist,artwork = { MusicArtwork(art,Modifier.fillMaxSize()) },
+                        AppListRow(stringResource(R.string.ui_parity_ranked_name,i+1,album.title),subtitle=listOfNotNull(album.artist,pluralStringResource(R.plurals.ui_parity_play_count,album.plays,album.plays)).joinToString(" · "),artwork = { MusicArtwork(art,Modifier.fillMaxSize()) },
                             trailingText = stringResource(R.string.ui_parity_minutes_short,playedMinutes(album.ms)),
                             groupPosition = GroupPosition(i,summary.topAlbums.size),
                             onClick = album.albumId?.takeIf { it in albumIds }?.let { id -> { openAlbum(id) } })
@@ -194,6 +198,7 @@ private fun ListeningPatterns(summary: ListeningSummary) {
 private fun StatsBars(title: String,values: List<Long>,labels: List<String>,description: String?) {
     val max = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     val c = Modemade.tokens.colors
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     AppSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(title,role = TextRole.Title)
@@ -205,7 +210,7 @@ private fun StatsBars(title: String,values: List<Long>,labels: List<String>,desc
                     val h = ((value.toDouble() / max).coerceIn(0.0,1.0) * size.height).toFloat()
                     val height = if (value > 0L) h.coerceAtLeast(2.dp.toPx()) else 1.dp.toPx()
                     drawRoundRect(if (value == max && value > 0L) c.accent else c.outline,
-                        topLeft = Offset(i*pitch + (pitch-width)/2f,size.height-height),
+                        topLeft = Offset(chartBucketIndex(i,values.size,rtl)*pitch + (pitch-width)/2f,size.height-height),
                         size = Size(width,height),cornerRadius = CornerRadius(radius))
                 }
             }
@@ -237,6 +242,7 @@ internal fun MusicRecapScreen(
         add(0); if (topSong != null) add(1); if (topAlbum != null) add(2); if (topArtist != null) add(3); if(summary.patterns.peakHour!=null || summary.patterns.peakMonth!=null) add(5); add(4)
     } }
     val pager = rememberPagerState { pages.size }
+    BackHandler(pager.currentPage>0) { scope.launch { pager.animateScrollToPage((pager.currentPage-1).coerceAtLeast(0)) } }
     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppText(stringResource(R.string.ui_parity_recap_year,requestedYear),role = TextRole.Display,modifier = Modifier.semantics { heading() })
         AppText(stringResource(R.string.ui_parity_recap_page,pager.currentPage+1,pager.pageCount),role = TextRole.Numeric,tone = TextTone.Secondary)
@@ -322,10 +328,13 @@ internal fun MusicRecapScreen(
 }
 
 @Composable private fun RankedRecap(summary: ListeningSummary,songs:Boolean) {
-    val names=if(songs)summary.topSongs.take(5).map { it.title } else summary.topArtists.take(5).map { it.name }
+    val names=if(songs)summary.topSongs.take(5).map { Triple(listOfNotNull(it.title,it.artist).joinToString(" · "),it.plays,it.ms) } else summary.topArtists.take(5).map { Triple(it.name,it.plays,it.ms) }
     if(names.isNotEmpty()) {
         AppText(stringResource(if(songs) R.string.ui_parity_top_songs else R.string.ui_parity_top_artists),role=TextRole.Title)
-        names.forEachIndexed { index,name -> AppText("${index+1}. $name",role=TextRole.Supporting) }
+        names.forEachIndexed { index,(name,plays,ms) ->
+            AppText(stringResource(R.string.ui_parity_ranked_name,index+1,name),role=TextRole.Supporting)
+            AppText(pluralStringResource(R.plurals.ui_parity_play_count,plays,plays)+" · "+stringResource(R.string.ui_parity_minutes_short,playedMinutes(ms)),role=TextRole.Caption,tone=TextTone.Secondary)
+        }
     }
 }
 
@@ -349,3 +358,5 @@ private suspend fun shareRecapImage(context: Context,layer: GraphicsLayer,year: 
     context.startActivity(Intent.createChooser(send,title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     true
 } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+
+internal fun chartBucketIndex(index:Int,count:Int,rtl:Boolean):Int = if(rtl) count-1-index else index

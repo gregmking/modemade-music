@@ -237,7 +237,7 @@ internal fun MusicPlaylistDetailScreen(
                         try { exportFile.launch(safePlaylistFileName(detail.name) + ".m3u8") }
                         catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_export_failed)) }
                     }, enabled = !state.playlistFileBusy, kind = ButtonKind.Text)
-                    if (playback.connected && playback.current != null) {
+                    if (canEnqueueCollection(playback)) {
                         AppButton(stringResource(R.string.ui_music_queue_add), { actions.enqueuePlaylist(id) }, kind = ButtonKind.Text)
                     }
                 }
@@ -260,8 +260,9 @@ internal fun MusicPlaylistDetailScreen(
         itemsIndexed(rows,key = { _, entry -> entry.position }) { index, entry ->
             val row = entry.track
             val play = {
-                if (detail.editable) actions.playPlaylistSlot(id,entry.position,row.id)
-                else actions.playPlaylistTrack(id,row.id)
+                if (id > 0) {
+                    if(canPlayStoredPlaylistSlot(detail,entry)) actions.playPlaylistSlot(id,entry.position,row.id)
+                } else actions.playPlaylistTrack(id,row.id)
             }
             if (detail.editable) {
                 ReorderableItem(reorder,key = entry.position) { lifted ->
@@ -287,7 +288,7 @@ internal fun MusicPlaylistDetailScreen(
                             }
                         }, enableSwipes = !lifted && !dragging && !locked)
                 }
-            } else CollectionTrackRow(row,library,playback,basic,index,rows.size,play,{ onMoreTrack(row,play) },entry.position to row.id)
+            } else CollectionTrackRow(row,library,playback,basic,index,rows.size,play,{ onMoreTrack(row,play) },entry.position to row.id,enableSwipes=id<0)
             PlatformMusicRowGap(index,rows.size)
         }
     }
@@ -353,7 +354,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
                 LabeledAction(stringResource(R.string.ui_music_play),{ actions.playFolder(path) },playback.connected && count>0,{ AppSymbol(UiSymbol.Play) }),
                 LabeledAction(stringResource(R.string.ui_music_shuffle),{ actions.playFolder(path,true) },playback.connected && count>0,{ AppSymbol(UiSymbol.Shuffle) }),
                 Modifier.padding(vertical = 8.dp))
-            if (playback.connected && playback.current != null && count > 0)
+            if (canEnqueueCollection(playback) && count > 0)
                 AppButton(stringResource(R.string.ui_music_queue_add),{ actions.enqueueFolder(path) },kind = ButtonKind.Text)
         }
         if (folder.folders.isNotEmpty()) {
@@ -382,7 +383,7 @@ internal fun CollectionDetail(title: String, tracks: List<MusicTrackUi>, library
                 tracks.firstOrNull()?.artworkPath,mediaTime(tracks.sumOf { it.durationMs }),
                 LabeledAction(stringResource(R.string.ui_music_play),{ playAll(false) },playback.connected&&tracks.isNotEmpty(),{ AppSymbol(UiSymbol.Play) }),
                 LabeledAction(stringResource(R.string.ui_music_shuffle),{ playAll(true) },playback.connected&&tracks.isNotEmpty(),{ AppSymbol(UiSymbol.Shuffle) }))
-            if (playback.connected && playback.current != null && tracks.isNotEmpty())
+            if (canEnqueueCollection(playback) && tracks.isNotEmpty())
                 AppButton(stringResource(R.string.ui_music_queue_add),queueAll,kind = ButtonKind.Text)
         }
         collectionRows(tracks,library,playback,basic,playTrack,onMoreTrack)
@@ -411,7 +412,7 @@ private fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiState
         onClick = if (playback.connected && enableSwipes) play else null, onLongClick = if (enableSwipes) more else null, interactionKey = interactionKey,
         swipeStart = if (enableSwipes) LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
             { basic.setLiked(track.id,!liked) },icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }) else null,
-        swipeEnd = if (enableSwipes && playback.connected) LabeledAction(stringResource(R.string.ui_music_queue_add),
+        swipeEnd = if (enableSwipes && canEnqueueCollection(playback)) LabeledAction(stringResource(R.string.ui_music_queue_add),
             { basic.enqueue(track.id,false) },icon = { AppSymbol(UiSymbol.Queue) }) else null,
         supportingContent = edit)
 }
@@ -499,3 +500,7 @@ internal fun MusicDragGlyph() {
         }
     }
 }
+
+internal fun canEnqueueCollection(playback:PlaybackState):Boolean = playback.connected && !playback.externalPlaying
+internal fun canPlayStoredPlaylistSlot(detail:MusicPlaylistDetailUiState,entry:MusicPlaylistEntryUi):Boolean =
+    detail.id>0 && detail.editable && detail.slotIds.getOrNull(entry.position)==entry.track.id

@@ -18,7 +18,7 @@ class ArtProviderPermissionTest {
         val shadow = shadowOf(app)
         shadow.grantPermissions(Manifest.permission.READ_MEDIA_AUDIO)
         authorizeArtworkRead(app, app.packageName, app.applicationInfo.uid)
-        shadow.revokePermissions(Manifest.permission.READ_MEDIA_AUDIO)
+        shadow.denyPermissions(Manifest.permission.READ_MEDIA_AUDIO)
         assertThrows(SecurityException::class.java) { authorizeArtworkRead(app, app.packageName, app.applicationInfo.uid) }
     }
 }

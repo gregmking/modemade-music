@@ -10,6 +10,20 @@ import java.util.Locale
  * storage without changing the Room schema. Old relative keys remain readable and unqualified.
  */
 object SongKeys {
+    internal const val IDENTITY_ONLY = "\u001Eidentity1:"
+
+    /** Legacy/new pathless identity, deliberately distinct from a folder-qualified key. */
+    internal fun identityNames(title: String, artist: String, album: String): List<String> =
+        listOf(title, artist, album).map(TagNormalizer::searchKey)
+
+    internal fun identityFields(key: String): Pair<List<String>, Long>? {
+        if (!key.startsWith(IDENTITY_ONLY)) return null
+        val parts = key.removePrefix(IDENTITY_ONLY).split('\u001F')
+        if (parts.size != 5 || parts[0].isNotEmpty() || parts.subList(1, 4).all { it.isBlank() }) return null
+        val seconds = parts[4].toLongOrNull()?.takeIf { it in 0..31_622_400L } ?: return null
+        return parts.subList(1, 4) to seconds
+    }
+
     private const val PREFIX = "\u001Evolume1:"
     private const val SEPARATOR = '\u001F'
     private val mediaUri = Regex("^content://media/([A-Za-z0-9_-]+)/audio/media/[0-9]+$")

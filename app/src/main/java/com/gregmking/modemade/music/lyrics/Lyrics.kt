@@ -25,20 +25,33 @@ object Lrc {
     private const val MAX_OFFSET_MS = 10 * 60_000L
 
     /** The synced lines, sorted by time, or null if [text] has no timestamps at all. */
-    fun parse(text: String): List<LyricLine>? {
+    internal const val MAX_TEXT_CHARS = 512 * 1024
+    internal data class Limits(val textChars: Int = MAX_TEXT_CHARS, val lineChars: Int = 32 * 1024,
+        val lines: Int = 20_000, val events: Int = 50_000)
+    private class LimitExceeded : Exception()
+
+    fun parse(text: String): List<LyricLine>? = parse(text, Limits())
+    internal fun parse(text: String, limits: Limits): List<LyricLine>? =
+        try { parseBounded(text, limits) } catch (_: LimitExceeded) { null }
+
+    private fun parseBounded(text: String, limits: Limits): List<LyricLine>? {
+        if (text.length > limits.textChars) throw LimitExceeded()
         var offset = 0L
         val rawLines = mutableListOf<LyricLine>()
+        var lineCount = 0
         for (raw in text.lineSequence()) {
+            if (++lineCount > limits.lines || raw.length > limits.lineChars) throw LimitExceeded()
             // trim() leaves a byte-order mark, which could sit before leading spaces and hide the tag.
             val line = raw.trim().removePrefix("\uFEFF").trim()
             offsetTag.find(line)?.let { m ->
                 offset = m.groupValues[1].toLongOrNull()?.coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS) ?: 0L
                 continue
             }
-            var rest = line
+            var cursor = 0
             val times = mutableListOf<Long>()
             while (true) {
-                val match = stamp.matchAt(rest, 0) ?: break
+                val match = stamp.matchAt(line, cursor) ?: break
+                if (rawLines.size + times.size >= limits.events) throw LimitExceeded()
                 val (min, sec, frac) = match.destructured
                 val fraction = when (frac.length) {
                     0 -> 0L
@@ -48,10 +61,11 @@ object Lrc {
                 }
                 times += min.toLong() * 60_000 + sec.toLong() * 1_000 + fraction
                 // Some files put a space between a line's timestamps.
-                rest = rest.substring(match.range.last + 1).trimStart()
+                cursor = match.range.last + 1
+                while (cursor < line.length && line[cursor].isWhitespace()) cursor++
             }
             if (times.isEmpty()) continue
-            val words = rest.replace(wordStamp, "").replace(repeatedSpaces, " ").trim()
+            val words = line.substring(cursor).replace(wordStamp, "").replace(repeatedSpaces, " ").trim()
             times.forEach { rawLines += LyricLine(it, words) }
         }
         if (rawLines.isEmpty()) return null
@@ -63,8 +77,10 @@ object Lrc {
     }
 
     /** Lyrics from any text: synced if it has timestamps, else its non-blank lines. */
-    fun lyricsOf(text: String): Lyrics? {
-        parse(text)?.let { return Lyrics.Synced(it) }
+    fun lyricsOf(text: String): Lyrics? = lyricsOf(text, Limits())
+    internal fun lyricsOf(text: String, limits: Limits): Lyrics? {
+        val synced = try { parseBounded(text, limits) } catch (_: LimitExceeded) { return null }
+        if (synced != null) return Lyrics.Synced(synced)
         val lines = text.trimStart().removePrefix("\uFEFF").lines().map { it.trim() }.dropWhile { it.isEmpty() }.dropLastWhile { it.isEmpty() }
         return if (lines.isEmpty()) null else Lyrics.Plain(lines)
     }

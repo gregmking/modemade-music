@@ -106,7 +106,7 @@ class LyricsRepository @Inject constructor(
         if (embedded is Lyrics.Synced) return@withContext LyricsResult.Found(embedded, LyricsSource.Embedded)
         if (!canLookUpOnline(song)) {
             return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) }
-                ?: if (lookUpOnline) LyricsResult.Untagged else LyricsResult.LookupOff
+                ?: LyricsResult.Untagged
         }
 
         val cacheFile = File(dir, "${key(song)}.json")
@@ -140,7 +140,9 @@ class LyricsRepository @Inject constructor(
     private fun embedded(uri: Uri): Lyrics? = try {
         MetadataRetriever.Builder(context, MediaItem.fromUri(uri)).build().use { retriever ->
             val groups = retriever.retrieveTrackGroups().get(5, TimeUnit.SECONDS)
-            var text: String? = null
+            var selected: Lyrics? = null
+            var remainingText = Lrc.MAX_TEXT_CHARS * 2
+            var examined = 0
             for (g in 0 until groups.length) {
                 val group = groups[g]
                 for (t in 0 until group.length) {
@@ -156,12 +158,17 @@ class LyricsRepository @Inject constructor(
                             is VorbisComment -> if (entry.key.uppercase(java.util.Locale.ROOT) in LYRIC_KEYS) entry.value else null
                             else -> null
                         }
-                        // Prefer text with timestamps if a file carries both kinds.
-                        if (!found.isNullOrBlank() && (text == null || Lrc.parse(found) != null)) text = found
+                        if (found.isNullOrBlank()) continue
+                        if (++examined > 128 || found.length > remainingText) return@use selected
+                        remainingText -= found.length
+                        // Parse a bounded candidate once. Prefer synced over plain.
+                        val candidate = Lrc.lyricsOf(found) ?: continue
+                        if (candidate is Lyrics.Synced) return@use candidate
+                        if (selected == null) selected = candidate
                     }
                 }
             }
-            text?.let(Lrc::lyricsOf)
+            selected
         }
     } catch (e: Exception) {
         Log.w(TAG, "Couldn't read embedded lyrics", e)
@@ -170,7 +177,7 @@ class LyricsRepository @Inject constructor(
 
     /** An ID3 USLT frame: encoding, language, a terminated description, then the lyrics. */
     private fun uslt(data: ByteArray): String? {
-        if (data.size < 5) return null
+        if (data.size < 5 || data.size > Lrc.MAX_TEXT_CHARS * 4 + 1024) return null
         val wide = data[0].toInt() == 1 || data[0].toInt() == 2
         val charset = when (data[0].toInt()) {
             1 -> Charsets.UTF_16

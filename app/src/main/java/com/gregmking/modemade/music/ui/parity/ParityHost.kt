@@ -35,6 +35,7 @@ internal data class MusicParityHost(
     val onMessage: (String)->Unit,
     val dismissMessage: ()->Unit,
     val statsFlow: StateFlow<MusicStatisticsUiState>? = null,
+    val requestDelete: (Long,android.app.PendingIntent)->Boolean = { _,_ -> false },
 )
 internal val LocalMusicParity = compositionLocalOf<MusicParityHost?> { null }
 
@@ -63,5 +64,5 @@ internal fun MusicLyricsStage(playback: PlaybackState, position: ()->Long, actio
     val parity = LocalMusicParity.current ?: return
     MusicLyricsContent(parity.actions.currentLyricsRequest(),parity.lyrics,position,playback.durationMs,
         canSeek = playback.connected,seek = actions::seekTo,allowOnline = parity.allowLyrics,retry = parity.retryLyrics,
-        modifier = modifier)
+        modifier = modifier,onlineSettingEnabled=parity.state.settings.lyricsOnline)
 }

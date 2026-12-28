@@ -77,4 +77,13 @@ class LrcTest {
         val lines = Lrc.parse("[00:05.00]first\n[00:10.00]second\n[offset:+500]")!!
         assertEquals(listOf(4_500L, 9_500L), lines.map { it.timeMs })
     }
+
+    @Test fun boundedMultiTimestampParsingRejectsOverBudgetRatherThanShowingRawText() {
+        val limits = Lrc.Limits(textChars = 100, lineChars = 50, lines = 3, events = 2)
+        assertEquals(listOf(1000L, 2000L), Lrc.parse("[00:01] [00:02]sample", limits)!!.map { it.timeMs })
+        assertNull(Lrc.lyricsOf("[00:01][00:02][00:03]sample", limits))
+        assertNull(Lrc.lyricsOf("x".repeat(51), limits))
+        assertNull(Lrc.lyricsOf("a\nb\nc\nd", limits))
+        assertEquals(Lyrics.Plain(listOf("plain")), Lrc.lyricsOf("plain", limits))
+    }
 }

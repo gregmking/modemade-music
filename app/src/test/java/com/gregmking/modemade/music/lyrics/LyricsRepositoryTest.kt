@@ -176,7 +176,7 @@ class LyricsRepositoryTest {
             durationMs = 90_000L,
         )
         assertEquals(LyricsResult.Untagged, repo.load(req, lookUpOnline = true))
-        assertEquals(LyricsResult.LookupOff, repo.load(req, lookUpOnline = false))
+        assertEquals(LyricsResult.Untagged, repo.load(req, lookUpOnline = false))
         assertTrue(cacheDir.listFiles().orEmpty().isEmpty())
     }
 

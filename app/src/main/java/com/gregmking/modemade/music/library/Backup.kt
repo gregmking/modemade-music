@@ -47,8 +47,6 @@ data class SongRef(
     val durationMs: Long?,
 )
 
-private const val IDENTITY_ONLY = "\u001Eidentity1:"
-
 data class LikeEntry(val likedAt: Long, val song: SongRef)
 
 data class PlaylistBackup(val name: String, val createdAt: Long, val updatedAt: Long, val songs: List<SongRef>)
@@ -405,7 +403,7 @@ class Backup @Inject constructor(
     private fun ref(row: BackupSongRow): SongRef {
         // Orphan rows cannot join song metadata. The saved key contains a validated folded
         // identity and rounded duration; carry that identity across subsequent portable exports.
-        val parts = row.tagKey?.let(SongKeys::unqualified)?.removePrefix(IDENTITY_ONLY)?.split('\u001F')
+        val parts = row.tagKey?.let(SongKeys::unqualified)?.removePrefix(SongKeys.IDENTITY_ONLY)?.split('\u001F')
             ?.takeIf { it.size == 5 }
         val seconds = parts?.get(4)?.toLongOrNull()?.takeIf { it in 0..MAX_LISTEN_DURATION_MS / 1000 }
         return SongRef(row.path?.takeIf { it.isNotBlank() }, row.title ?: parts?.get(1)?.ifBlank { null },
@@ -471,6 +469,12 @@ class Backup @Inject constructor(
                         }
                     }
                 }
+                if (normPath == null) {
+                    val expected = keyOf(0, s, "").tagKey
+                    if (SongKeys.identityFields(expected) != null) {
+                        known[""].orEmpty().singleOrNull { it.tagKey == expected }?.let { return it.songId }
+                    }
+                }
                 val found = match(s.path, s.title, s.artist, s.album, s.durationMs)
                 if (found >= 0 || (normPath == null && s.title.isNullOrBlank() && s.artist.isNullOrBlank() && s.album.isNullOrBlank())) return found
                 val existing = keys[found]
@@ -530,7 +534,7 @@ class Backup @Inject constructor(
         val folder = SongKeys.unqualified(path).substringBeforeLast('/', "")
         val rawTags = if (s.title.isNullOrBlank() && s.artist.isNullOrBlank() && s.album.isNullOrBlank()) "" else
             SongKeys.tags(folder, s.title.orEmpty(), s.artist.orEmpty(), s.album.orEmpty(), s.durationMs ?: 0)
-        val tags = if (rawTags.isBlank()) "" else if (path.isBlank()) IDENTITY_ONLY + rawTags else
+        val tags = if (rawTags.isBlank()) "" else if (path.isBlank()) SongKeys.IDENTITY_ONLY + rawTags else
             SongKeys.qualify(rawTags, SongKeys.volumeOf(path))
         return SongKeyEntity(id, path, tags)
     }
