@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_parity_sleep_timer">Sleep timer</string>
+    <string name="ui_parity_sleep_description">Stop playback after a set time.</string>
+    <string name="ui_parity_sleep_end">End of this song</string>
+    <string name="ui_parity_sleep_end_status">Stops after this song</string>
+    <string name="ui_parity_sleep_countdown">Stops in %1$s</string>
+    <string name="ui_parity_sleep_deadline">Stops at %1$s</string>
+    <string name="ui_parity_sleep_extend">Extend %1$d min</string>
+    <string name="ui_parity_sleep_off">Turn off timer</string>
+    <string name="ui_parity_hour">1 hour</string>
+    <string name="ui_parity_off">Off</string>
+    <string name="ui_parity_playback">Playback</string>
+    <string name="ui_parity_normalization">Normalize volume</string>
+    <string name="ui_parity_normalization_description">Use available ReplayGain tags to reduce differences in loudness.</string>
+    <string name="ui_parity_crossfade">Crossfade</string>
+    <string name="ui_parity_crossfade_description">Overlap the end of a song with the beginning of the next song.</string>
+    <string name="ui_parity_lyrics_online">Look up lyrics online</string>
+    <string name="ui_parity_lyrics_online_privacy">Only when viewing lyrics without embedded text, send this song’s title, artist, album and duration to LRCLIB. Turn off to keep your library completely offline.</string>
+    <string name="ui_parity_appearance">Appearance</string>
+    <string name="ui_parity_theme">Theme</string>
+    <string name="ui_parity_theme_system">System</string>
+    <string name="ui_parity_theme_light">Light</string>
+    <string name="ui_parity_theme_dark">Dark</string>
+    <string name="ui_parity_wallpaper_colors">Wallpaper colors</string>
+    <string name="ui_parity_equalizer">Equalizer</string>
+    <string name="ui_parity_equalizer_unavailable">Equalizer could not be opened</string>
+    <string name="ui_parity_notices_loading">Loading licenses…</string>
+    <string name="ui_parity_notices_unavailable">Licenses are unavailable</string>
+    <string name="ui_parity_volume">Media volume</string>
+    <string name="ui_parity_output_phone">This phone</string>
+    <string name="ui_parity_output_headphones">Headphones</string>
+    <string name="ui_parity_output_bluetooth">Bluetooth</string>
+    <string name="ui_parity_output_speaker">Speaker</string>
+    <string name="ui_parity_output_unavailable">Android audio output could not be opened</string>
+    <plurals name="ui_parity_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="ui_parity_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+</resources>
