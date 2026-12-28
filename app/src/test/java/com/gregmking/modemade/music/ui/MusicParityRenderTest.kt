@@ -28,6 +28,7 @@ import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.*
 import com.gregmking.modemade.music.ui.parity.*
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +52,7 @@ class MusicParityRenderTest {
         val track = MusicTrackUi(1L,"Same song","Artist","Album",10L,20L,60000L,
             "content://test/1",null,null,1,1)
         val playlist = MusicPlaylistDetailUiState(5L,"Road trip",loading=false,
-            entries=listOf(MusicPlaylistEntryUi(0,track),MusicPlaylistEntryUi(3,track)),editable=true)
+            entries=listOf(MusicPlaylistEntryUi(0,track),MusicPlaylistEntryUi(3,track)),editable=true,slotIds=listOf(1L,-5L,-6L,1L))
         val state = MusicParityState(collections=MusicCollectionsUiState(loading=false,
             playlists=listOf(MusicPlaylistSummaryUi(5L,"Road trip",2,null))),playlist=playlist)
         val calls = mutableListOf<Pair<String,List<Any?>>>()
@@ -130,6 +131,52 @@ class MusicParityRenderTest {
         capture("parity-lyrics-dark")
     }
 
+    @Test fun embeddedPlainLyricsOffersExplicitOneTimeLookup() {
+        val request = LyricsRequest(null,"Example","Artist","Album",10000L)
+        val result = mutableStateOf(LyricsPresentation(request,LyricsState.Found(
+            Lyrics.Plain(listOf("Test line")),LyricsSource.Embedded)))
+        var requests = 0
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                MusicLyricsContent(request,result.value,{ 0L },10000L,true,{}, { requests++ }, {},Modifier.fillMaxSize())
+            }
+        }
+        rule.onNodeWithText("Look up synced lyrics").performClick()
+        rule.runOnIdle { assertEquals(1,requests) }
+        rule.onNodeWithText("Look up synced lyrics").assertDoesNotExist()
+        rule.onNodeWithText("Test line").assertIsDisplayed()
+        rule.onNodeWithText("Embedded in audio file").assertIsDisplayed()
+        rule.runOnIdle {
+            result.value = LyricsPresentation(request,LyricsState.Found(
+                Lyrics.Synced(listOf(LyricLine(0L,"Synced test cue"))),LyricsSource.Online))
+        }
+        rule.onNodeWithText("Synced test cue").assertIsDisplayed()
+        rule.onNodeWithText("Look up synced lyrics").assertDoesNotExist()
+    }
+
+    @Test fun heavyStatisticsSubscribeOnlyWhileRouteIsComposed() {
+        val flow = MutableStateFlow(MusicStatisticsUiState())
+        val actions = recording<MusicParityActions>(mutableListOf())
+        val basic = recording<MusicActions>(mutableListOf())
+        val host = MusicParityHost(MusicParityState(collections=MusicCollectionsUiState(loading=false)),
+            actions,LyricsPresentation(),{}, {}, {}, {},null,{}, {},statsFlow=flow)
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                CompositionLocalProvider(LocalMusicParity provides host) {
+                    MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false),
+                        PlaybackState(connected=true),basic,{}, {})
+                }
+            }
+        }
+        rule.runOnIdle { assertEquals(0,flow.subscriptionCount.value) }
+        rule.onNodeWithText("Library").performClick()
+        rule.runOnIdle { assertEquals(0,flow.subscriptionCount.value) }
+        rule.onNodeWithText("Your listening").performClick()
+        rule.waitUntil { flow.subscriptionCount.value == 1 }
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitUntil { flow.subscriptionCount.value == 0 }
+    }
+
     @Test fun listeningAndRecapRenderActualSummary() {
         rule.mainClock.autoAdvance = false
         val summary = ListeningSummary(
@@ -144,7 +191,7 @@ class MusicParityRenderTest {
         var recap by mutableStateOf(false)
         rule.setContent {
             ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
-                if (recap) MusicRecapScreen(state,MusicLibraryUiState(),PlaybackState(connected=true),basic,actions,{})
+                if (recap) MusicRecapScreen(state,2026,MusicLibraryUiState(),PlaybackState(connected=true),basic,actions,{})
                 else MusicStatisticsScreen(state,MusicLibraryUiState(),PlaybackState(connected=true),basic,actions,{}, {},{ recap=true })
             }
         }

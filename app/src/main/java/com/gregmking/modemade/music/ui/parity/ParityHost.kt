@@ -2,6 +2,10 @@ package com.gregmking.modemade.music.ui.parity
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.StateFlow
+import com.gregmking.modemade.music.presentation.MusicStatisticsUiState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,8 +34,17 @@ internal data class MusicParityHost(
     val message: String?,
     val onMessage: (String)->Unit,
     val dismissMessage: ()->Unit,
+    val statsFlow: StateFlow<MusicStatisticsUiState>? = null,
 )
 internal val LocalMusicParity = compositionLocalOf<MusicParityHost?> { null }
+
+/** Heavy listening aggregates subscribe only in the actual Statistics/Recap destination. */
+@Composable
+internal fun MusicParityHost.routeStatistics(): MusicStatisticsUiState {
+    val flow = statsFlow ?: return state.stats
+    val stats by flow.collectAsStateWithLifecycle()
+    return stats
+}
 
 @Composable
 internal fun MusicNoticeBanner() {

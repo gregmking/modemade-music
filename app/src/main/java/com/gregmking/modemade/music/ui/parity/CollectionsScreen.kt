@@ -137,6 +137,8 @@ internal fun MusicCollectionsScreen(
 }
 
 /** The actual user playlist, including slot positions that survive missing/unavailable files. */
+private data class PlaylistUndo(val position: Int, val songId: Long, val expectedSlots: List<Long>)
+
 @Composable
 internal fun MusicPlaylistDetailScreen(
     id: Long, state: MusicParityState, library: MusicLibraryUiState, playback: PlaybackState,
@@ -155,12 +157,14 @@ internal fun MusicPlaylistDetailScreen(
     var rows by remember(id) { mutableStateOf(loaded) }
     var dragging by remember(id) { mutableStateOf(false) }
     var dragBase by remember(id) { mutableStateOf<List<MusicPlaylistEntryUi>?>(null) }
+    var dragSlots by remember(id) { mutableStateOf<List<Long>?>(null) }
+    val latestSlots by rememberUpdatedState(detail.slotIds)
     val latestLoaded by rememberUpdatedState(loaded)
     var naming by rememberSaveable(id) { mutableStateOf(false) }
     var deleting by rememberSaveable(id) { mutableStateOf(false) }
     var picking by rememberSaveable(id) { mutableStateOf(false) }
     var busy by remember(id) { mutableStateOf(false) }
-    var undo by remember(id) { mutableStateOf<Pair<Int,Long>?>(null) }
+    var undo by remember(id) { mutableStateOf<PlaylistUndo?>(null) }
     val locked = busy || detail.editing
     val listState = rememberLazyListState()
     val haptics = rememberUiHaptics()
@@ -187,25 +191,30 @@ internal fun MusicPlaylistDetailScreen(
             onMessage(resources.getString(if (ok) R.string.ui_parity_exported else R.string.ui_parity_export_failed))
         }
     }
-    fun saveOrder() {
+    fun saveOrder(expectedSlots: List<Long>) {
         val order = rows.map { it.position }
         if (order == loaded.map { it.position }) return
         busy = true
-        actions.reorderPlaylist(id,order) { ok ->
-            if (!ok) { busy = false; rows = loaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
+        actions.reorderPlaylist(id,order,expectedSlots) { ok ->
+            if (!ok) { busy = false; rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
         }
     }
     fun move(from: Int, to: Int) {
         if (locked || dragging || from !in rows.indices || to !in rows.indices || from == to) return
         rows = rows.toMutableList().apply { add(to,removeAt(from)) }
-        saveOrder()
+        saveOrder(detail.slotIds)
     }
     fun remove(index: Int) {
         if (locked || dragging || index !in rows.indices) return
         busy = true
-        val position = rows[index].position
-        actions.removePlaylistTrack(id,position) { songId ->
-            if (songId != null) undo = position to songId
+        val entry = rows[index]
+        val position = entry.position
+        val snapshot = detail.slotIds
+        if (snapshot.getOrNull(position) != entry.track.id) {
+            busy = false; rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)); return
+        }
+        actions.removePlaylistTrack(id,position,snapshot) { songId ->
+            if (songId != null && songId == entry.track.id) undo = PlaylistUndo(position,songId,snapshot.toMutableList().apply { removeAt(position) })
             else { busy = false; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
         }
     }
@@ -240,7 +249,7 @@ internal fun MusicPlaylistDetailScreen(
                     AppText(stringResource(R.string.ui_parity_removed_playlist), Modifier.weight(1f), TextRole.Supporting)
                     AppButton(stringResource(R.string.ui_parity_undo), {
                         undo = null
-                        actions.undoRemove(id,removed.first,removed.second) { ok ->
+                        actions.undoRemove(id,removed.position,removed.songId,removed.expectedSlots) { ok ->
                             if (!ok) onMessage(resources.getString(R.string.ui_parity_operation_failed))
                         }
                     }, enabled = !locked, kind = ButtonKind.Text)
@@ -263,11 +272,13 @@ internal fun MusicPlaylistDetailScreen(
                                 Box(Modifier.size(48.dp)
                                     .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
                                     .draggableHandle(enabled = !locked,
-                                        onDragStarted = { dragBase = latestLoaded; dragging = true; haptics(UiHaptic.Select) },
+                                        onDragStarted = { dragBase = latestLoaded; dragSlots = latestSlots; dragging = true; haptics(UiHaptic.Select) },
                                         onDragStopped = {
                                             dragging = false
-                                            if (dragBase == latestLoaded) saveOrder() else rows = latestLoaded
-                                            dragBase = null; haptics(UiHaptic.Confirm)
+                                            val snapshot = dragSlots
+                                            if (snapshot != null && dragBase == latestLoaded && snapshot == latestSlots) saveOrder(snapshot)
+                                            else { rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
+                                            dragBase = null; dragSlots = null; haptics(UiHaptic.Confirm)
                                         }),
                                     contentAlignment = Alignment.Center) { MusicDragGlyph() }
                                 PlatformMusicIcon(UiSymbol.Previous,stringResource(R.string.ui_music_move_up),enabled = !locked && !dragging && index > 0) { move(index,index-1) }

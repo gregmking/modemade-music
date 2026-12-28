@@ -614,10 +614,10 @@ private fun MusicDetail(library: MusicLibraryUiState, playback: PlaybackState, a
         MusicRoute.Genre -> if (parity != null) MusicGenreDetailScreen(nav.id,parity.state.genre,library,playback,actions,parity.actions,moreTrack)
         MusicRoute.Folder -> if (parity != null) MusicFolderDetailScreen(nav.path,parity.state.folder,library,playback,actions,parity.actions,
             openFolder = { nav.open(MusicRoute.Folder,path = it) },onMoreTrack = moreTrack)
-        MusicRoute.Stats -> if (parity != null) MusicStatisticsScreen(parity.state.stats,library,playback,actions,parity.actions,
+        MusicRoute.Stats -> if (parity != null) MusicStatisticsScreen(parity.routeStatistics(),library,playback,actions,parity.actions,
             openAlbum = { nav.open(MusicRoute.Album,it) },openArtist = { nav.open(MusicRoute.Artist,it) },
             openRecap = { nav.open(MusicRoute.Recap,it.toLong()) })
-        MusicRoute.Recap -> if (parity != null) MusicRecapScreen(parity.state.stats,nav.id.toInt(),library,playback,actions,parity.actions,parity.onMessage)
+        MusicRoute.Recap -> if (parity != null) MusicRecapScreen(parity.routeStatistics(),nav.id.toInt(),library,playback,actions,parity.actions,parity.onMessage)
         MusicRoute.Settings -> if (parity != null) MusicSettingsScreen(parity.state,playback,parity.actions,actions,
             openFolders = { nav.open(MusicRoute.Folders) },openNotices = { nav.open(MusicRoute.Notices) },onMessage = parity.onMessage)
         MusicRoute.Notices -> LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp)) {

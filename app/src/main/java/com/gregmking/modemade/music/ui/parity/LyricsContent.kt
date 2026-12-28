@@ -39,6 +39,8 @@ internal fun MusicLyricsContent(
         return
     }
     val current = result.takeIf { it.request == request }?.state ?: LyricsState.Loading
+    var requestedOnline by remember(request) { mutableStateOf(false) }
+    val authorize = { requestedOnline = true; allowOnline() }
     when (current) {
         is LyricsState.Found -> Column(modifier.fillMaxSize()) {
             val sourceLabel = when (current.source) {
@@ -48,6 +50,12 @@ internal fun MusicLyricsContent(
             }
             AppText(stringResource(sourceLabel),modifier = Modifier.padding(horizontal=16.dp,vertical=4.dp),
                 role = TextRole.Caption,tone = TextTone.Secondary)
+            if (canOfferSyncedLookup(request, current, requestedOnline)) {
+                AppText(stringResource(R.string.ui_parity_lyrics_lookup_disclosure), Modifier.padding(horizontal = 16.dp),
+                    role = TextRole.Supporting, tone = TextTone.Secondary)
+                AppButton(stringResource(R.string.ui_parity_lyrics_lookup_synced), authorize,
+                    modifier = Modifier.padding(horizontal = 16.dp), kind = ButtonKind.Text)
+            }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (val lyrics = current.lyrics) {
                     is Lyrics.Synced -> SyncedLyrics(lyrics.lines,position,durationMs,canSeek,seek,Modifier.fillMaxSize())
@@ -64,7 +72,7 @@ internal fun MusicLyricsContent(
         LyricsState.LookupOff -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
             AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_lyrics_not_embedded),
                 detail = stringResource(R.string.ui_parity_lyrics_lookup_disclosure),
-                action = LabeledAction(stringResource(R.string.ui_parity_lyrics_allow_lookup),allowOnline))
+                action = LabeledAction(stringResource(R.string.ui_parity_lyrics_allow_lookup),authorize))
         }
         LyricsState.Loading -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
             AppStatus(StatusKind.Loading,stringResource(R.string.ui_parity_lyrics_loading))
@@ -85,6 +93,10 @@ internal fun MusicLyricsContent(
         }
     }
 }
+
+internal fun canOfferSyncedLookup(request: LyricsRequest, state: LyricsState, requestedOnline: Boolean): Boolean =
+    !requestedOnline && state is LyricsState.Found && state.lyrics is Lyrics.Plain &&
+        state.source == LyricsSource.Embedded && LyricsRepository.canLookUpOnline(request)
 
 @Composable
 private fun SyncedLyrics(lines: List<LyricLine>, position: ()->Long, durationMs: Long, canSeek: Boolean,

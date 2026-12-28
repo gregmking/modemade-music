@@ -28,6 +28,7 @@ import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.music.lyrics.LyricsViewModel
 import com.gregmking.modemade.music.presentation.MusicViewModel
+import com.gregmking.modemade.music.presentation.MusicStatisticsUiState
 import com.gregmking.modemade.music.ui.MusicScreen
 import com.gregmking.modemade.music.ui.ViewModelMusicActions
 import com.gregmking.modemade.music.ui.parity.*
@@ -89,7 +90,8 @@ class MainActivity : ComponentActivity() {
             val playlist by model.playlistDetailState.collectAsStateWithLifecycle()
             val genre by model.genreDetailState.collectAsStateWithLifecycle()
             val folder by model.folderDetailState.collectAsStateWithLifecycle()
-            val stats by model.statsState.collectAsStateWithLifecycle()
+            val listeningHome by model.listeningHomeState.collectAsStateWithLifecycle()
+            val stats = MusicStatisticsUiState(weeklyMinutes = listeningHome.weeklyMinutes, recapReadyYear = listeningHome.recapReadyYear)
             val settings by model.settingsState.collectAsStateWithLifecycle()
             val fileBusy by model.playlistFileBusy.collectAsStateWithLifecycle()
             val backupActivity by model.backupActivity.collectAsStateWithLifecycle()
@@ -119,7 +121,7 @@ class MainActivity : ComponentActivity() {
                 hideLyrics = lyricsModel::hide,
                 allowLyrics = { model.setLyricsOnline(true); lyricsModel.setOnlineAllowed(true) },
                 retryLyrics = lyricsModel::retry,
-                message = message,onMessage = { message = it },dismissMessage = { message = null })
+                message = message,onMessage = { message = it },dismissMessage = { message = null }, statsFlow = model.statsState)
             ModemadeTheme(SelectedSkin,ThemeMode.valueOf(settings.themeMode.name),
                 dynamicColor = settings.wallpaperColors ?: SelectedSkin.defaultDynamicColor) {
                 PlatformMusicHaptics {

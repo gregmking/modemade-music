@@ -179,4 +179,5 @@
     <string name="ui_parity_artist_liked">Liked songs by %1$s</string>
     <string name="ui_parity_timer_active">Sleep timer active</string>
     <string name="ui_parity_more_options">More options</string>
+    <string name="ui_parity_lyrics_lookup_synced">Look up synced lyrics</string>
 </resources>
