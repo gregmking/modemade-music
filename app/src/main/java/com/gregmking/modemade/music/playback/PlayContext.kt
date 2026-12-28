@@ -84,6 +84,7 @@ internal object Commands {
     const val PLAY_CONTEXT = "com.gregmking.modemade.music.PLAY_CONTEXT"
     const val TOGGLE_SHUFFLE = "com.gregmking.modemade.music.TOGGLE_SHUFFLE"
     const val CYCLE_REPEAT = "com.gregmking.modemade.music.CYCLE_REPEAT"
+    const val REMOVE_QUEUE_INDEX = "com.gregmking.modemade.music.REMOVE_QUEUE_INDEX"
     const val MOVE_IN_QUEUE = "com.gregmking.modemade.music.MOVE_IN_QUEUE"
     const val REMOVE_SONG = "com.gregmking.modemade.music.REMOVE_SONG"
     const val TOGGLE_LIKE = "com.gregmking.modemade.music.TOGGLE_LIKE"
@@ -100,7 +101,7 @@ internal object Commands {
     const val TOGGLE_PLAY_PAUSE = "com.gregmking.modemade.music.TOGGLE_PLAY_PAUSE"
     const val PLAY_QUEUE_INDEX = "com.gregmking.modemade.music.PLAY_QUEUE_INDEX"
     val all = listOf(PLAY_CONTEXT, TOGGLE_SHUFFLE, CYCLE_REPEAT, MOVE_IN_QUEUE, RESTORE,
-        ENQUEUE, CLEAR_UP_NEXT, PERMISSION_LOST, TOGGLE_PLAY_PAUSE, PLAY_QUEUE_INDEX, SET_SLEEP_TIMER, REMOVE_SONG, PLAY_FROM_SEARCH, PLAY_EXTERNAL, PLAY_PLAYLIST_SLOT, TOGGLE_LIKE, SKIP_NEXT, SKIP_PREVIOUS)
+        ENQUEUE, CLEAR_UP_NEXT, PERMISSION_LOST, TOGGLE_PLAY_PAUSE, PLAY_QUEUE_INDEX, SET_SLEEP_TIMER, REMOVE_SONG, PLAY_FROM_SEARCH, PLAY_EXTERNAL, PLAY_PLAYLIST_SLOT, TOGGLE_LIKE, SKIP_NEXT, SKIP_PREVIOUS, REMOVE_QUEUE_INDEX)
 }
 
 /** Arguments of [Commands.ENQUEUE]. A song, or an album or artist as a [PlayContext] kind. */

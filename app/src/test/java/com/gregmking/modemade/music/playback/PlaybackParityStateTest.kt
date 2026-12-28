@@ -29,6 +29,15 @@ class PlaybackParityStateTest {
         assertTrue(Commands.REMOVE_SONG in Commands.all)
     }
 
+    @Test fun upcomingIsDisplayOrderNotCanonicalIndex() {
+        val shuffled = listOf(3, 1, 4, 0, 2)
+        assertTrue(isUpcomingIndex(shuffled, 4, 0))
+        assertFalse(isUpcomingIndex(shuffled, 4, 3))
+        assertFalse(isUpcomingIndex(shuffled, 4, 4))
+        assertFalse(isUpcomingIndex(shuffled, 4, 99))
+        assertFalse(isUpcomingIndex(shuffled, 99, 0))
+    }
+
     @Test fun sleepArgumentsRestrictUnexpectedOrExcessiveIntervals() {
         val allowed = listOf(0, -1, -5, -15, 1, 30, 1440)
         val refused = listOf(Int.MIN_VALUE, -16, -2, 1441, Int.MAX_VALUE)

@@ -237,6 +237,7 @@ class PlayerConnection @Inject constructor(
             audioSessionId = SessionExtras.audioSession(found.sessionExtras),
             normalizationEnabled = found.sessionExtras.getBoolean(PlaybackService.NORMALIZATION_EXTRA),
             crossfadeSeconds = found.sessionExtras.getInt(PlaybackService.CROSSFADE_EXTRA),
+            queueRevision = found.sessionExtras.getLong(PlaybackService.QUEUE_REVISION_EXTRA),
             error = found.sessionExtras.getString(PlaybackService.ERROR_EXTRA)
                 ?: found.playerError?.let { context.getString(R.string.music_playback_failed) },
         )
@@ -332,7 +333,20 @@ class PlayerConnection @Inject constructor(
     fun toggleShuffle() = send(Commands.TOGGLE_SHUFFLE)
     fun cycleRepeat() = send(Commands.CYCLE_REPEAT)
     fun playQueueIndex(index: Int) = send(Commands.PLAY_QUEUE_INDEX, Bundle().apply { putInt("index", index) })
-    fun moveQueue(from: Int, to: Int) = send(Commands.MOVE_IN_QUEUE, QueueArgs.bundle(from, to))
+    fun moveQueue(from: Int, to: Int) {
+        val value = state.value
+        val source = value.playOrder.getOrNull(from)?.let(value.queue::getOrNull) ?: return
+        val target = value.playOrder.getOrNull(to)?.let(value.queue::getOrNull) ?: return
+        moveQueue(from, to, source.id, value.queueRevision, target.id)
+    }
+    fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long = -1L) =
+        send(Commands.MOVE_IN_QUEUE, QueueArgs.bundle(from, to).apply {
+            putLong("songId", expectedId); putLong("queueRevision", queueRevision); putLong("targetSongId", expectedTargetId)
+        })
+    fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long = state.value.queueRevision) =
+        send(Commands.REMOVE_QUEUE_INDEX, Bundle().apply {
+            putInt("index", canonicalIndex); putLong("songId", expectedId); putLong("queueRevision", queueRevision)
+        })
     fun removeSong(id: Long) = send(Commands.REMOVE_SONG, Bundle().apply { putLong("songId", id) })
     fun setSleepTimer(minutes: Int) = send(Commands.SET_SLEEP_TIMER, SleepArgs.bundle(minutes))
     fun audioSession(): Int = state.value.audioSessionId

@@ -84,6 +84,7 @@ class PlaybackService : MediaLibraryService() {
     private val enqueueLock = Mutex()
     private var pendingPlay: CompletableDeferred<Unit>? = null
     private var generation = 0L
+    private var queueRevision = SystemClock.elapsedRealtimeNanos()
     private data class PendingInstall(val generation: Long, val ids: List<String>, val metadata: MediaMetadata,
         val shuffle: Boolean, val order: IntArray?, val repeat: Int?)
     private var pendingInstall: PendingInstall? = null
@@ -524,6 +525,7 @@ class PlaybackService : MediaLibraryService() {
         player = incoming
         incoming.addListener(listener)
         session?.player = incoming
+        bumpQueueRevision()
         announceAudioSession()
         updateAlbumInOrder()
         newListen()
@@ -581,8 +583,11 @@ class PlaybackService : MediaLibraryService() {
             putString(ERROR_EXTRA, error)
             putBoolean(NORMALIZATION_EXTRA, loudness.enabled)
             putInt(CROSSFADE_EXTRA, if (::crossfader.isInitialized) (crossfader.fadeMs / 1_000L).toInt() else 0)
+            putLong(QUEUE_REVISION_EXTRA, queueRevision)
         })
     }
+
+    private fun bumpQueueRevision() { queueRevision++; publishExtras() }
 
     private fun announceAudioSession() {
         val id = player.audioSessionId
@@ -715,6 +720,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            bumpQueueRevision()
             timeListen(songChanged = true)
             newListen()
             measureUpcoming()
@@ -727,6 +733,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
                 applyPendingSessionInstall()
+                bumpQueueRevision()
                 updateAlbumInOrder()
                 measureUpcoming()
             }
@@ -734,6 +741,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             if (shuffleModeEnabled && !applyingOrder) player.reshuffle()
+            bumpQueueRevision()
             if (updateAlbumInOrder()) measureUpcoming()
             saveSoon()
         }
@@ -857,8 +865,43 @@ class PlaybackService : MediaLibraryService() {
                             } else { setSleepTimer(minutes); result() }
                         }
                         Commands.ENQUEUE -> enqueue(EnqueueArgs.kind(args), EnqueueArgs.id(args), EnqueueArgs.next(args))
-                        Commands.MOVE_IN_QUEUE -> result(if (player.moveInPlayOrder(args.getInt(QueueArgs.FROM,-1), args.getInt(QueueArgs.TO,-1)))
-                            SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE)
+                        Commands.MOVE_IN_QUEUE -> {
+                            val from = args.getInt(QueueArgs.FROM,-1)
+                            val to = args.getInt(QueueArgs.TO,-1)
+                            val display = player.playOrder()
+                            val source = display.getOrNull(from)
+                            val target = display.getOrNull(to)
+                            val revision = args.getLong("queueRevision", -1L)
+                            val expected = args.getLong("songId", -1L).toString()
+                            val expectedTarget = args.getLong("targetSongId", -1L)
+                            if (revision != queueRevision || source == null || target == null ||
+                                !isUpcomingIndex(display, player.currentMediaItemIndex, source) ||
+                                !isUpcomingIndex(display, player.currentMediaItemIndex, target) ||
+                                player.getMediaItemAt(source).mediaId != expected ||
+                                (expectedTarget >= 0 && player.getMediaItemAt(target).mediaId != expectedTarget.toString())) {
+                                result(SessionError.ERROR_BAD_VALUE)
+                            } else {
+                                queueRevision++ // invalidate concurrent stale commands before mutation/event dispatch
+                                val moved = player.moveInPlayOrder(from, to)
+                                publishExtras()
+                                result(if (moved) SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE)
+                            }
+                        }
+                        Commands.REMOVE_QUEUE_INDEX -> {
+                            val index = args.getInt("index", -1)
+                            val expected = args.getLong("songId", -1L).toString()
+                            val display = player.playOrder()
+                            if (args.getLong("queueRevision",-1L) != queueRevision || index !in 0 until player.mediaItemCount ||
+                                !isUpcomingIndex(display, player.currentMediaItemIndex, index) ||
+                                player.getMediaItemAt(index).mediaId != expected) result(SessionError.ERROR_BAD_VALUE)
+                            else {
+                                queueRevision++
+                                player.removeMediaItem(index)
+                                publishExtras()
+                                saveSoon()
+                                result()
+                            }
+                        }
                         Commands.CLEAR_UP_NEXT -> { player.clearUpNext(); result() }
                         Commands.REMOVE_SONG -> {
                             val id = args.getLong("songId", -1L)
@@ -1010,6 +1053,7 @@ class PlaybackService : MediaLibraryService() {
         const val ERROR_EXTRA = "musicPlaybackError"
         const val NORMALIZATION_EXTRA = "musicNormalizationEnabled"
         const val CROSSFADE_EXTRA = "musicCrossfadeSeconds"
+        const val QUEUE_REVISION_EXTRA = "musicQueueRevision"
         private const val FADE_MS = 4_000L
         private const val FADE_STEPS = 30
         private val MUSIC = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
