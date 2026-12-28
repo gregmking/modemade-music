@@ -68,7 +68,7 @@ class VolumeRelinkScanTest {
     private val card = Row(2L, "abcd-1234", "Card recording")
 
     private fun scanner() = LibraryScanner(db, MediaStoreSource(context.contentResolver), TagReader(context),
-        ArtworkStore(context, context.contentResolver), PendingFolderChoices.None)
+        ArtworkStore(context, context.contentResolver), PendingFolderChoices.None, MediaIndex.Stable)
 
     @Before fun setUp() {
         Media.rows = listOf(primary, card)

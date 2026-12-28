@@ -34,7 +34,7 @@ class IncrementalScanTest {
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).allowMainThreadQueries().build()
         val resolver = context.contentResolver
-        scanner = LibraryScanner(db, MediaStoreSource(resolver), TagReader(context), ArtworkStore(context, resolver), PendingFolderChoices.None)
+        scanner = LibraryScanner(db, MediaStoreSource(resolver), TagReader(context), ArtworkStore(context, resolver), PendingFolderChoices.None, MediaIndex.Stable)
         val sql = db.openHelper.writableDatabase
         sql.execSQL("CREATE TEMP TABLE writes (tbl TEXT, op TEXT, id INTEGER)")
         for (table in listOf("song", "album", "artist")) {

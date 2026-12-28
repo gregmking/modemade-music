@@ -280,6 +280,13 @@ interface UserDataDao {
     @Query("DELETE FROM song_key WHERE songId = :songId")
     suspend fun deleteKey(songId: Long)
 
+    /** Every MediaStore id that a like, a play or a playlist names; ids of our own are negative. */
+    @Query(
+        """SELECT songId FROM liked WHERE songId >= 0 UNION SELECT songId FROM playlist_song WHERE songId >= 0
+             UNION SELECT songId FROM play WHERE songId >= 0""",
+    )
+    suspend fun namedMediaIds(): List<Long>
+
     /** Keys of songs that are gone and that nothing refers to any more. */
     @Query(
         """DELETE FROM song_key WHERE songId NOT IN (SELECT id FROM song)

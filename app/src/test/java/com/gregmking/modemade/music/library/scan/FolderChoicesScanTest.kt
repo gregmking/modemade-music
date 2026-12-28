@@ -81,7 +81,7 @@ class FolderChoicesScanTest {
         Robolectric.setupContentProvider(FakeMediaProvider::class.java, MediaStore.AUTHORITY)
         db = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).allowMainThreadQueries().build()
         val resolver = context.contentResolver
-        scanner = LibraryScanner(db, MediaStoreSource(resolver), TagReader(context), ArtworkStore(context, resolver), PendingFolderChoices.None)
+        scanner = LibraryScanner(db, MediaStoreSource(resolver), TagReader(context), ArtworkStore(context, resolver), PendingFolderChoices.None, MediaIndex.Stable)
     }
 
     @After
