@@ -65,7 +65,7 @@ internal fun MusicCollectionsScreen(
             onMessage(when {
                 result == null -> resources.getString(R.string.ui_parity_import_failed)
                 result.playlistId == null -> resources.getString(R.string.ui_parity_import_no_match, result.name)
-                else -> resources.getString(R.string.ui_parity_imported, result.matched, result.total, result.name)
+                else -> resources.getQuantityString(R.plurals.ui_parity_imported, result.total, result.matched, result.total, result.name)
             })
             result?.playlistId?.let(openPlaylist)
         }
