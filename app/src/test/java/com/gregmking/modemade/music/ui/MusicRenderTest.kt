@@ -63,7 +63,8 @@ class MusicRenderTest {
         val actions = object : FakeMusicActions() {
             override fun togglePlaying() {
                 super.togglePlaying()
-                playback.value = playback.value.copy(playing = !playback.value.playing, playWhenReady = !playback.value.playWhenReady)
+                val ready = !playback.value.showPause
+                playback.value = playback.value.copy(playing = ready, playWhenReady = ready, showPause = ready)
             }
             override fun playAlbum(id: Long, shuffle: Boolean) { commands.add("album:$id:$shuffle") }
             override fun playQueueIndex(canonicalIndex: Int) { commands.add("queue:$canonicalIndex") }
@@ -215,6 +216,31 @@ class MusicRenderTest {
         rule.onNodeWithContentDescription("Close Now Playing").performClick()
         settle()
         rule.onNodeWithContentDescription("Open Now Playing for Restored").assertIsDisplayed()
+    }
+
+    @Test fun endedPlaybackShowsPlayAndBufferingKeepsPause() {
+        rule.mainClock.autoAdvance = false
+        // STATE_ENDED may retain playWhenReady; the service still restarts from Play.
+        val playback = mutableStateOf(PlaybackState(connected = true,
+            queue = listOf(PlaybackTrack(1L, "content://test/1", "Terminal track", "Artist", "Album", 60000L)),
+            currentIndex = 0, playOrder = listOf(0), durationMs = 60000L, positionMs = 60000L,
+            playing = false, playWhenReady = true, showPause = false))
+        rule.setContent {
+            ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+                MusicScreen(MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false),
+                    playback.value, FakeMusicActions(), {}, {})
+            }
+        }
+        settle()
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Open Now Playing for Terminal track").performClick()
+        settle()
+        rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        // Buffering is not audible yet but already has a play intent that can be paused.
+        rule.runOnIdle { playback.value = playback.value.copy(positionMs = 0L, showPause = true) }
+        settle()
+        rule.onNodeWithContentDescription("Pause").assertIsDisplayed()
     }
 
     @Test fun deniedPermissionIsNotAnEmptyLibraryAndCanRequestAgain() {
