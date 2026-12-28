@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,5 +39,27 @@ class AlbumOrderTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test fun detailProjectionMatchesAuthoritativeQueueOrderWithDuplicateAndMissingTrackNumbers() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), MusicDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            db.albums().upsertAll(listOf(
+                AlbumEntity(9, "Album", "album", 7, "Artist", 2020, 3, 0, null, null),
+                AlbumEntity(10, "Album", "album", 7, "Artist", 2020, 1, 0, null, null),
+            ))
+            db.songs().upsertAll(listOf(
+                song(5, 1, null, "Bonus").copy(artistId = 7),
+                song(1, 1, 1, "Zulu").copy(artistId = 7),
+                song(4, 1, 1, "Alpha").copy(artistId = 7),
+                song(2, 1, 1, "Other Album").copy(artistId = 7, albumId = 10),
+            ))
+            val projection = db.songs().observeDetailOrder().first()
+            assertEquals(listOf(4L, 1L, 5L), db.songs().forAlbum(9).map { it.id })
+            assertEquals(listOf(4L, 1L, 5L, 2L), db.songs().observeForArtist(7).first().map { it.id })
+            assertEquals(db.songs().forAlbum(9).map { it.id }, projection.filter { it.albumId == 9L }.map { it.id })
+            assertEquals(db.songs().observeForArtist(7).first().map { it.id }, projection.filter { it.artistId == 7L }.map { it.id })
+        } finally { db.close() }
     }
 }

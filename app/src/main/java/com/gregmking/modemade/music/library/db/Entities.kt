@@ -111,3 +111,6 @@ data class AlbumSeedColor(val id: Long, val seedColor: Int)
 
 /** Each album's newest song's date added, for sorting albums by Date added. */
 data class AlbumDateAdded(val albumId: Long, val dateAdded: Long)
+
+/** IDs in the exact album/artist playback order, without duplicating song metadata. */
+data class SongDetailOrder(val id: Long, val artistId: Long, val albumId: Long)
