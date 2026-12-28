@@ -17,18 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           persist-credentials: false
       - name: Check pinned shared library
         run: test "$(git -C modemade-ui rev-parse HEAD)" = "$(git rev-parse HEAD:modemade-ui)"
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
       # Also validates the checked-in Gradle wrapper.
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Lint, unit tests, debug and unsigned release builds (both flavors)
         run: >-
           ./gradlew
@@ -70,14 +70,14 @@ jobs:
                   print(f"{path.name}: {width}x{height}, {len(data)} bytes")
           PY
       - name: Keep Material debug APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: modemade-music-material-debug
           path: app/build/outputs/apk/material/debug/*.apk
           if-no-files-found: error
           retention-days: 14
       - name: Keep Nothing debug APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: modemade-music-nothing-debug
           path: app/build/outputs/apk/nothing/debug/*.apk
@@ -85,7 +85,7 @@ jobs:
           retention-days: 14
       - name: Keep actual host-rendered Music screens
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: modemade-music-renders
           path: app/build/music-renders/*.png
@@ -93,7 +93,7 @@ jobs:
           retention-days: 14
       - name: Keep test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: app/build/test-results/
@@ -101,7 +101,7 @@ jobs:
           retention-days: 14
       - name: Keep reports
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports
           path: |

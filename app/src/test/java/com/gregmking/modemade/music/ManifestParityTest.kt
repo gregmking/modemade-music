@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +29,8 @@ class ManifestParityTest {
         assertNotNull(provider)
         assertFalse(provider!!.exported)
         assertTrue(provider.grantUriPermissions)
+        // FileProvider compares paths with "/", which Windows doesn't use; CI covers the rest.
+        assumeTrue(File.separatorChar == '/')
         val recap = File(context.cacheDir, "recap/test-recap.png")
         val outside = File(context.cacheDir, "unrelated-private-file")
         recap.parentFile?.mkdirs()
