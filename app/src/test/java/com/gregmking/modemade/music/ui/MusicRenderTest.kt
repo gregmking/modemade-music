@@ -218,28 +218,42 @@ class MusicRenderTest {
         rule.onNodeWithContentDescription("Open Now Playing for Restored").assertIsDisplayed()
     }
 
-    @Test fun endedPlaybackShowsPlayAndBufferingKeepsPause() {
-        rule.mainClock.autoAdvance = false
+    @Test fun endedPlaybackShowsPlayInMiniAndPlayer() {
         // STATE_ENDED may retain playWhenReady; the service still restarts from Play.
-        val playback = mutableStateOf(PlaybackState(connected = true,
+        // No waveform is running here; let the normal Compose test clock settle transitions.
+        val playback = PlaybackState(connected = true,
             queue = listOf(PlaybackTrack(1L, "content://test/1", "Terminal track", "Artist", "Album", 60000L)),
             currentIndex = 0, playOrder = listOf(0), durationMs = 60000L, positionMs = 60000L,
-            playing = false, playWhenReady = true, showPause = false))
+            playing = false, playWhenReady = true, showPause = false)
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
                 MusicScreen(MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false),
-                    playback.value, FakeMusicActions(), {}, {})
+                    playback, FakeMusicActions(), {}, {})
             }
         }
-        settle()
         rule.onNodeWithContentDescription("Play").assertIsDisplayed()
         rule.onNodeWithContentDescription("Open Now Playing for Terminal track").performClick()
-        settle()
+        rule.waitForIdle()
         rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
         rule.onNodeWithContentDescription("Play").assertIsDisplayed()
-        // Buffering is not audible yet but already has a play intent that can be paused.
-        rule.runOnIdle { playback.value = playback.value.copy(positionMs = 0L, showPause = true) }
-        settle()
+    }
+
+    @Test fun bufferingPlaybackShowsPauseInMiniAndPlayer() {
+        // A pending play intent is pausable even when no audio is audible yet.
+        val playback = PlaybackState(connected = true,
+            queue = listOf(PlaybackTrack(1L, "content://test/1", "Buffering track", "Artist", "Album", 60000L)),
+            currentIndex = 0, playOrder = listOf(0), durationMs = 60000L, positionMs = 0L,
+            playing = false, playWhenReady = true, showPause = true)
+        rule.setContent {
+            ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+                MusicScreen(MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false),
+                    playback, FakeMusicActions(), {}, {})
+            }
+        }
+        rule.onNodeWithContentDescription("Pause").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Open Now Playing for Buffering track").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
         rule.onNodeWithContentDescription("Pause").assertIsDisplayed()
     }
 
