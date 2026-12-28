@@ -1,0 +1,25 @@
+# Refrain feature parity plan
+
+Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), commit `711d7d3b56832b8f6f97a116242ef65b163a1960`. Existing Refrain and its user data remain independent. Items below are goals, not claims of implemented support.
+
+## Initial vertical slice (after shared UI contracts are stable)
+
+- [ ] Port local music permissions and MediaStore scan pipeline; incremental indexing, changed/missing media handling, volume-aware content URIs and folder selection preservation.
+- [ ] Establish library data model, persistence and observable state; browse songs/artists/albums and select a playable track.
+- [ ] Media3 playback session, active track/queue and track selection, play/pause, seeking, queue transitions, audio focus and media notification; preserve paused restoration.
+- [ ] Library and Now Playing (including shared mini-player and controls) in both design flavors; shared actions, not duplicate state.
+- [ ] Unit regressions from the source for scanner/identity and queue behaviors; device playback/background and both-style screen review. Actual upgrade/skin-switch storage compatibility must be verified before signed publication.
+
+## Later parity (requires further direction)
+
+- [ ] Library search, genres/folders, sort options, permission/onboarding and storage edge cases.
+- [ ] Likes, playlists, multi-select search, queue insertion/reorder, Recent tracks, swipes and volume-aware M3U import/export; reject ambiguous or nonmatching paths.
+- [ ] Listening history, stats, yearly Recap and explicit share; no off-device telemetry.
+- [ ] Portable backup/restore (songs missing, moved, duplicated, changed duration, unresolved references, idempotent re-import) and database migration tests; never wipe user-owned data for a schema change.
+- [ ] Album artwork and optional online lyrics lookup (embedded preference, conservative identity matching and verified cache behavior); explicit privacy controls.
+- [ ] Gapless playback, optional crossfade/ReplayGain, sleep timer, external audio intents and session resume.
+- [ ] Android Auto, Bluetooth/lock screen controls, widget and adaptive tablet/foldable/landscape layouts.
+- [ ] Light/dark, optional dynamic color where the skin supports it, themed icon, gestures, translations and accessibility.
+- [ ] Release-specific signing, packaging/store metadata, legal notices and documented migration path.
+
+When a requirement changes, explain why rather than silently dropping a regression or claiming parity.
