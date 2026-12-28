@@ -210,7 +210,7 @@ private fun StatsBars(title: String,values: List<Long>,labels: List<String>,desc
                     val h = ((value.toDouble() / max).coerceIn(0.0,1.0) * size.height).toFloat()
                     val height = if (value > 0L) h.coerceAtLeast(2.dp.toPx()) else 1.dp.toPx()
                     drawRoundRect(if (value == max && value > 0L) c.accent else c.outline,
-                        topLeft = Offset((if(rtl) values.lastIndex-i else i)*pitch + (pitch-width)/2f,size.height-height),
+                        topLeft = Offset(chartBucketIndex(i,values.size,rtl)*pitch + (pitch-width)/2f,size.height-height),
                         size = Size(width,height),cornerRadius = CornerRadius(radius))
                 }
             }
@@ -358,3 +358,5 @@ private suspend fun shareRecapImage(context: Context,layer: GraphicsLayer,year: 
     context.startActivity(Intent.createChooser(send,title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     true
 } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+
+internal fun chartBucketIndex(index:Int,count:Int,rtl:Boolean):Int = if(rtl) count-1-index else index

@@ -139,7 +139,7 @@ internal fun MusicSongToolsPanel(
 }
 
 @Composable
-private fun SongMetadataRows(metadata: MusicTrackMetadata) {
+internal fun SongMetadataRows(metadata: MusicTrackMetadata) {
     val context = LocalContext.current
     val track = metadata.track
     val rows = buildList {
