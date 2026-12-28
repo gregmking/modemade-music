@@ -182,7 +182,7 @@ internal fun MusicQueuePanel(playback: PlaybackState, library: MusicLibraryUiSta
 }
 
 @Composable
-internal fun MusicTrackMenu(track: MusicTrackUi, liked: Boolean, playback: PlaybackState, actions: MusicActions, close: () -> Unit) {
+internal fun MusicTrackMenu(track: MusicTrackUi, liked: Boolean, playback: PlaybackState, actions: MusicActions, context: MusicTrackContext, close: () -> Unit) {
     MusicModalPanel(track.title, close) {
         AppListGroup {
             AppListRow(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
@@ -190,7 +190,7 @@ internal fun MusicTrackMenu(track: MusicTrackUi, liked: Boolean, playback: Playb
                 onClick = { actions.setLiked(track.id, !liked); close() })
             if (playback.connected) {
                 AppListRow(stringResource(R.string.ui_music_play), leading = { AppSymbol(UiSymbol.Play) },
-                    onClick = { actions.playTrack(track.id); close() })
+                    onClick = { actions.playInContext(track.id, context); close() })
                 if (playback.current != null && playback.current?.id != track.id) {
                     AppListRow(stringResource(R.string.ui_music_queue_next), leading = { AppSymbol(UiSymbol.Queue) },
                         onClick = { actions.enqueue(track.id, true); close() })

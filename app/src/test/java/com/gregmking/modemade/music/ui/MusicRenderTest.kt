@@ -52,7 +52,8 @@ class MusicRenderTest {
         val next = track.copy(id=2L,title="Still Water",trackNo=2,uri="content://test/2")
         val library = mutableStateOf(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,foldersLoaded=true,
             tracks=listOf(track,next),albums=listOf(MusicAlbumUi(10L,"Northline","Juniper Vale",20L,2,504000L,art,0xFFB56A35.toInt(),art)),
-            artists=listOf(MusicArtistUi(20L,"Juniper Vale",1,2,art))))
+            artists=listOf(MusicArtistUi(20L,"Juniper Vale",1,2,art)),
+            albumTracks=mapOf(10L to listOf(track,next)), artistTracks=mapOf(20L to listOf(track,next))))
         val playback = mutableStateOf(PlaybackState(connected=true,
             queue=listOf(PlaybackTrack(1L,track.uri,track.title,track.artist,track.album,track.durationMs),
                 PlaybackTrack(2L,next.uri,next.title,next.artist,next.album,next.durationMs)),
@@ -143,6 +144,37 @@ class MusicRenderTest {
         capture("controls-large-text")
     }
 
+    @Test fun artistAndLikedRowsStartTheirActualCollections() {
+        rule.mainClock.autoAdvance = false
+        val (sample, _) = sample()
+        val liked = sample.tracks.last()
+        val library = sample.copy(likedIds = setOf(liked.id), likedTracks = listOf(liked))
+        val actions = object : FakeMusicActions() {
+            override fun playArtistTrack(artistId: Long, songId: Long) { commands.add("artist:$artistId:$songId") }
+            override fun playLikedTrack(songId: Long) { commands.add("liked:$songId") }
+        }
+        rule.setContent {
+            ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+                MusicScreen(library, PlaybackState(connected = true), actions, {}, {})
+            }
+        }
+        settle()
+        rule.onNodeWithText("Artists").performClick()
+        settle()
+        rule.onNodeWithText("Juniper Vale").performClick()
+        settle()
+        rule.onNodeWithText("Still Water").performClick()
+        settle()
+        assertTrue(actions.commands.contains("artist:20:2"))
+        rule.onNodeWithText("Library").performClick()
+        settle()
+        rule.onNodeWithText("Liked tracks").performClick()
+        settle()
+        rule.onNodeWithText("Still Water").performClick()
+        settle()
+        assertTrue(actions.commands.contains("liked:2"))
+    }
+
     @Test fun notificationWaitsForRealTrackThenOpensPlayerWithoutPlaying() {
         rule.mainClock.autoAdvance = false
         val playback = mutableStateOf(PlaybackState(connected = true))
@@ -193,7 +225,8 @@ class MusicRenderTest {
         val next = track.copy(id=2L,title="Still Water",trackNo=2,uri="content://test/2")
         val library = MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,foldersLoaded=true,
             tracks=listOf(track,next),albums=listOf(MusicAlbumUi(10L,"Northline","Juniper Vale",20L,2,504000L,art,0xFFB56A35.toInt(),art)),
-            artists=listOf(MusicArtistUi(20L,"Juniper Vale",1,2,art)))
+            artists=listOf(MusicArtistUi(20L,"Juniper Vale",1,2,art)),
+            albumTracks=mapOf(10L to listOf(track,next)), artistTracks=mapOf(20L to listOf(track,next)))
         val playback = PlaybackState(connected=true,
             queue=listOf(PlaybackTrack(1L,track.uri,track.title,track.artist,track.album,track.durationMs),
                 PlaybackTrack(2L,next.uri,next.title,next.artist,next.album,next.durationMs)),
@@ -259,7 +292,10 @@ class MusicRenderTest {
         override fun setSongSort(sort: SongSort) {}
         override fun connectPlayback() {}
         override fun albumsAsGrid(grid:Boolean) {}
+        override fun setSearchQuery(query: String) {}
         override fun playTrack(id:Long, albumId:Long?) {}
+        override fun playArtistTrack(artistId: Long, songId: Long) {}
+        override fun playLikedTrack(songId: Long) {}
         override fun playAlbum(id:Long, shuffle:Boolean) {}
         override fun playArtist(id:Long, shuffle:Boolean) {}
         override fun shuffleAll() {}

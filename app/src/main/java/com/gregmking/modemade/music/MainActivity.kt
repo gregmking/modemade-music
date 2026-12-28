@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val library by model.libraryState.collectAsStateWithLifecycle()
+            val search by model.searchState.collectAsStateWithLifecycle()
             // Position ticks are read only by the timeline/mini-player draw and elapsed
             // labels. Structural playback changes (queue, mode/current/error) recompose browse.
             val playbackValue = model.playbackState.collectAsStateWithLifecycle()
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
             ModemadeTheme(SelectedSkin) {
                 MusicScreen(
                     library = library,
+                    searchState = search,
                     playback = playback,
                     playbackPosition = playbackPosition,
                     actions = actions,

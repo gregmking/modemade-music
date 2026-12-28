@@ -48,6 +48,7 @@
     <string name="ui_music_seek">Seek through track</string>
     <string name="ui_music_close">Close</string>
     <string name="ui_music_two_parts">%1$s · %2$s</string>
+    <string name="ui_music_search_loading">Searching…</string>
     <string name="ui_music_no_results">No matching music</string>
     <string name="ui_music_no_tracks">No tracks yet</string>
     <string name="ui_music_empty_detail">No audio in this collection</string>

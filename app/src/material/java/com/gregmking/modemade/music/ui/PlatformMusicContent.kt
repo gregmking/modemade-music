@@ -24,10 +24,11 @@ import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
+import com.gregmking.modemade.music.presentation.MusicSearchUiState
 
 @Composable
-internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long) {
-    MusicLibraryScaffold(library, playback, actions, nav, splitDetails = true, playbackPosition = playbackPosition)
+internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long, searchState: MusicSearchUiState) {
+    MusicLibraryScaffold(library, playback, actions, nav, splitDetails = true, playbackPosition = playbackPosition, searchState = searchState)
 }
 
 @Composable

@@ -35,12 +35,6 @@ class MusicPresentationTest {
         assertEquals(tracks, sections.flatMap { it.second })
     }
 
-    @Test fun albumTracksKeepDiscAndTrackOrderAndExcludeOtherAlbums() {
-        val tracks = listOf(track(3,"Third",disc=2,no=1), track(1,"First",disc=1,no=1),
-            track(2,"Second",disc=1,no=2), track(4,"Other",album=99L))
-        assertEquals(listOf(1L,2L,3L), albumTracks(tracks,10L).map { it.id })
-    }
-
     private fun track(id: Long, title: String, album: Long = 10L, disc: Int? = null, no: Int? = null) =
         MusicTrackUi(id,title,"Artist","Album",album,1L,1000L,"content://test/$id",null,null,no,disc)
 }
