@@ -97,7 +97,14 @@ class Crossfader(
             if (!playWhenReady) cancel()
         }
 
-        override fun onIsPlayingChanged(isPlaying: Boolean) = updateLoop()
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (main.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) cancel()
+            updateLoop()
+        }
+
+        override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+            handleSuppression(playbackSuppressionReason)
+        }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) skippedShort = null
@@ -105,6 +112,10 @@ class Crossfader(
             if (state == State.Ready && !nextIsUnchanged()) cancel()
             rewait() // the song's length may have become known, or changed
         }
+    }
+
+    @VisibleForTesting internal fun handleSuppression(reason: Int) {
+        if (reason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) cancel()
     }
 
     private var released = false
@@ -270,6 +281,7 @@ class Crossfader(
     }
 
     private fun fade() {
+        if (main.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) { cancel(); return }
         val t = ((now() - fadeStart).toFloat() / fadeLength).coerceIn(0f, 1f)
         main.volume = sin(t * PI / 2).toFloat()
         other?.volume = cos(t * PI / 2).toFloat()

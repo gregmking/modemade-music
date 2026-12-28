@@ -24,12 +24,11 @@ class ArtProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val context = context ?: throw FileNotFoundException()
         if (mode != "r") throw SecurityException("Read-only")
-        val caller = callingPackage
-        if (!(caller == context.packageName && Binder.getCallingUid() == context.applicationInfo.uid) &&
-            !CarIds.isCar(context, caller, Binder.getCallingUid())) throw SecurityException("Not authorized to read artwork")
+        authorizeArtworkRead(context, callingPackage, Binder.getCallingUid())
         val name = uri.pathSegments.singleOrNull()?.takeIf { NAME.matches(it) } ?: throw FileNotFoundException()
         val file = File(File(context.filesDir, "art"), name)
         if (!file.isFile || file.canonicalFile.parentFile != File(context.filesDir, "art").canonicalFile) throw FileNotFoundException()
+        if (!ExternalAudioAccess.hasLibraryPermission(context)) throw SecurityException("Audio permission revoked")
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
@@ -45,4 +44,10 @@ class ArtProvider : ContentProvider() {
         fun uri(context: Context, fileName: String): Uri? =
             if (NAME.matches(fileName)) "content://${context.packageName}.art/$fileName".toUri() else null
     }
+}
+
+internal fun authorizeArtworkRead(context: Context, caller: String?, uid: Int) {
+    if (!ExternalAudioAccess.hasLibraryPermission(context)) throw SecurityException("Audio permission revoked")
+    if (!(caller == context.packageName && uid == context.applicationInfo.uid) && !CarIds.isCar(context, caller, uid))
+        throw SecurityException("Not authorized to read artwork")
 }

@@ -107,6 +107,17 @@ class CrossfaderTest {
     }
 
     @Test
+    fun transientFocusSuppressionReleasesOutgoingWithoutPausingIncomingIntent() {
+        val incoming = startFade()
+        assertTrue(incoming.playWhenReady)
+        crossfader.handleSuppression(Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
+        assertEquals(Crossfader.State.Idle, crossfader.state)
+        assertSame(incoming, crossfader.main)
+        assertTrue(incoming.playWhenReady)
+        assertEquals(1f, incoming.volume)
+    }
+
+    @Test
     fun farFromTheEnd_nothingHappens() {
         at(2_000)
         crossfader.tick()

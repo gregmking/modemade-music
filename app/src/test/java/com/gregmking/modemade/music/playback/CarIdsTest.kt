@@ -40,6 +40,18 @@ class CarIdsTest {
     }
 
     @Test
+    fun slotIdsRoundTripAndRangesBoundEveryLevel() {
+        val first = CarIds.slot(5, 0, 8)
+        val second = CarIds.slot(5, 2, 8)
+        org.junit.Assert.assertNotEquals(first, second)
+        assertEquals(CarIds.Play(PlayContext.Playlist(5), 8, false, 2), CarIds.play(second))
+        assertEquals(CarIds.Range(CarIds.TAB_SONGS,500,650), CarIds.range(CarIds.range(CarIds.TAB_SONGS,500,650)))
+        val ranges = CarLibrary.browseRanges(0, 1_000_000)
+        org.junit.Assert.assertTrue(ranges.size <= 500)
+        assertEquals(1_000_000, ranges.sumOf { it.second - it.first })
+    }
+
+    @Test
     fun junkIsIgnored() {
         assertNull(CarIds.play("123"))
         assertNull(CarIds.play("song:abc|album:1"))

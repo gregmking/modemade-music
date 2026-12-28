@@ -50,12 +50,23 @@ class CarLibrary @Inject constructor(
 
     /** One page of a node's children. */
     suspend fun children(parentId: String, page: Int, pageSize: Int): List<MediaItem> = withContext(Dispatchers.IO) {
+        val range = CarIds.range(parentId)
+        val root = range?.parent ?: parentId
         val now = SystemClock.elapsedRealtime()
-        val cached = synchronized(recent) { recent[parentId]?.takeIf { now - it.first < CACHE_MS }?.second }
-        val all = cached ?: build(parentId).also { built -> synchronized(recent) { recent[parentId] = now to built } }
-        val size = pageSize.coerceIn(1, MAX_PAGE_SIZE)
-        val from = page.coerceAtLeast(0).toLong() * size
-        if (from >= all.size) emptyList() else all.subList(from.toInt(), minOf(all.size.toLong(), from + size).toInt()).toList()
+        val cached = synchronized(recent) { recent[root]?.takeIf { now - it.first < CACHE_MS }?.second }
+        val all = cached ?: build(root).also { built -> synchronized(recent) { recent[root] = now to built } }
+        val start = range?.start ?: 0
+        val end = minOf(range?.end ?: all.size, all.size)
+        if (start >= end) return@withContext emptyList()
+        // Large lists are navigable range folders for both legacy unpaged and paged clients.
+        // Every level contains at most MAX_PAGE_SIZE items; requested pagination stride stays exact.
+        val children = if (end - start <= MAX_PAGE_SIZE) all.subList(start, end)
+        else browseRanges(start, end).map { (from, until) ->
+            folder(CarIds.range(root, from, until), context.getString(R.string.music_car_range, from + 1, until), grid = false)
+        }
+        val from = page.coerceAtLeast(0).toLong() * pageSize.coerceAtLeast(1).toLong()
+        if (from >= children.size) emptyList() else children.subList(from.toInt(),
+            minOf(children.size.toLong(), from + pageSize.coerceAtLeast(1)).toInt()).toList()
     }
 
     private suspend fun build(parentId: String): List<MediaItem> {
@@ -97,6 +108,12 @@ class CarLibrary @Inject constructor(
 
     /** The item behind a car id, as Auto shows it, keeping its car mediaId intact. */
     suspend fun item(mediaId: String): MediaItem? = withContext(Dispatchers.IO) {
+        CarIds.range(mediaId)?.let { return@withContext folder(mediaId,
+            context.getString(R.string.music_car_range, it.start + 1, it.end), grid = false) }
+        CarIds.slot(mediaId)?.let { slot ->
+            val resolved = queues.playlistSlot(slot.playlistId, slot.position, slot.songId)
+            return@withContext resolved?.let { forCar(it.first.items[it.second]).buildUpon().setMediaId(mediaId).build() }
+        }
         when (mediaId) {
             CarIds.ROOT -> folder(CarIds.ROOT, context.getString(R.string.app_name), grid = false)
             CarIds.TAB_ARTISTS -> folder(CarIds.TAB_ARTISTS, context.getString(R.string.music_car_artists), grid = false)
@@ -163,8 +180,16 @@ class CarLibrary @Inject constructor(
             ?.let { CarIds.Play(PlayContext.Album(it.albumId), it.id, shuffle = false) }
     }
 
-    private suspend fun songs(ctx: PlayContext): List<MediaItem> =
-        queues.build(ctx).items.map { forCar(it).buildUpon().setMediaId(CarIds.song(it.mediaId.toLong(), ctx)).build() }
+    private suspend fun songs(ctx: PlayContext): List<MediaItem> {
+        if (ctx is PlayContext.Playlist && ctx.id >= 0) {
+            val rows = userData.tracks(ctx.id).first()
+            val byId = queues.songs(rows.map { it.song.id }).associateBy { it.mediaId }
+            return rows.mapNotNull { row -> byId[row.song.id.toString()]?.let {
+                forCar(it).buildUpon().setMediaId(CarIds.slot(ctx.id, row.position, row.song.id)).build()
+            } }
+        }
+        return queues.build(ctx).items.map { forCar(it).buildUpon().setMediaId(CarIds.song(it.mediaId.toLong(), ctx)).build() }
+    }
 
     /** A queue item with its cover swapped for one Auto can open. */
     fun forCar(item: MediaItem): MediaItem {
@@ -207,6 +232,11 @@ class CarLibrary @Inject constructor(
     companion object {
         private const val CACHED_LISTS = 4
         internal const val MAX_PAGE_SIZE = 500
+        internal fun browseRanges(start: Int, end: Int): List<Pair<Int, Int>> {
+            val size = end.toLong() - start
+            val stride = maxOf(MAX_PAGE_SIZE.toLong(), (size + MAX_PAGE_SIZE - 1) / MAX_PAGE_SIZE)
+            return generateSequence(start.toLong()) { it + stride }.takeWhile { it < end }.map { it.toInt() to minOf(it + stride, end.toLong()).toInt() }.toList()
+        }
         internal const val MAX_QUERY_LENGTH = 512
         internal fun validVoiceRequest(query: String, extras: Bundle?): Boolean =
             query.length <= MAX_QUERY_LENGTH && listOf(MediaStore.EXTRA_MEDIA_TITLE, MediaStore.EXTRA_MEDIA_ALBUM, MediaStore.EXTRA_MEDIA_ARTIST)
@@ -257,7 +287,22 @@ object CarIds {
     const val TAB_PLAYLISTS = "tab:playlists"
     const val SHUFFLE_ALL = "shuffle:all"
 
-    data class Play(val context: PlayContext, val startSongId: Long?, val shuffle: Boolean)
+    data class Play(val context: PlayContext, val startSongId: Long?, val shuffle: Boolean, val playlistPosition: Int? = null)
+    data class Slot(val playlistId: Long, val position: Int, val songId: Long)
+    data class Range(val parent: String, val start: Int, val end: Int)
+    fun slot(playlistId: Long, position: Int, songId: Long) = "slot:$playlistId:$position:$songId"
+    fun slot(id: String): Slot? {
+        val p = id.split(':'); if (p.size != 4 || p[0] != "slot" || id.length > 128) return null
+        return Slot(p[1].toLongOrNull()?.takeIf { it >= 0 } ?: return null, p[2].toIntOrNull()?.takeIf { it >= 0 } ?: return null, p[3].toLongOrNull()?.takeIf { it >= 0 } ?: return null)
+    }
+    fun range(parent: String, start: Int, end: Int) = "range:$start:$end|$parent"
+    fun range(id: String): Range? {
+        if (id.length > 128 || !id.startsWith("range:")) return null
+        val parent = id.substringAfter('|', ""); if (parent !in setOf(ROOT,TAB_ARTISTS,TAB_ALBUMS,TAB_SONGS,TAB_PLAYLISTS) && node(parent) == null) return null
+        val parts = id.substringBefore('|').split(':'); if (parts.size != 3) return null
+        val start = parts[1].toIntOrNull() ?: return null; val end = parts[2].toIntOrNull() ?: return null
+        return Range(parent,start,end).takeIf { start >= 0 && end > start }
+    }
 
     fun artist(id: Long) = "${PlayContext.KIND_ARTIST}:$id"
     fun album(id: Long) = "${PlayContext.KIND_ALBUM}:$id"
@@ -283,7 +328,8 @@ object CarIds {
     /** What tapping [id] plays: a song from its list, or Shuffle all. */
     fun play(id: String): Play? = when {
         id == SHUFFLE_ALL -> Play(PlayContext.AllSongs, null, shuffle = true)
-        else -> song(id)?.let { (songId, ctx) -> Play(ctx, songId, shuffle = false) }
+        else -> slot(id)?.let { Play(PlayContext.Playlist(it.playlistId), it.songId, false, it.position) }
+            ?: song(id)?.takeUnless { (_, ctx) -> ctx is PlayContext.Playlist && ctx.id >= 0 }?.let { (songId, ctx) -> Play(ctx, songId, shuffle = false) }
     }
 }
 

@@ -382,6 +382,11 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun autoSelection(requested: Long, play: CarIds.Play): MediaSession.MediaItemsWithStartPosition {
         awaitAudioPreferences()
+        if (play.playlistPosition != null) {
+            val ctx = play.context as? PlayContext.Playlist ?: error("Invalid playlist slot")
+            val selection = queues.playlistSlot(ctx.id, play.playlistPosition, play.startSongId ?: error("Missing ID")) ?: error("Stale playlist slot")
+            return installForSession(requested, selection.first.items, selection.second, 0L, selection.first.metadata, false)
+        }
         val queue = queues.build(play.context)
         val start = when {
             play.startSongId != null -> queue.items.indexOfFirst { it.mediaId == play.startSongId.toString() }
@@ -986,7 +991,11 @@ class PlaybackService : MediaLibraryService() {
             val requested = generation
             val ids = mediaItems.map { item ->
                 if (item.localConfiguration != null || item.requestMetadata.mediaUri != null) error("Indexed IDs only")
-                CarIds.song(item.mediaId)?.first ?: error("Unknown library item")
+                val slot = CarIds.slot(item.mediaId)
+                if (slot != null) {
+                    queues.playlistSlot(slot.playlistId, slot.position, slot.songId) ?: error("Stale slot")
+                    slot.songId
+                } else CarIds.song(item.mediaId)?.first ?: error("Unknown library item")
             }
             val resolved = queues.songs(ids)
             if (requested != generation || !permitted() || resolved.size != ids.size) error("Unavailable library items")

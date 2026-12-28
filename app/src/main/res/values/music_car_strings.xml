@@ -15,4 +15,5 @@
     <plurals name="music_car_song_count">
         <item quantity="one">%s song</item><item quantity="other">%s songs</item>
     </plurals>
+    <string name="music_car_range">Items %1$d–%2$d</string>
 </resources>

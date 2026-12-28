@@ -186,6 +186,35 @@ class CarSearchTest {
     }
 
     @Test
+    fun carPlaylistSlotsAreDistinctAndStaleSlotCannotPlay() = runBlocking {
+        val id = userData.createPlaylist("Repeated", listOf(100L, 101L, 100L, 200L))
+        val rows = car.children(CarIds.playlist(id), 0, Int.MAX_VALUE)
+        assertEquals(4, rows.map { it.mediaId }.distinct().size)
+        val play = CarIds.play(rows[2].mediaId)!!
+        assertEquals(100L, play.startSongId)
+        val slot = play.playlistPosition!!
+        assertEquals(2, queueBuilder.playlistSlot(id, slot, 100L)!!.second)
+        userData.setPlaylistSongs(id, listOf(100L, 100L, 101L, 200L))
+        assertNull(queueBuilder.playlistSlot(id, slot, 100L))
+        assertNull(car.item(rows[2].mediaId))
+    }
+
+    @Test
+    fun largeLegacyBrowseHasCompleteBoundedRangeNavigation() = runBlocking {
+        db.songs().upsertAll((1000L until 1650L).map { song(it, "Track $it", 10, juniper) })
+        val groups = car.children(CarIds.TAB_SONGS, 0, Int.MAX_VALUE)
+        org.junit.Assert.assertTrue(groups.size in 2..500)
+        val all = groups.flatMap { car.children(it.mediaId, 0, Int.MAX_VALUE) }
+        assertEquals(655, all.size) // four original songs + shuffle + 650 new songs
+        assertEquals(all.size, all.map { it.mediaId }.distinct().size)
+        val first = groups.first()
+        val page0 = car.children(first.mediaId, 0, 300)
+        val page1 = car.children(first.mediaId, 1, 300)
+        assertEquals(car.children(first.mediaId, 0, Int.MAX_VALUE).map { it.mediaId }, (page0 + page1).map { it.mediaId })
+        assertEquals(emptyList<String>(), car.children(first.mediaId, 1, 600).map { it.mediaId })
+    }
+
+    @Test
     fun item_preservesCarMediaId_andSupportsNonSongNodes() = runBlocking {
         val songCarId = CarIds.song(100, PlayContext.Album(10))
         val songItem = car.item(songCarId)
