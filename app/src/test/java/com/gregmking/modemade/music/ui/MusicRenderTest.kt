@@ -1,0 +1,163 @@
+package com.gregmking.modemade.music.ui
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.gregmking.modemade.design.api.ModemadeTheme
+import com.gregmking.modemade.design.api.ThemeMode
+import com.gregmking.modemade.music.BuildConfig
+import com.gregmking.modemade.music.SelectedSkin
+import com.gregmking.modemade.music.library.model.AlbumSort
+import com.gregmking.modemade.music.library.model.ArtistSort
+import com.gregmking.modemade.music.library.model.SongSort
+import com.gregmking.modemade.music.playback.PlaybackState
+import com.gregmking.modemade.music.playback.PlaybackTrack
+import com.gregmking.modemade.music.presentation.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Real app renderer driven by a test-only state/action adapter. No audio, fake production data, or service. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = Application::class, qualifiers = "w411dp-h914dp-notnight-420dpi")
+class MusicRenderTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun libraryDetailAndPlayerInvokeRealPresentationCommands() {
+        rule.mainClock.autoAdvance = false
+        val art = testArtwork()
+        val track = MusicTrackUi(1L,"Morning Light","Juniper Vale","Northline",10L,20L,252000L,
+            "content://test/1",art,0xFFB56A35.toInt(),1,1,art)
+        val next = track.copy(id=2L,title="Still Water",trackNo=2,uri="content://test/2")
+        val library = mutableStateOf(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,foldersLoaded=true,
+            tracks=listOf(track,next),albums=listOf(MusicAlbumUi(10L,"Northline","Juniper Vale",20L,2,504000L,art,0xFFB56A35.toInt(),art)),
+            artists=listOf(MusicArtistUi(20L,"Juniper Vale",1,2,art))))
+        val playback = mutableStateOf(PlaybackState(connected=true,
+            queue=listOf(PlaybackTrack(1L,track.uri,track.title,track.artist,track.album,track.durationMs),
+                PlaybackTrack(2L,next.uri,next.title,next.artist,next.album,next.durationMs)),
+            playOrder=listOf(0,1),currentIndex=0,durationMs=252000L,positionMs=78000L,
+            playing=true,playWhenReady=true,canNext=true))
+        val actions = object : FakeMusicActions() {
+            override fun togglePlaying() {
+                super.togglePlaying()
+                playback.value = playback.value.copy(playing = !playback.value.playing, playWhenReady = !playback.value.playWhenReady)
+            }
+            override fun playAlbum(id: Long, shuffle: Boolean) { commands.add("album:$id:$shuffle") }
+            override fun playQueueIndex(canonicalIndex: Int) { commands.add("queue:$canonicalIndex") }
+        }
+        rule.setContent {
+            ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor=false) {
+                MusicScreen(library.value,playback.value,actions,{}, {})
+            }
+        }
+        settle()
+        rule.onNodeWithText("Northline").assertIsDisplayed()
+        capture("albums-light")
+        rule.onNodeWithText("Northline").performClick()
+        settle()
+        rule.onNodeWithText("Still Water").assertIsDisplayed()
+        capture("album-detail-light")
+        rule.onNodeWithText("Play").performClick()
+        settle()
+        assertTrue(actions.commands.contains("album:10:false"))
+        rule.onNodeWithContentDescription("Open Now Playing for Morning Light").performClick()
+        settle()
+        rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
+        capture("player-playing-light")
+        rule.onNodeWithContentDescription("Pause").performClick()
+        settle()
+        assertTrue(actions.commands.contains("toggle"))
+        rule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        capture("player-paused-light")
+        rule.onNodeWithContentDescription("Up next").performClick()
+        settle()
+        rule.onNodeWithText("Still Water").performClick()
+        settle()
+        assertTrue(actions.commands.contains("queue:1"))
+    }
+
+    @Test fun deniedPermissionIsNotAnEmptyLibraryAndCanRequestAgain() {
+        var requested = false
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                MusicScreen(MusicLibraryUiState(),PlaybackState(),FakeMusicActions(),{ requested = true },{})
+            }
+        }
+        rule.onNodeWithText("Allow audio access").assertIsDisplayed().performClick()
+        rule.runOnIdle { assertTrue(requested) }
+    }
+
+    private fun settle() {
+        rule.mainClock.advanceTimeBy(450L)
+        rule.waitForIdle()
+    }
+
+    private fun capture(name: String) {
+        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        assertTrue(bitmap.width > 0 && bitmap.height > 0)
+        val output = File("build/music-renders/${BuildConfig.FLAVOR}-$name.png")
+        output.parentFile?.mkdirs()
+        output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100,it)) }
+    }
+
+    private fun testArtwork(): String {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val file = File(app.cacheDir,"presentation-test-cover.png")
+        val bitmap = Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(0xFFB56A35.toInt())
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFDC95.toInt() }
+        canvas.drawCircle(96f,98f,62f,paint)
+        paint.color = 0xFF263936.toInt()
+        canvas.drawRect(0f,140f,192f,192f,paint)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+        bitmap.recycle()
+        return file.absolutePath
+    }
+
+    private open class FakeMusicActions : MusicActions {
+        val commands = mutableListOf<String>()
+        override fun refresh() {}
+        override fun rescan() {}
+        override fun setFolderEnabled(path:String, enabled:Boolean) {}
+        override fun finishFolderSetup() {}
+        override fun cancelFolderSetup() {}
+        override fun setArtistSort(sort: ArtistSort) {}
+        override fun setAlbumSort(sort: AlbumSort) {}
+        override fun setSongSort(sort: SongSort) {}
+        override fun connectPlayback() {}
+        override fun albumsAsGrid(grid:Boolean) {}
+        override fun playTrack(id:Long, albumId:Long?) {}
+        override fun playAlbum(id:Long, shuffle:Boolean) {}
+        override fun playArtist(id:Long, shuffle:Boolean) {}
+        override fun shuffleAll() {}
+        override fun setLiked(id:Long, liked:Boolean) {}
+        override fun togglePlaying() { commands.add("toggle") }
+        override fun seekTo(positionMs:Long) {}
+        override fun previous() {}
+        override fun next() {}
+        override fun toggleShuffle() {}
+        override fun cycleRepeat() {}
+        override fun playQueueIndex(canonicalIndex:Int) {}
+        override fun moveQueue(from:Int,to:Int) {}
+        override fun enqueue(id:Long,next:Boolean) {}
+        override fun clearUpNext() {}
+    }
+}

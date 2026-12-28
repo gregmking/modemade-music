@@ -1,65 +1,55 @@
 package com.gregmking.modemade.music
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gregmking.modemade.design.api.ModemadeTheme
+import com.gregmking.modemade.music.presentation.MusicViewModel
+import com.gregmking.modemade.music.ui.MusicScreen
+import com.gregmking.modemade.music.ui.ViewModelMusicActions
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val model: MusicViewModel by viewModels()
+    private val requestAudio = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        model.refreshPermission()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { FoundationScreen() }
-    }
-}
-
-// Intentionally neutral; replace with the shared design system once its contracts exist.
-@Composable
-private fun FoundationScreen() {
-    val dark = isSystemInDarkTheme()
-    val background = if (dark) Color(0xFF121212) else Color.White
-    val foreground = if (dark) Color.White else Color.Black
-
-    Box(Modifier.fillMaxSize().background(background).safeDrawingPadding()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BasicText(
-                text = stringResource(R.string.foundation_title),
-                style = TextStyle(color = foreground, fontSize = 28.sp, fontWeight = FontWeight.Bold),
-                modifier = Modifier.semantics { heading() },
-            )
-            BasicText(
-                text = stringResource(R.string.foundation_variant),
-                style = TextStyle(color = foreground, fontSize = 18.sp),
-            )
-            BasicText(
-                text = stringResource(R.string.foundation_description),
-                style = TextStyle(color = foreground, fontSize = 16.sp),
-            )
+        setContent {
+            val library by model.libraryState.collectAsStateWithLifecycle()
+            val playback by model.playbackState.collectAsStateWithLifecycle()
+            val actions = remember(model) { ViewModelMusicActions(model) }
+            ModemadeTheme(SelectedSkin) {
+                MusicScreen(
+                    library = library,
+                    playback = playback,
+                    actions = actions,
+                    onRequestPermission = { requestAudio.launch(Manifest.permission.READ_MEDIA_AUDIO) },
+                    onAppSettings = {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                    },
+                )
+            }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Covers permission changes made outside the app as well as the request callback.
+        model.refreshPermission()
     }
 }
