@@ -29,6 +29,8 @@ data class PlaybackState(
     val canNext: Boolean = false,
     val contextLabel: String? = null,
     val error: String? = null,
+    /** Identity of the active media occurrence; never changes on position ticks. */
+    val interactionRevision: Long = 0L,
 ) {
     val current: PlaybackTrack? get() = queue.getOrNull(currentIndex)
 }

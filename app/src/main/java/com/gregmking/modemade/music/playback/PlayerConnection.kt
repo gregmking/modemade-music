@@ -44,6 +44,7 @@ class PlayerConnection @Inject constructor(
     private var connecting: Job? = null
     private var progress: Job? = null
     private var epoch = 0L
+    private val interactionRevision = MediaInteractionRevision()
     private var active = false
 
     private fun permitted(): Boolean =
@@ -80,6 +81,7 @@ class PlayerConnection @Inject constructor(
                         found.addListener(listener)
                         // Dispatch restore before waking UI commands waiting for controller connection.
                         if (found.mediaItemCount == 0) found.sendCustomCommand(SessionCommand(Commands.RESTORE, Bundle.EMPTY), Bundle.EMPTY)
+                        interactionRevision.attachmentChanged()
                         controller.value = found
                         publish(found)
                         startProgress(found)
@@ -91,7 +93,7 @@ class PlayerConnection @Inject constructor(
                 } catch (_: Exception) {
                     MediaController.releaseFuture(future)
                 }
-                _state.value = PlaybackState(error = context.getString(R.string.music_playback_not_connected))
+                _state.value = PlaybackState(interactionRevision = interactionRevision.value, error = context.getString(R.string.music_playback_not_connected))
                 delay(wait)
                 wait = (wait * 2).coerceAtMost(10_000)
             }
@@ -117,9 +119,10 @@ class PlayerConnection @Inject constructor(
         progress = null
         val old = controller.value
         controller.value = null
+        interactionRevision.attachmentChanged()
         old?.removeListener(listener)
         old?.release()
-        _state.value = PlaybackState()
+        _state.value = PlaybackState(interactionRevision = interactionRevision.value)
     }
 
     /** Release the UI binding; the service and active notification remain independent. */
@@ -142,7 +145,7 @@ class PlayerConnection @Inject constructor(
         val old = controller.value
         controller.value = null
         old?.removeListener(listener)
-        _state.value = PlaybackState()
+        _state.value = PlaybackState(interactionRevision = interactionRevision.value)
         if (old != null) {
             // Once the service has handled the request, release the old binding. New grants can
             // reconnect immediately, and the service rechecks permission before clearing.
@@ -159,6 +162,14 @@ class PlayerConnection @Inject constructor(
     }
 
     private val listener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            interactionRevision.mediaTransition()
+        }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            interactionRevision.timelineChanged(reason)
+        }
+
         override fun onEvents(player: Player, events: Player.Events) {
             controller.value?.let(::publish)
         }
@@ -185,6 +196,7 @@ class PlayerConnection @Inject constructor(
             .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
         _state.value = PlaybackState(
             connected = true, queue = queue, playOrder = found.playOrder(), currentIndex = index,
+            interactionRevision = interactionRevision.value,
             positionMs = found.currentPosition.coerceAtLeast(0), durationMs = duration,
             playing = found.isPlaying, playWhenReady = found.playWhenReady,
             buffering = found.playbackState == Player.STATE_BUFFERING,
