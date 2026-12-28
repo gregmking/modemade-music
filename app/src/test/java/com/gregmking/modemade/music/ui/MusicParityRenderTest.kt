@@ -3,6 +3,11 @@ package com.gregmking.modemade.music.ui
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +52,31 @@ import java.time.LocalDate
 @Config(sdk = [36],application = Application::class,qualifiers = "w411dp-h914dp-notnight-420dpi")
 class MusicParityRenderTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun storyAreaTapsMirrorAndDoNotInterceptChildControls() {
+        var rtl by mutableStateOf(false)
+        val taps=mutableListOf<Int>()
+        var controls=0
+        val callback:(Int)->Unit={taps.add(it)}
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                Box(Modifier.size(300.dp,300.dp).testTag("recap-story").recapStoryTaps(rtl,callback)) {
+                    com.gregmking.modemade.design.api.AppButton("Child action",{controls++},Modifier.align(Alignment.Center))
+                }
+            }
+        }
+        val story=rule.onNodeWithTag("recap-story")
+        story.performTouchInput { click(Offset(width*.15f,height*.10f)) }
+        story.performTouchInput { click(Offset(width*.85f,height*.10f)) }
+        rule.runOnIdle { assertEquals(listOf(-1,1),taps);rtl=true }
+        story.performTouchInput { click(Offset(width*.15f,height*.10f)) }
+        story.performTouchInput { click(Offset(width*.85f,height*.10f)) }
+        rule.runOnIdle { assertEquals(listOf(-1,1,1,-1),taps) }
+        rule.onNodeWithText("Child action").performTouchInput { click(center) }
+        rule.runOnIdle { assertEquals(1,controls);assertEquals(4,taps.size) }
+        story.performTouchInput { swipe(Offset(width*.8f,height*.2f),Offset(width*.2f,height*.2f),200) }
+        rule.runOnIdle { assertEquals(4,taps.size) }
+    }
 
     @Test fun actualSearchLabelsStaySingleAndSamplingKeepsResults() {
         val track=MusicTrackUi(1L,"Ólafur track","Artist","Album",2L,3L,60000L,"content://test/1",null,null,null,null)

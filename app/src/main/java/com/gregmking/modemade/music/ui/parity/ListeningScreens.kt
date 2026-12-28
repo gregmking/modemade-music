@@ -7,6 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -242,6 +246,12 @@ internal fun MusicRecapScreen(
         add(0); if (topSong != null) add(1); if (topAlbum != null) add(2); if (topArtist != null) add(3); if(summary.patterns.peakHour!=null || summary.patterns.peakMonth!=null) add(5); add(4)
     } }
     val pager = rememberPagerState { pages.size }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val advanceStory:(Int)->Unit = remember(pager,scope) { { delta ->
+        if(!pager.isScrollInProgress) scope.launch {
+            pager.animateScrollToPage((pager.currentPage+delta).coerceIn(0,pager.pageCount-1))
+        }
+    } }
     BackHandler(pager.currentPage>0) { scope.launch { pager.animateScrollToPage((pager.currentPage-1).coerceAtLeast(0)) } }
     Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppText(stringResource(R.string.ui_parity_recap_year,requestedYear),role = TextRole.Display,modifier = Modifier.semantics { heading() })
@@ -251,7 +261,7 @@ internal fun MusicRecapScreen(
             val layer = rememberGraphicsLayer()
             var sharing by remember { mutableStateOf(false) }
             val seed = if (page == 2) topAlbum?.seedColor?.let { androidx.compose.ui.graphics.Color(it) } else topTrack?.seedArgb?.let { androidx.compose.ui.graphics.Color(it) }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),horizontalAlignment = Alignment.CenterHorizontally,
+            Column(Modifier.fillMaxSize().recapStoryTaps(rtl,advanceStory).verticalScroll(rememberScrollState()),horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppArtworkTheme(seed) {
                     AppSurface(Modifier.widthIn(max=540.dp).fillMaxWidth().drawWithContent {
@@ -360,3 +370,36 @@ private suspend fun shareRecapImage(context: Context,layer: GraphicsLayer,year: 
 } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
 
 internal fun chartBucketIndex(index:Int,count:Int,rtl:Boolean):Int = if(rtl) count-1-index else index
+
+/** Logical leading third moves back; remainder advances, mirroring the physical hit region in RTL. */
+internal fun recapTapDelta(x:Float,width:Float,rtl:Boolean):Int {
+    val logical = if(rtl) width-x else x
+    return if(logical<width/3f)-1 else 1
+}
+
+/** Observe only unconsumed short single-finger taps after children and scrollable parents.
+ * Do not consume pointer-down, drag, or child button events. Explicit accessible buttons remain
+ * available below the story; horizontal swipes and vertical reading gestures are unmodified.
+ */
+internal fun Modifier.recapStoryTaps(rtl:Boolean,onStoryTap:(Int)->Unit):Modifier =
+    pointerInput(rtl,onStoryTap) {
+        awaitEachGesture {
+            val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Final)
+            if(down.isConsumed)return@awaitEachGesture
+            var valid=true
+            while(true) {
+                val event=awaitPointerEvent(PointerEventPass.Final)
+                val change=event.changes.firstOrNull { it.id==down.id } ?: break
+                if(change.isConsumed || event.changes.any { it.id!=down.id && it.pressed } ||
+                    (change.position-down.position).getDistance()>viewConfiguration.touchSlop ||
+                    change.uptimeMillis-down.uptimeMillis>viewConfiguration.longPressTimeoutMillis) valid=false
+                if(!change.pressed) {
+                    if(valid && size.width>0 && change.position.x in 0f..size.width.toFloat() &&
+                        change.position.y in 0f..size.height.toFloat()) {
+                        onStoryTap(recapTapDelta(change.position.x,size.width.toFloat(),rtl))
+                    }
+                    break
+                }
+            }
+        }
+    }
