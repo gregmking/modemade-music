@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -233,6 +234,18 @@ class PlayerConnection @Inject constructor(
 
     private fun send(command: String, args: Bundle = Bundle.EMPTY) = withController {
         it.sendCustomCommand(SessionCommand(command, Bundle.EMPTY), args)
+    }
+
+    /** Voice requests are local library searches; the service resolves the actual queue. */
+    fun playFromSearch(query: String, extras: Bundle = Bundle.EMPTY) {
+        if (!CarLibrary.validVoiceRequest(query, extras)) return
+        val args = Bundle().apply {
+            putString("query", query)
+            for (key in listOf(MediaStore.EXTRA_MEDIA_ARTIST, MediaStore.EXTRA_MEDIA_ALBUM, MediaStore.EXTRA_MEDIA_TITLE)) {
+                extras.getString(key)?.let { putString(key, it) }
+            }
+        }
+        send(Commands.PLAY_FROM_SEARCH, args)
     }
 
     fun play(playContext: PlayContext, startSongId: Long? = null, shuffle: Boolean = false) =

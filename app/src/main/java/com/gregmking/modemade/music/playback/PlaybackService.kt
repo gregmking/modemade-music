@@ -14,13 +14,18 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.LibraryResult
+import com.google.common.collect.ImmutableList
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
@@ -60,8 +65,9 @@ import kotlin.random.Random
  * keeps playing and supplies system media controls. All playlist construction stays here.
  */
 @AndroidEntryPoint
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
     @Inject lateinit var queues: QueueBuilder
+    @Inject lateinit var car: CarLibrary
     @Inject lateinit var store: QueueStore
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var userData: UserDataRepository
@@ -70,11 +76,14 @@ class PlaybackService : MediaSessionService() {
     @Inject lateinit var replayGain: ReplayGainReader
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
     private lateinit var player: ExoPlayer
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val enqueueLock = Mutex()
     private var pendingPlay: CompletableDeferred<Unit>? = null
     private var generation = 0L
+    private data class PendingInstall(val generation: Long, val ids: List<String>, val metadata: MediaMetadata,
+        val shuffle: Boolean, val order: IntArray?, val repeat: Int?)
+    private var pendingInstall: PendingInstall? = null
     private var touched = false
     private var saving: Job? = null
     private var positionSaving: Job? = null
@@ -112,7 +121,7 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).setAction("com.gregmking.modemade.music.OPEN_NOW_PLAYING")
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaSession.Builder(this, player).setCallback(Callback()).setSessionActivity(open).build()
+        session = MediaLibrarySession.Builder(this, player, Callback()).setSessionActivity(open).build()
         announceAudioSession()
         publishExtras()
         scope.launch {
@@ -141,7 +150,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
         destroying = true
@@ -188,7 +197,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun saveSoon() {
-        if (!touched) return
+        if (!touched || pendingInstall != null) return
         saving?.cancel()
         saving = scope.launch { delay(250); persistNow() }
     }
@@ -198,6 +207,7 @@ class PlaybackService : MediaSessionService() {
         if (touched) persistNow()
         touched = false // retain prior session for later permission re-grant
         generation++
+        pendingInstall = null
         pendingPlay?.complete(Unit)
         pendingPlay = null
         setSleepTimer(SleepArgs.OFF)
@@ -223,6 +233,7 @@ class PlaybackService : MediaSessionService() {
 
     private suspend fun playContext(context: PlayContext, startId: Long?, shuffle: Boolean): SessionResult {
         val requested = ++generation
+        pendingInstall = null
         pendingPlay?.complete(Unit)
         val barrier = CompletableDeferred<Unit>()
         pendingPlay = barrier
@@ -264,21 +275,29 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /** The old session never replaces a newer play request, and always restores paused. */
-    private suspend fun restore(): SessionResult {
-        if (!permitted()) return result(SessionError.ERROR_PERMISSION_DENIED)
-        if (player.mediaItemCount > 0 || pendingPlay != null) return result()
-        val requested = generation
+    private data class Restorable(val saved: SavedPlayback, val plan: RestorePlan, val metadata: MediaMetadata)
+
+    private suspend fun loadRestorable(): Restorable? {
         awaitAudioPreferences()
-        val saved = withContext(Dispatchers.IO) { store.load() } ?: return result()
+        val saved = withContext(Dispatchers.IO) { store.load() } ?: return null
         val items = queues.songs(saved.queue.songIds)
-        var rebuilt: androidx.media3.common.MediaMetadata? = null
+        var rebuilt: MediaMetadata? = null
         val plan = RestorePlan.choose(saved.currentId, saved.queue, items, saved.currentIndex) {
             queues.build(saved.context).also { rebuilt = it.metadata }.items
-        } ?: return result()
+        } ?: return null
         val metadata = if (plan.fromSavedQueue) queues.metadata(saved.context) else rebuilt ?: queues.metadata(saved.context)
-        if (requested != generation || player.mediaItemCount != 0 || pendingPlay != null) return result()
+        return Restorable(saved, plan, metadata)
+    }
+
+    /** The old session never replaces a newer play request, and always restores paused in the app. */
+    private suspend fun restore(): SessionResult {
         if (!permitted()) return result(SessionError.ERROR_PERMISSION_DENIED)
+        if (player.mediaItemCount > 0 || pendingPlay != null || pendingInstall != null) return result()
+        val requested = generation
+        val restored = loadRestorable() ?: return result()
+        if (requested != generation || player.mediaItemCount != 0 || pendingPlay != null || pendingInstall != null) return result()
+        if (!permitted()) return result(SessionError.ERROR_PERMISSION_DENIED)
+        val (saved, plan, metadata) = restored
         publishError(null)
         player.pause()
         player.setMediaItems(plan.items, plan.index, saved.positionMs)
@@ -293,11 +312,75 @@ class PlaybackService : MediaSessionService() {
         return result()
     }
 
+    /** The framework installs an Auto selection/resume after the callback returns. Apply queue
+     * metadata and exact shuffle order only to the corresponding newly populated timeline. */
+    private fun installForSession(requested: Long, items: List<MediaItem>, start: Int, position: Long,
+        metadata: MediaMetadata, shuffle: Boolean, restoredOrder: IntArray? = null, repeat: Int? = null): MediaSession.MediaItemsWithStartPosition {
+        check(requested == generation && permitted() && start in items.indices) { "Superseded or unavailable playback" }
+        crossfader.cancel()
+        publishError(null)
+        badItems = 0
+        pendingInstall = PendingInstall(requested, items.map { it.mediaId }, metadata, shuffle, restoredOrder, repeat)
+        // Media3 handles the actual setMediaItems followed by prepare/play.
+        return MediaSession.MediaItemsWithStartPosition(items, start, position)
+    }
+
+    private fun applyPendingSessionInstall() {
+        val pending = pendingInstall ?: return
+        if (pending.generation != generation) { pendingInstall = null; return }
+        if ((0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId } != pending.ids) return
+        pendingInstall = null
+        player.playlistMetadata = pending.metadata
+        pending.repeat?.let { player.repeatMode = it }
+        order(pending.shuffle, pending.order)
+        touched = true
+        updateAlbumInOrder()
+        measureUpcoming()
+        saveSoon()
+    }
+
+    private fun startSessionRequest(): Long {
+        pendingInstall = null
+        pendingPlay?.complete(Unit)
+        pendingPlay = null
+        return ++generation
+    }
+
+    private suspend fun autoSelection(requested: Long, play: CarIds.Play): MediaSession.MediaItemsWithStartPosition {
+        awaitAudioPreferences()
+        val queue = queues.build(play.context)
+        val start = when {
+            play.startSongId != null -> queue.items.indexOfFirst { it.mediaId == play.startSongId.toString() }
+            play.shuffle && queue.items.isNotEmpty() -> Random.nextInt(queue.items.size)
+            else -> 0
+        }
+        return installForSession(requested, queue.items, start, 0L, queue.metadata, play.shuffle)
+    }
+
+    private suspend fun voiceRequest(query: String, extras: Bundle?): SessionResult {
+        if (!CarLibrary.validVoiceRequest(query, extras)) return result(SessionError.ERROR_BAD_VALUE)
+        val requested = startSessionRequest()
+        val play = car.search(query, extras)
+        if (requested != generation) return result(SessionError.ERROR_INVALID_STATE)
+        if (play != null) return playContext(play.context, play.startSongId, play.shuffle)
+        if (query.isBlank() && !CarLibrary.hasVoiceExtras(extras)) {
+            val restored = restore()
+            if (player.mediaItemCount > 0 && requested == generation) togglePlayingIfPaused()
+            return restored
+        }
+        publishError(R.string.music_car_no_match)
+        return result(SessionError.ERROR_BAD_VALUE)
+    }
+
+    private fun togglePlayingIfPaused() {
+        if (!player.playWhenReady && player.mediaItemCount > 0) togglePlaying()
+    }
+
     private suspend fun enqueue(kind: String?, id: Long, next: Boolean): SessionResult {
         val requested = generation
         return enqueueLock.withLock {
             pendingPlay?.await()
-            if (requested != generation || !permitted()) return@withLock result(SessionError.ERROR_INVALID_STATE)
+            if (requested != generation || pendingInstall != null || !permitted()) return@withLock result(SessionError.ERROR_INVALID_STATE)
             val context = if (kind == EnqueueArgs.KIND_SONG) PlayContext.AllSongs else PlayContext.of(kind, id)
                 ?: return@withLock result(SessionError.ERROR_BAD_VALUE)
             awaitAudioPreferences()
@@ -542,6 +625,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                applyPendingSessionInstall()
                 updateAlbumInOrder()
                 measureUpcoming()
             }
@@ -619,7 +703,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun result(code: Int = SessionResult.RESULT_SUCCESS) = SessionResult(code)
 
-    private inner class Callback : MediaSession.Callback {
+    private inner class Callback : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
             connectionResult(this@PlaybackService, session, controller)
 
@@ -644,6 +728,7 @@ class PlaybackService : MediaSessionService() {
                             playContext(context, PlayArgs.start(args), PlayArgs.shuffle(args))
                         }
                         Commands.RESTORE -> restore()
+                        Commands.PLAY_FROM_SEARCH -> voiceRequest(args.getString("query").orEmpty(), args)
                         Commands.SET_SLEEP_TIMER -> {
                             val minutes = SleepArgs.minutes(args)
                             if (!SleepArgs.isValid(minutes)) {
@@ -662,6 +747,7 @@ class PlaybackService : MediaSessionService() {
                             else {
                                 // The UI only calls this after MediaStore consent; no file is deleted here.
                                 generation++
+                                pendingInstall = null
                                 pendingPlay?.complete(Unit)
                                 pendingPlay = null
                                 crossfader.cancel()
@@ -703,9 +789,101 @@ class PlaybackService : MediaSessionService() {
                 }
             }
         }
+        /** Only a verified car can choose indexed content through the Media3 library protocol. */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
+            startIndex: Int, startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            if (!controller.isVerifiedCar(this@PlaybackService) || !permitted()) throw SecurityException("Not authorized to choose library items")
+            val request = mediaItems.singleOrNull() ?: error("One item at a time")
+            if (request.localConfiguration != null || request.requestMetadata.mediaUri != null) error("Indexed ID or search only")
+            val query = request.requestMetadata.searchQuery.orEmpty()
+            val extras = request.requestMetadata.extras
+            if (!CarLibrary.validVoiceRequest(query, extras)) error("Invalid search")
+            val requested = startSessionRequest()
+            val play = when {
+                request.mediaId.isNotEmpty() -> CarIds.play(request.mediaId)
+                    ?: error("Unknown library item")
+                query.isBlank() && !CarLibrary.hasVoiceExtras(extras) -> null
+                else -> car.search(query, extras) ?: error("No matching library item")
+            }
+            if (play != null) return@future autoSelection(requested, play)
+            val (saved, plan, metadata) = loadRestorable() ?: error("Nothing to resume")
+            installForSession(requested, plan.items, plan.index, saved.positionMs, metadata, saved.shuffle, plan.order, saved.repeatMode)
+        }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> = scope.future {
+            if (!controller.isVerifiedCar(this@PlaybackService) || !permitted()) throw SecurityException("Not authorized to add library items")
+            if (mediaItems.size !in 1..CarLibrary.MAX_PAGE_SIZE || player.mediaItemCount == 0) error("Invalid addition")
+            val requested = generation
+            val ids = mediaItems.map { item ->
+                if (item.localConfiguration != null || item.requestMetadata.mediaUri != null) error("Indexed IDs only")
+                CarIds.song(item.mediaId)?.first ?: error("Unknown library item")
+            }
+            val resolved = queues.songs(ids)
+            if (requested != generation || !permitted() || resolved.size != ids.size) error("Unavailable library items")
+            resolved.toMutableList()
+        }
+
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            if (!controller.mayResume(this@PlaybackService) || !permitted()) throw SecurityException("Not authorized to resume")
+            val requested = if (isForPlayback) startSessionRequest() else generation
+            val (saved, plan, metadata) = loadRestorable() ?: error("Nothing to resume")
+            if (!permitted() || requested != generation) error("Unavailable playback")
+            if (!isForPlayback) MediaSession.MediaItemsWithStartPosition(plan.items, plan.index, saved.positionMs)
+            else installForSession(requested, plan.items, plan.index, saved.positionMs, metadata, saved.shuffle, plan.order, saved.repeatMode)
+        }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val recent = params?.isRecent == true
+            if (!permitted() || !(if (recent) browser.mayResume(this@PlaybackService) else browser.mayBrowse(this@PlaybackService))) {
+                return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            val root = MediaItem.Builder().setMediaId(if (recent) RECENT_ROOT else CarIds.ROOT)
+                .setMediaMetadata(MediaMetadata.Builder().setIsBrowsable(true).setIsPlayable(false).build()).build()
+            return Futures.immediateFuture(LibraryResult.ofItem(root, params))
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+            if (!permitted() || !(if (parentId == RECENT_ROOT) browser.mayResume(this@PlaybackService) else browser.mayBrowse(this@PlaybackService))) {
+                return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            }
+            if (parentId.length > 128 || page < 0 || pageSize < 1) return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            val items = if (parentId == RECENT_ROOT) {
+                if (page != 0) emptyList()
+                else {
+                    val current = player.currentMediaItem?.takeIf { it.mediaId.toLongOrNull() != null }
+                    val item = current ?: loadRestorable()?.let { it.plan.items[it.plan.index] }
+                    item?.let { listOf(car.forCar(it)) }.orEmpty()
+                }
+            } else car.children(parentId, page, pageSize)
+            if (!permitted()) return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            LibraryResult.ofItemList(ImmutableList.copyOf(items), params)
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
+            if (!permitted() || !browser.mayBrowse(this@PlaybackService)) return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            if (mediaId.length > 128) return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            val item = car.item(mediaId)
+            if (!permitted()) return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            item?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+        }
+
     }
 
     internal companion object {
+        private const val RECENT_ROOT = "recent"
         const val ERROR_EXTRA = "musicPlaybackError"
         const val NORMALIZATION_EXTRA = "musicNormalizationEnabled"
         const val CROSSFADE_EXTRA = "musicCrossfadeSeconds"
