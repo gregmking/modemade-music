@@ -54,6 +54,7 @@ jobs:
             exit 1
           fi
       - name: Assemble and verify actual instrumentation runner
+        id: runner
         run: |
           ./gradlew :app:assembleMaterialDebugAndroidTest :app:assembleNothingDebugAndroidTest --console=plain
           for skin in material nothing; do
@@ -61,46 +62,19 @@ jobs:
             test -n "$apk"
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex code --class androidx.test.runner.AndroidJUnitRunner "$apk" > /dev/null
           done
-      # Use a connected AOSP ATD device so logcat survives an instrumentation crash.
-      # Managed-device Gradle reported SUCCESS with testRunFailed XML in CI.
-      - name: Boot disposable API 34 emulator
-        id: emulator
-        shell: bash
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "emulator" "platform-tools" "system-images;android-34;aosp_atd;x86_64"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name modemade-smoke --package "system-images;android-34;aosp_atd;x86_64"
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          mkdir -p smoke-logs
-          nohup "$ANDROID_HOME/emulator/emulator" -avd modemade-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > smoke-logs/emulator.txt 2>&1 &
-          timeout 300 adb -s emulator-5554 wait-for-device
-          timeout 300 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
-          adb -s emulator-5554 shell input keyevent 82
-          adb -s emulator-5554 shell settings put global window_animation_scale 0
-          adb -s emulator-5554 shell settings put global transition_animation_scale 0
-          adb -s emulator-5554 shell settings put global animator_duration_scale 0
       - name: Real local playback smoke (Material)
-        env:
-          ANDROID_SERIAL: emulator-5554
-        run: |
-          adb logcat -c
-          result=0
-          ./gradlew :app:connectedMaterialDebugAndroidTest --console=plain || result=$?
-          adb logcat -b all -d -v threadtime > smoke-logs/material-logcat.txt || true
-          exit "$result"
+        run: >-
+          ./gradlew :app:modemadeSmokeApi34MaterialDebugAndroidTest --console=plain
+          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - name: Real local playback smoke (Nothing)
-        if: always() && steps.emulator.outcome == 'success'
-        env:
-          ANDROID_SERIAL: emulator-5554
-        run: |
-          adb logcat -c
-          result=0
-          ./gradlew :app:connectedNothingDebugAndroidTest --console=plain || result=$?
-          adb logcat -b all -d -v threadtime > smoke-logs/nothing-logcat.txt || true
-          exit "$result"
+        if: always() && steps.runner.outcome == 'success'
+        run: >-
+          ./gradlew :app:modemadeSmokeApi34NothingDebugAndroidTest --console=plain
+          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+      # Gradle can report success even when instrumentation produces testRunFailed.
       - name: Verify both actual instrumentation results
-        if: always() && steps.emulator.outcome == 'success'
-        run: python3 tools/verify-device-smoke.py app/build/outputs/androidTest-results/connected
+        if: always() && steps.runner.outcome == 'success'
+        run: python3 tools/verify-device-smoke.py app/build/outputs/androidTest-results/managedDevice
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -108,6 +82,5 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/
             app/build/reports/androidTests/
-            smoke-logs/
           if-no-files-found: warn
           retention-days: 14

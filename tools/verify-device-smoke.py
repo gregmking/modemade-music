@@ -10,7 +10,7 @@ for flavor in ("material", "nothing"):
     cases = []
     reports = [p for p in root.rglob("TEST-*.xml") if flavor in p.parts]
     if not reports:
-        print(f"{flavor}: missing actual connected instrumentation XML", file=sys.stderr)
+        print(f"{flavor}: missing actual instrumentation XML", file=sys.stderr)
         failed = True
     for report in reports:
         tree = ET.parse(report).getroot()
