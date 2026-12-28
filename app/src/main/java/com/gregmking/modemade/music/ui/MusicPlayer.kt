@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -179,8 +180,11 @@ internal fun MusicQueuePanel(playback: PlaybackState, library: MusicLibraryUiSta
             stateDescription = stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused))
         if (rows.isEmpty()) AppStatus(StatusKind.Empty, stringResource(R.string.ui_music_queue_empty))
         else {
-            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                itemsIndexed(rows, key = { _, row -> "${row.canonicalIndex}-${playback.queue[row.canonicalIndex].id}" }) { index, row ->
+            val listState = rememberLazyListState()
+            fun key(row: QueuePosition) = "${row.canonicalIndex}-${playback.queue[row.canonicalIndex].id}"
+            HoldPlaceOnMove(listState, rows.map(::key))
+            LazyColumn(Modifier.weight(1f, fill = false), listState, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                itemsIndexed(rows, key = { _, row -> key(row) }) { index, row ->
                     val entry = playback.queue[row.canonicalIndex]
                     AppListRow(entry.title, subtitle = entry.artist, artwork = {
                         MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri), Modifier.fillMaxSize())

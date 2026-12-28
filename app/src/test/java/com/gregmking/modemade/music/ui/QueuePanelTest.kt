@@ -1,9 +1,11 @@
 package com.gregmking.modemade.music.ui
 
 import android.app.Application
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -90,4 +92,26 @@ class QueuePanelTest {
         rule.onAllNodesWithContentDescription("Move later")[0].assertIsEnabled().performClick()
         rule.runOnIdle { assertEquals(listOf<Any?>(2, 3, 1L), calls.single { it.first == "moveQueue" }.second.take(3)) }
     }
+
+    /** Shuffled, so each song keeps its key as it moves: 0 plays, then 1, 2, 3 and so on. */
+    private val long = PlaybackState(connected = true, queue = List(40) { track(it.toLong()) }, playOrder = List(40) { it }, currentIndex = 0)
+    private fun moved(from: Int, to: Int) = long.playOrder.toMutableList().apply { add(to, removeAt(from)) }
+
+    private fun holdsPlace(panel: @Composable (PlaybackState) -> Unit) {
+        var state by mutableStateOf(long)
+        rule.setContent { ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) { panel(state) } }
+        rule.onNodeWithText("Song 1").assertIsDisplayed()
+        // The service reports a move as a new order, with new revisions.
+        rule.runOnIdle { state = long.copy(playOrder = moved(1, 2), queueRevision = 1, interactionRevision = 1) }
+        rule.onNodeWithText("Song 2").assertIsDisplayed()
+        rule.onNodeWithText("Song 1").assertIsDisplayed()
+        rule.runOnIdle { state = long.copy(playOrder = moved(1, 39), queueRevision = 2, interactionRevision = 2) }
+        rule.onNodeWithText("Song 2").assertIsDisplayed()
+    }
+
+    @Test fun movingTheTopSongLaterHoldsTheListsPlace() = holdsPlace {
+        MusicParityQueuePanel(it, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
+    }
+
+    @Test fun theBasicQueueHoldsItsPlaceToo() = holdsPlace { MusicQueuePanel(it, MusicLibraryUiState(), recording<MusicActions>()) {} }
 }

@@ -93,6 +93,7 @@ internal fun MusicParityQueuePanel(
         }
         rows = latestServer
     }
+    HoldPlaceOnMove(listState,rows.map(::key),dragging)
     val saveable = remember(playback.queue,playback.playOrder) { savableQueueIds(playback) }
     var naming by rememberSaveable { mutableStateOf(false) }
     // Taken when asked: the queue may move on while a name is typed.
