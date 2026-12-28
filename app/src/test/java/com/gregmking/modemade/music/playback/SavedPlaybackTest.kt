@@ -17,7 +17,8 @@ class SavedPlaybackTest {
     @Test fun atomicSnapshotRetainsOrderModePositionAndDuplicateIdentity() {
         val store = QueueStore(RuntimeEnvironment.getApplication())
         store.save(snapshot)
-        val restored = store.load()!!
+        store.awaitWrites()
+        val restored = QueueStore(RuntimeEnvironment.getApplication()).load()!!
         assertEquals(snapshot.queue.songIds, restored.queue.songIds)
         assertArrayEquals(snapshot.queue.shuffleOrder, restored.queue.shuffleOrder)
         assertEquals(snapshot.context, restored.context)
@@ -28,6 +29,41 @@ class SavedPlaybackTest {
         assertEquals(snapshot.repeatMode, restored.repeatMode)
         store.save(null)
         assertNull(store.load())
+        store.awaitWrites()
+        assertNull(QueueStore(RuntimeEnvironment.getApplication()).load())
+    }
+
+    @Test fun immediateReplacementServiceReadsNewestAndClearBeforeQueuedDiskWrites() {
+        var disk: SavedPlayback? = snapshot.copy(positionMs = 1)
+        val tasks = mutableListOf<Runnable>()
+        val ordered = OrderedPlaybackSnapshots(java.util.concurrent.Executor { tasks.add(it) },
+            write = { disk = it }, read = { disk })
+        assertEquals(1L, ordered.load()!!.positionMs)
+        ordered.save(snapshot) // final submission by old service
+        assertEquals(12_345L, ordered.load()!!.positionMs) // immediate replacement, disk still old
+        assertEquals(1L, disk!!.positionMs)
+        val next = snapshot.copy(positionMs = 50_000)
+        ordered.save(next)
+        assertEquals(50_000L, ordered.load()!!.positionMs)
+        ordered.save(null)
+        assertNull(ordered.load()) // clear cannot resurrect the prior file
+        tasks.removeAt(0).run()
+        assertEquals(12_345L, disk!!.positionMs)
+        tasks.removeAt(0).run()
+        assertEquals(50_000L, disk!!.positionMs)
+        tasks.removeAt(0).run()
+        assertNull(disk)
+        assertNull(ordered.load())
+    }
+
+    @Test fun publicationWhileInitialDiskReadIsInFlightWins() {
+        val tasks = mutableListOf<Runnable>()
+        lateinit var ordered: OrderedPlaybackSnapshots
+        ordered = OrderedPlaybackSnapshots(java.util.concurrent.Executor { tasks.add(it) }, write = {},
+            read = { ordered.save(null); snapshot })
+        assertNull(ordered.load())
+        assertNull(ordered.load())
+        assertEquals(1, tasks.size)
     }
 
     @Test fun damagedCurrentIdentityCannotRestoreWrongTrack() {

@@ -27,9 +27,13 @@ internal class RestorePlan(
             val id = songId.toString()
             val usable = savedItems?.takeIf { items -> saved != null && items.any { it.mediaId == id } }
             val items = usable ?: fromContext()
-            val index = if (usable != null && saved != null && usable.size == saved.songIds.size &&
-                savedIndex != null && usable.getOrNull(savedIndex)?.mediaId == id) savedIndex
-            else items.indexOfFirst { it.mediaId == id }
+            // The saved current index identifies an occurrence, not just an ID: a playlist
+            // may contain the same song more than once. Removing another song shifts indices.
+            val occurrence = if (usable != null && saved != null && savedIndex != null &&
+                saved.songIds.getOrNull(savedIndex) == songId) saved.songIds.take(savedIndex).count { it == songId }
+            else 0
+            val index = items.indices.filter { items[it].mediaId == id }.getOrNull(occurrence)
+                ?: items.indexOfFirst { it.mediaId == id }
             if (index < 0) return null
             // The order only fits if every song is still there.
             val order = if (usable == null) null else saved?.shuffleOrder?.takeIf { usable.size == saved.songIds.size && it.size == usable.size }
