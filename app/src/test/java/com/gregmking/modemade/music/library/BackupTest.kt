@@ -391,4 +391,54 @@ class BackupTest {
         assertEquals(listOf(old), dao.likedIds())
         assertEquals(RestoreResult(0,0,0,false,emptyList()), phone.backup.restore(file))
     }
+
+    @Test fun exactPathlessDurationAgreesBetweenDirectRestoreAndDelayedRelink() = runBlocking {
+        val file = backupFor(SongRef(null, "Moth", "Juniper Vale", "Paper Lanterns", 120_499))
+        val direct = Phone("duration-direct")
+        direct.scan(song(71, "wrong.flac", "Moth", durationMs = 119_100))
+        direct.backup.restore(file)
+        assertTrue(direct.db.userData().likedIds().single() < 0)
+
+        val delayed = Phone("duration-delayed")
+        delayed.backup.restore(file)
+        val dao = delayed.db.userData()
+        val old = dao.likedIds().single()
+        delayed.scan(song(71, "wrong.flac", "Moth", durationMs = 119_100))
+        assertEquals(listOf(old), dao.likedIds())
+        assertEquals(listOf(old), dao.allPlays().map { it.songId })
+        assertEquals(120_499L, roundTrip(delayed.backup.collect()).likes.single().song.durationMs)
+        assertEquals(RestoreResult(0,0,0,false,emptyList()), delayed.backup.restore(file))
+
+        delayed.scan(song(72, "right.flac", "Moth", durationMs = 121_499))
+        assertEquals(listOf(72L), dao.likedIds())
+        assertEquals(listOf(72L), dao.playlistSongIds(dao.allPlaylists().single().id))
+        assertEquals(listOf(72L), dao.allPlays().map { it.songId })
+        assertEquals(RestoreResult(0,0,0,false,emptyList()), delayed.backup.restore(file))
+    }
+
+    @Test fun legacyRoundedPathlessKeyIsConservativeAndRetainsPrecisionOnExport() = runBlocking {
+        val raw = """{"format":"modemade-music-backup","version":1,"likes":[{"likedAt":1,"title":"Moth","artist":"Juniper Vale","album":"Paper Lanterns","durationMs":120000}]}"""
+        val legacy = BackupFile.read(ByteArrayInputStream(raw.toByteArray()))
+        assertTrue(legacy.likes.single().song.durationRounded)
+        val phone = Phone("rounded-old")
+        phone.backup.restore(legacy)
+        val dao = phone.db.userData()
+        val old = dao.likedIds().single()
+        phone.scan(song(71, "uncertain.flac", "Moth", durationMs = 119_100))
+        assertEquals(listOf(old), dao.likedIds())
+        val exported = roundTrip(phone.backup.collect())
+        assertTrue(exported.likes.single().song.durationRounded)
+        val fresh = Phone("rounded-fresh")
+        fresh.scan(song(71, "uncertain.flac", "Moth", durationMs = 119_100))
+        fresh.backup.restore(exported)
+        assertTrue(fresh.db.userData().likedIds().single() < 0)
+
+        // A second recording is definitely compatible, but the previous one could
+        // match some of the original rounded interval, so neither is safe yet.
+        phone.scan(song(72, "certain.flac", "Moth", durationMs = 120_000))
+        assertEquals(listOf(old), dao.likedIds())
+        phone.db.songs().deleteByIds(listOf(71L))
+        relinkSongs(phone.db)
+        assertEquals(listOf(72L), dao.likedIds())
+    }
 }

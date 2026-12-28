@@ -45,6 +45,8 @@ data class SongRef(
     val artist: String?,
     val album: String?,
     val durationMs: Long?,
+    /** Older pathless orphan exports retained only a rounded second. */
+    val durationRounded: Boolean = false,
 )
 
 data class LikeEntry(val likedAt: Long, val song: SongRef)
@@ -75,7 +77,7 @@ object BackupFile {
     const val LEGACY_FORMAT = "refrain-backup"
     private const val MAX_BYTES = 64L * 1024 * 1024
     private const val MAX_ENTRIES = 250_000
-    const val VERSION = 1
+    const val VERSION = 2
     const val MIME = "application/json"
 
     fun write(out: OutputStream, b: BackupContents) {
@@ -141,6 +143,7 @@ object BackupFile {
         s.artist?.let { w.name("artist").value(it) }
         s.album?.let { w.name("album").value(it) }
         s.durationMs?.let { w.name("durationMs").value(it) }
+        if (s.durationRounded) w.name("durationRounded").value(true)
         s.path?.let { w.name("path").value(it) }
     }
 
@@ -176,7 +179,14 @@ object BackupFile {
         r.endObject()
         require(r.peek() == JsonToken.END_DOCUMENT) { "Unexpected backup content" }
         require((format == FORMAT || format == LEGACY_FORMAT) && version in 1..VERSION) { "Not a supported music backup" }
-        BackupContents(createdAt, settings, folders, likes, playlists, plays).also(::validateBackupFields)
+        // v1 Modemade pathless orphan exports omitted precision. Whole-second values
+        // may be reconstructed, so retain uncertainty rather than treating them as exact.
+        fun legacyPrecision(ref: SongRef): SongRef =
+            if (format == FORMAT && version == 1 && ref.path.isNullOrBlank() &&
+                ref.durationMs?.let { it % 1000L == 0L } == true) ref.copy(durationRounded = true) else ref
+        BackupContents(createdAt, settings, folders,
+            likes.map { it.copy(song = legacyPrecision(it.song)) },
+            playlists.map { it.copy(songs = it.songs.map(::legacyPrecision)) }, plays).also(::validateBackupFields)
     }
 
     private class EntryBudget(private var remaining: Int) {
@@ -274,6 +284,7 @@ object BackupFile {
         var artist: String? = null
         var album: String? = null
         var durationMs: Long? = null
+        var durationRounded = false
 
         fun read(r: JsonReader, name: String) {
             when (name) {
@@ -282,13 +293,14 @@ object BackupFile {
                 "artist" -> artist = r.nextString()
                 "album" -> album = r.nextString()
                 "durationMs" -> durationMs = r.nextLong()
+                "durationRounded" -> durationRounded = r.nextBoolean()
                 else -> r.skipValue()
             }
         }
 
         /** Null for a song with neither a path nor a title, which nothing could find again. */
         fun ref(): SongRef? =
-            if (path == null && title == null) null else SongRef(path, title, artist, album, durationMs)
+            if (path == null && title == null) null else SongRef(path, title, artist, album, durationMs, durationRounded)
     }
 }
 
@@ -401,14 +413,15 @@ class Backup @Inject constructor(
     )
 
     private fun ref(row: BackupSongRow): SongRef {
-        // Orphan rows cannot join song metadata. The saved key contains a validated folded
-        // identity and rounded duration; carry that identity across subsequent portable exports.
-        val parts = row.tagKey?.let(SongKeys::unqualified)?.removePrefix(SongKeys.IDENTITY_ONLY)?.split('\u001F')
-            ?.takeIf { it.size == 5 }
+        // Pathless identities carry their exact or legacy rounded precision across exports.
+        val identity = row.tagKey?.let(SongKeys::identityFields)
+        val parts = row.tagKey?.let(SongKeys::unqualified)?.split('\u001F')?.takeIf { it.size == 5 }
         val seconds = parts?.get(4)?.toLongOrNull()?.takeIf { it in 0..MAX_LISTEN_DURATION_MS / 1000 }
-        return SongRef(row.path?.takeIf { it.isNotBlank() }, row.title ?: parts?.get(1)?.ifBlank { null },
-            row.artist ?: parts?.get(2)?.ifBlank { null }, row.album ?: parts?.get(3)?.ifBlank { null },
-            row.durationMs ?: seconds?.times(1000))
+        val names = identity?.names ?: parts?.subList(1, 4)
+        return SongRef(row.path?.takeIf { it.isNotBlank() }, row.title ?: names?.get(0)?.ifBlank { null },
+            row.artist ?: names?.get(1)?.ifBlank { null }, row.album ?: names?.get(2)?.ifBlank { null },
+            row.durationMs ?: identity?.durationMs ?: seconds?.times(1000),
+            row.durationMs == null && identity?.rounded == true)
     }
 
     /** Restores the backup in [uri]; null if it isn't a backup file. See [restore]. */
@@ -470,12 +483,34 @@ class Backup @Inject constructor(
                     }
                 }
                 if (normPath == null) {
-                    val expected = keyOf(0, s, "").tagKey
-                    if (SongKeys.identityFields(expected) != null) {
-                        known[""].orEmpty().singleOrNull { it.tagKey == expected }?.let { return it.songId }
+                    val expectedKey = keyOf(0, s, "").tagKey
+                    val expected = SongKeys.identityFields(expectedKey)
+                    if (expected != null) {
+                        val candidates = (known[""].orEmpty() + keys.values.filter { it.pathKey.isBlank() })
+                            .map { upgrades[it.songId] ?: it }
+                        candidates.singleOrNull { it.tagKey == expectedKey }?.let { return it.songId }
+                        // An explicit exact reference can refine a unique prior rounded
+                        // orphan in its own bucket. Never merge two exact different versions.
+                        val compatible = candidates.singleOrNull { old ->
+                            val identity = SongKeys.identityFields(old.tagKey) ?: return@singleOrNull false
+                            if (identity.names != expected.names || identity.rounded == expected.rounded) false
+                            else {
+                                val approximate = if (identity.rounded) identity.durationMs else expected.durationMs
+                                val exact = if (identity.rounded) expected.durationMs else identity.durationMs
+                                exact in (approximate - 500L).coerceAtLeast(0L)..(approximate + 499L)
+                            }
+                        }
+                        if (compatible != null) {
+                            if (!expected.rounded) {
+                                val refined = keyOf(compatible.songId, s, "")
+                                if (compatible.songId in keys) keys[compatible.songId] = refined
+                                else upgrades[compatible.songId] = refined
+                            }
+                            return compatible.songId
+                        }
                     }
                 }
-                val found = match(s.path, s.title, s.artist, s.album, s.durationMs)
+                val found = match(s.path, s.title, s.artist, s.album, s.durationMs, s.durationRounded)
                 if (found >= 0 || (normPath == null && s.title.isNullOrBlank() && s.artist.isNullOrBlank() && s.album.isNullOrBlank())) return found
                 val existing = keys[found]
                 if (existing == null || (existing.tagKey.isEmpty() && s.title != null)) {
@@ -534,8 +569,9 @@ class Backup @Inject constructor(
         val folder = SongKeys.unqualified(path).substringBeforeLast('/', "")
         val rawTags = if (s.title.isNullOrBlank() && s.artist.isNullOrBlank() && s.album.isNullOrBlank()) "" else
             SongKeys.tags(folder, s.title.orEmpty(), s.artist.orEmpty(), s.album.orEmpty(), s.durationMs ?: 0)
-        val tags = if (rawTags.isBlank()) "" else if (path.isBlank()) SongKeys.IDENTITY_ONLY + rawTags else
-            SongKeys.qualify(rawTags, SongKeys.volumeOf(path))
+        val tags = if (rawTags.isBlank()) "" else if (path.isBlank())
+            SongKeys.identityKey(s.title.orEmpty(), s.artist.orEmpty(), s.album.orEmpty(), s.durationMs, s.durationRounded)
+            else SongKeys.qualify(rawTags, SongKeys.volumeOf(path))
         return SongKeyEntity(id, path, tags)
     }
 }
@@ -612,6 +648,8 @@ internal fun validateBackupFields(b: BackupContents) {
     fun song(ref: SongRef) {
         validateBackupStrings(ref.path, ref.title, ref.artist, ref.album)
         validateListenDuration(ref.durationMs)
+        if (ref.durationRounded && (!ref.path.isNullOrBlank() || ref.durationMs == null || ref.durationMs % 1000L != 0L))
+            throw IOException("Invalid rounded song duration")
     }
     b.folders.forEach { validateBackupStrings(it.path) }
     b.likes.forEach { song(it.song) }
