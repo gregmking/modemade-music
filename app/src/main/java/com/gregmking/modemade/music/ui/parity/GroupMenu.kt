@@ -17,6 +17,7 @@ import com.gregmking.modemade.music.ui.MusicModalPanel
 internal data class MusicGroupTarget(
     val title: String, val ids: List<Long>,
     val play: (Boolean)->Unit, val enqueue: (Boolean)->Unit,
+    val openArtist: (() -> Unit)? = null,
 )
 
 @Composable
@@ -59,6 +60,7 @@ internal fun MusicGroupMenu(target: MusicGroupTarget, state: MusicParityState, p
                 AppListRow(stringResource(R.string.ui_music_queue_add),leading={AppSymbol(UiSymbol.PlaylistsAdd)},
                     enabled=target.ids.isNotEmpty(),onClick={target.enqueue(false);close()})
             }
+            target.openArtist?.let { open -> AppListRow(stringResource(R.string.ui_parity_open_artist),leading={AppSymbol(UiSymbol.Artists)},onClick={close();open()}) }
             AppListRow(stringResource(R.string.ui_parity_add_to_playlist),leading={AppSymbol(UiSymbol.PlaylistsAdd)},
                 enabled=target.ids.isNotEmpty(),onClick={step="playlists"})
         }

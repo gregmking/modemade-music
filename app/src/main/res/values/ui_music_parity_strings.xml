@@ -188,4 +188,5 @@
     <string name="ui_parity_open_artist">Go to artist</string>
     <string name="ui_parity_feedback">Feedback</string>
     <string name="ui_parity_privacy">Privacy policy</string>
+    <string name="ui_parity_unliked">Removed from Liked songs</string>
 </resources>

@@ -47,6 +47,25 @@ import java.time.LocalDate
 class MusicParityRenderTest {
     @get:Rule val rule = createComposeRule()
 
+    @Test fun shortcutsWaitForSetupAndDispatchExactlyOnce() {
+        val calls = mutableListOf<Pair<String,List<Any?>>>()
+        val actions = recording<MusicActions>(calls)
+        var request by mutableStateOf<String?>(com.gregmking.modemade.music.AppShortcuts.ACTION_SHUFFLE_ALL)
+        var ready by mutableStateOf(false)
+        var handled=0
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                MusicScreen(MusicLibraryUiState(permissionGranted=ready,onboarded=ready,loading=false),
+                    PlaybackState(connected=true),actions,{}, {},shortcutRequest=request,onShortcutHandled={handled++;request=null})
+            }
+        }
+        rule.runOnIdle { assertFalse(calls.any { it.first=="shuffleAll" }); ready=true }
+        rule.runOnIdle { assertEquals(1,handled); assertEquals(1,calls.count{it.first=="shuffleAll"}) }
+        rule.runOnIdle { request=com.gregmking.modemade.music.AppShortcuts.ACTION_OPEN_LIKED }
+        rule.onNodeWithText("Liked tracks").assertExists()
+        rule.runOnIdle { assertEquals(2,handled); assertEquals(1,calls.count{it.first=="shuffleAll"}) }
+    }
+
     @Test fun playlistDetailUsesStoredDuplicateSlot() {
         rule.mainClock.autoAdvance = false
         val track = MusicTrackUi(1L,"Same song","Artist","Album",10L,20L,60000L,
