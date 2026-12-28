@@ -1,12 +1,12 @@
 # Architecture and foundation decisions
 
-This records the initial direction; it is not a description of already implemented music functionality.
+This records the architecture and project boundaries; see the parity checklist for implemented versus deferred features.
 
 ## Repository and dependency boundaries
 
 Modemade Music, Modemade Podcasts and [Modemade UI](https://github.com/gregmking/modemade-ui) are three independent repositories with fresh histories and independently installable apps. Refrain and Earnest remain intact.
 
-The app will own application composition, permissions, feature state/actions, Android lifecycle, library indexing and persistence, settings, and playback. The UI library will own semantic design tokens, reusable composable controls, and separate Material 3 Expressive and Nothing OS-inspired implementations. A design contract accepts display state and callbacks, not repositories, MediaStore cursors, Media3 players, or ViewModels owned by the app. Do not force distinct feature layouts into a universal abstraction; use narrowly scoped skin renderers only when the same feature requires meaningfully different layout.
+The app owns application composition, permissions, feature state/actions, Android lifecycle, library indexing and persistence, settings, and playback. The UI library owns semantic design tokens, reusable composable controls, and separate Material 3 Expressive and Nothing OS-inspired implementations. A design contract accepts display state and callbacks, not repositories, MediaStore cursors, Media3 players, or ViewModels owned by the app. Do not force distinct feature layouts into a universal abstraction; use narrowly scoped skin renderers only when the same feature requires meaningfully different layout.
 
 The shared UI integration pins public Modemade UI commit `5cdcb71957decd1ffe6c63483cf72ebbd7f288cf` via the `modemade-ui` Git submodule and Gradle composite build, with explicit module substitution for design-api, design-material and design-nothing. The app's common sources depend on the neutral API; each flavor has a flavor-only `SelectedSkin` and links only its implementation. Material-specific screen compositions and direct Material dependencies stay in Material flavor sources. The two debug packages never include the other renderer's resources. Do not add a floating branch dependency, private registry, empty submodule, or temporary copies. CI validates the actual runtime dependency graph and packaged notices.
 

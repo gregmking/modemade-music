@@ -1,8 +1,8 @@
 # Refrain feature parity plan
 
-Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), commit `711d7d3b56832b8f6f97a116242ef65b163a1960`. Existing Refrain and its user data remain independent. Items below are goals, not claims of implemented support.
+Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), commit `711d7d3b56832b8f6f97a116242ef65b163a1960`. Existing Refrain and its user data remain independent. Items distinguish implementation scope from verification. Actual device behavior and full parity remain outstanding.
 
-## Initial vertical slice (after shared UI contracts are stable)
+## Initial vertical slice (source integrated; CI and review gate pending)
 
 - [ ] Port local music permissions and MediaStore scan pipeline; incremental indexing, changed/missing media handling, volume-aware content URIs and folder selection preservation.
 - [ ] Establish library data model, persistence and observable state; browse songs/artists/albums and select a playable track.
@@ -10,10 +10,10 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [ ] Library and Now Playing (including shared mini-player and controls) in both design flavors; shared actions, not duplicate state.
 - [ ] Unit regressions from the source for scanner/identity and queue behaviors; device playback/background and both-style screen review. Actual upgrade/skin-switch storage compatibility must be verified before signed publication.
 
-## Later parity (requires further direction)
+## Later parity (authorized follow-on work, not complete)
 
-- [ ] Library search, genres/folders, sort options, permission/onboarding and storage edge cases.
-- [ ] Likes, playlists, multi-select search, queue insertion/reorder, Recent tracks, swipes and volume-aware M3U import/export; reject ambiguous or nonmatching paths.
+- [ ] Library search, genres/folders, sort options, permission/onboarding and storage edge cases. Initial local search, folder setup and sort actions are present; full genres/folder browse and edge-case verification remain.
+- [ ] Likes, playlists, multi-select search, queue insertion/reorder, Recent tracks, swipes and volume-aware M3U import/export; reject ambiguous or nonmatching paths. Initial liked views and queue controls are present; full workflows remain.
 - [ ] Listening history, stats, yearly Recap and explicit share; no off-device telemetry.
 - [ ] Portable backup/restore (songs missing, moved, duplicated, changed duration, unresolved references, idempotent re-import) and database migration tests; never wipe user-owned data for a schema change.
 - [ ] Album artwork and optional online lyrics lookup (embedded preference, conservative identity matching and verified cache behavior); explicit privacy controls.

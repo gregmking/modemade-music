@@ -31,7 +31,7 @@ Both flavors use the pinned shared UI library. The same common app state is rend
 ./gradlew :app:checkSkinIsolation --no-configuration-cache --console=plain
 ```
 
-CI uses the same checks, validates the wrapper and all four packaged APK variant application IDs using `python3 tools/verify-apk-identities.py`, checks exact skin-specific licenses in each APK, verifies runtime graph isolation, and keeps failure reports, test results and successful debug APK artifacts. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources. Do not treat a successful unsigned build or unit test as physical-device playback validation.
+CI uses the same checks, validates the wrapper and all four packaged APK variant application IDs using `python3 tools/verify-apk-identities.py`, checks actual packaged manifests and playback permissions, exact skin-specific licenses in each APK, verifies runtime graph isolation and tracked Room schemas, and keeps failure reports, test results, host renders when produced and successful debug APK artifacts. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources. Do not treat a successful unsigned build or unit test as physical-device playback validation.
 
 ## Changes
 

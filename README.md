@@ -2,7 +2,7 @@
 
 An experimental open-source Android local music player, built to use different design languages without changing how music is indexed or played.
 
-**Status: Stage 4 foundation, under development.** Both visual languages are wired through the pinned shared UI, with a neutral launching placeholder until the vertical slice is integrated. This is not yet a replacement for [Refrain](https://github.com/gregmking/Refrain). No production releases are available.
+**Status: Stage 4 vertical slice, under review.** The local library, permission/folder setup, real Media3 playback session, and Music/Now Playing screens are implemented in both visual flavors. This remains an experimental subset of [Refrain](https://github.com/gregmking/Refrain), not full feature parity, and no production releases are available. Physical-device playback and accessibility checks remain outstanding.
 
 ## Direction
 
@@ -24,4 +24,4 @@ For installation, testing, and the application-ID contract, see [CONTRIBUTING.md
 
 ## License and attribution
 
-MIT: see [LICENSE](LICENSE). Gradle wrapper distribution files are licensed by their upstream project; see [third-party notices](NOTICE.md). No original Refrain backend or design code has been ported in this foundation change.
+MIT: see [LICENSE](LICENSE). Gradle wrapper distribution files are licensed by their upstream project; see [third-party notices](NOTICE.md). Reused MIT source and licensed shared UI assets are recorded in [NOTICE.md](NOTICE.md) and the [backend port notes](docs/backend-port.md).
