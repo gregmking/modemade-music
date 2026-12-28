@@ -392,7 +392,7 @@ internal suspend fun relinkSongs(db: MusicDatabase) {
     val identities = if (orphans.any { it.pathKey.isBlank() && SongKeys.identityFields(it.tagKey) != null })
         candidatesByVolumeUnknown.groupBy { SongKeys.identityNames(it.title, it.artist, it.album) } else emptyMap()
     for (old in orphans) {
-        val now = if (SongKeys.volumeOf(old.pathKey) != null) {
+        val now = (if (SongKeys.volumeOf(old.pathKey) != null) {
             user.songsAtPath(old.pathKey).singleOrNull()
                 ?: user.songsWithTags(old.tagKey).singleOrNull()
         } else if (old.pathKey.isBlank()) {
@@ -402,7 +402,7 @@ internal suspend fun relinkSongs(db: MusicDatabase) {
             val candidates = legacy[SongKeys.unqualified(old.tagKey)].orEmpty()
             val exact = candidates.filter { SongKeys.path(it.relativePath, it.fileName) == old.pathKey }
             if (exact.isNotEmpty()) exact.singleOrNull()?.id else candidates.singleOrNull()?.id
-        } ?: continue
+        }) ?: continue
         user.moveLike(old.songId, now)
         user.deleteLike(old.songId)
         user.movePlays(old.songId, now)

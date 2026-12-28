@@ -441,4 +441,44 @@ class BackupTest {
         relinkSongs(phone.db)
         assertEquals(listOf(72L), dao.likedIds())
     }
+
+    @Test fun pathlessIndexUsesUniqueExactAndPrecisionBucketsAndUpdatesRefinements() {
+        fun key(id: Long, name: String, ms: Long, rounded: Boolean = false) =
+            SongKeyEntity(id, "", SongKeys.identityKey(name, "Artist", "Album", ms, rounded))
+        val legacy = key(-1, "Shared", 120_000, rounded = true)
+        val entries = (1L..10_000L).map { key(-it - 10, "Synthetic $it", 120_499) }
+        val index = PathlessOrphanIndex(entries + legacy)
+        // All lookups are exact or one opposite-precision bucket; even a dense
+        // bucket retains all IDs but resolves only when it is uniquely identified.
+        entries.forEach { assertEquals(PathlessOrphanIndex.Match(it.songId, false), index.find(it.tagKey)) }
+        val exact = key(-1, "Shared", 120_499)
+        assertEquals(PathlessOrphanIndex.Match(-1, true), index.find(exact.tagKey))
+        index.put(exact)
+        assertEquals(PathlessOrphanIndex.Match(-1, false), index.find(exact.tagKey))
+        assertEquals(PathlessOrphanIndex.Match(-1, false), index.find(legacy.tagKey))
+        val another = key(-2, "Shared", 119_500)
+        index.put(another)
+        assertEquals(null, index.find(legacy.tagKey))
+        assertEquals(PathlessOrphanIndex.Match(-2, false), index.find(another.tagKey))
+        assertEquals(null, index.find(key(-3, "Shared", 120_500).tagKey))
+        index.put(another.copy(pathKey = "music/another.flac"))
+        assertEquals(PathlessOrphanIndex.Match(-1, false), index.find(legacy.tagKey))
+        index.put(exact.copy(songId = -3))
+        assertEquals(null, index.find(exact.tagKey))
+        assertEquals(null, index.find(legacy.tagKey))
+    }
+
+    @Test fun roundedAndTwoExactVersionsRemainSeparateRegardlessOfIncomingOrder() = runBlocking {
+        val rounded = SongRef(null, "Moth", "Juniper Vale", "Paper Lanterns", 120_000, true)
+        val a = rounded.copy(durationMs = 119_900, durationRounded = false)
+        val b = rounded.copy(durationMs = 120_100, durationRounded = false)
+        for ((i, refs) in listOf(listOf(rounded, a, b), listOf(b, a, rounded), listOf(a, rounded, b)).withIndex()) {
+            val phone = Phone("rounded-order-$i")
+            val backup = BackupContents(1, emptyMap(), emptyList(), refs.mapIndexed { n, ref -> LikeEntry(n.toLong(), ref) }, emptyList(), emptyList())
+            phone.backup.restore(backup)
+            assertEquals(3, phone.db.userData().likedIds().size)
+            assertEquals(refs.map { it.durationMs to it.durationRounded }.toSet(), phone.backup.collect().likes.map { it.song.durationMs to it.song.durationRounded }.toSet())
+            assertEquals(RestoreResult(0,0,0,false,emptyList()), phone.backup.restore(backup))
+        }
+    }
 }

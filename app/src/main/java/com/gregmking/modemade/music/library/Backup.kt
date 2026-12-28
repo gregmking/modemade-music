@@ -458,6 +458,13 @@ class Backup @Inject constructor(
             val knownLegacy = orphans.groupBy { SongKeys.unqualified(it.pathKey) }
             val keys = HashMap<Long, SongKeyEntity>()
             val upgrades = HashMap<Long, SongKeyEntity>()
+            val incomingPathless = sequence {
+                for (like in b.likes) yield(like.song)
+                for (playlist in b.playlists) yieldAll(playlist.songs)
+                for (play in b.plays) yield(SongRef(play.path, play.title, play.artist, play.album, play.durationMs))
+            }.filter { it.path.isNullOrBlank() && !it.durationRounded }
+                .map { keyOf(0, it, "").tagKey }
+            val pathless = PathlessOrphanIndex(known[""].orEmpty(), incomingPathless)
             fun idOf(s: SongRef): Long {
                 val normPath = s.path?.takeIf { it.isNotBlank() }?.lowercase(Locale.ROOT)
                 normPath?.let { path ->
@@ -484,37 +491,23 @@ class Backup @Inject constructor(
                 }
                 if (normPath == null) {
                     val expectedKey = keyOf(0, s, "").tagKey
-                    val expected = SongKeys.identityFields(expectedKey)
-                    if (expected != null) {
-                        val candidates = (known[""].orEmpty() + keys.values.filter { it.pathKey.isBlank() })
-                            .map { upgrades[it.songId] ?: it }
-                        candidates.singleOrNull { it.tagKey == expectedKey }?.let { return it.songId }
-                        // An explicit exact reference can refine a unique prior rounded
-                        // orphan in its own bucket. Never merge two exact different versions.
-                        val compatible = candidates.singleOrNull { old ->
-                            val identity = SongKeys.identityFields(old.tagKey) ?: return@singleOrNull false
-                            if (identity.names != expected.names || identity.rounded == expected.rounded) false
-                            else {
-                                val approximate = if (identity.rounded) identity.durationMs else expected.durationMs
-                                val exact = if (identity.rounded) expected.durationMs else identity.durationMs
-                                exact in (approximate - 500L).coerceAtLeast(0L)..(approximate + 499L)
-                            }
+                    pathless.find(expectedKey)?.let { compatible ->
+                        if (compatible.refine) {
+                            val refined = keyOf(compatible.id, s, "")
+                            if (compatible.id in keys) keys[compatible.id] = refined
+                            else upgrades[compatible.id] = refined
+                            pathless.put(refined)
                         }
-                        if (compatible != null) {
-                            if (!expected.rounded) {
-                                val refined = keyOf(compatible.songId, s, "")
-                                if (compatible.songId in keys) keys[compatible.songId] = refined
-                                else upgrades[compatible.songId] = refined
-                            }
-                            return compatible.songId
-                        }
+                        return compatible.id
                     }
                 }
                 val found = match(s.path, s.title, s.artist, s.album, s.durationMs, s.durationRounded)
                 if (found >= 0 || (normPath == null && s.title.isNullOrBlank() && s.artist.isNullOrBlank() && s.album.isNullOrBlank())) return found
                 val existing = keys[found]
                 if (existing == null || (existing.tagKey.isEmpty() && s.title != null)) {
-                    keys[found] = keyOf(found, s, normPath.orEmpty())
+                    val key = keyOf(found, s, normPath.orEmpty())
+                    keys[found] = key
+                    pathless.put(key)
                 }
                 return found
             }
@@ -573,6 +566,85 @@ class Backup @Inject constructor(
             SongKeys.identityKey(s.title.orEmpty(), s.artist.orEmpty(), s.album.orEmpty(), s.durationMs, s.durationRounded)
             else SongKeys.qualify(rawTags, SongKeys.volumeOf(path))
         return SongKeyEntity(id, path, tags)
+    }
+}
+
+/**
+ * Transaction-local index of referenced pathless orphans, including ones created or refined
+ * by this import. Exact tag lookup and opposite-precision bucket lookup each take one map
+ * probe; there is no traversal of orphan keys per imported reference. Duplicate identities
+ * remain ambiguous, including when a refinement removes one member from an old bucket.
+ */
+internal class PathlessOrphanIndex(
+    initial: Iterable<SongKeyEntity>,
+    incomingExactTags: Sequence<String> = emptySequence(),
+) {
+    data class Match(val id: Long, val refine: Boolean)
+    private data class Bucket(val names: List<String>, val seconds: Long, val rounded: Boolean)
+    private data class Indexed(val tag: String, val bucket: Bucket)
+
+    private val byId = HashMap<Long, Indexed>()
+    private val exact = HashMap<String, MutableSet<Long>>()
+    private val buckets = HashMap<Bucket, MutableSet<Long>>()
+
+    // Only distinct exact tags matter here. Track at most two per bucket: one
+    // proves a unique input identity; two prove ambiguity for the whole import.
+    private val incoming = HashMap<Bucket, MutableSet<String>>()
+
+    init {
+        initial.forEach(::put)
+        incomingExactTags.forEach { tag ->
+            val identity = SongKeys.identityFields(tag)
+            if (identity != null && !identity.rounded) {
+                val tags = incoming.getOrPut(identity.bucket()) { HashSet() }
+                if (tags.size < 2) tags.add(tag)
+            }
+        }
+    }
+
+    private fun SongKeys.PathlessIdentity.bucket() =
+        Bucket(names, (durationMs + 500L) / 1000L, rounded)
+
+    private fun <K> remove(map: MutableMap<K, MutableSet<Long>>, key: K, id: Long) {
+        val ids = map[key] ?: return
+        ids.remove(id)
+        if (ids.isEmpty()) map.remove(key)
+    }
+
+    fun put(key: SongKeyEntity) {
+        val id = key.songId
+        byId.remove(id)?.let { old ->
+            remove(exact, old.tag, id)
+            remove(buckets, old.bucket, id)
+        }
+        if (key.pathKey.isNotBlank()) return
+        val identity = SongKeys.identityFields(key.tagKey) ?: return
+        val entry = Indexed(key.tagKey, identity.bucket())
+        byId[id] = entry
+        exact.getOrPut(entry.tag) { LinkedHashSet() }.add(id)
+        buckets.getOrPut(entry.bucket) { LinkedHashSet() }.add(id)
+    }
+
+    fun find(tag: String): Match? {
+        val identity = SongKeys.identityFields(tag) ?: return null
+        exact[tag]?.let { ids ->
+            return ids.singleOrNull()?.let { Match(it, false) }
+        }
+        val bucket = identity.bucket()
+        val preciseBucket = bucket.copy(rounded = false)
+        val planned = incoming[preciseBucket].orEmpty()
+        if (planned.size > 1) return null
+        val id = buckets[bucket.copy(rounded = !identity.rounded)]?.singleOrNull() ?: return null
+        if (identity.rounded) {
+            // An incoming exact identity may arrive after this rounded entry.
+            if (planned.isNotEmpty() && planned.single() != byId[id]?.tag) return null
+        } else {
+            // An already indexed different exact version prevents refining the
+            // rounded identity to this new version, regardless of input order.
+            if (!buckets[preciseBucket].isNullOrEmpty()) return null
+            if (planned.isNotEmpty() && planned.single() != tag) return null
+        }
+        return Match(id, refine = !identity.rounded)
     }
 }
 
