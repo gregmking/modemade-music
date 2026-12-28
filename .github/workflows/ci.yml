@@ -59,7 +59,9 @@ jobs:
                       "albums-expanded-dark", "album-detail-expanded-dark", "player-expanded-dark",
                       "albums-large-text", "player-large-text", "controls-large-text", "permission-light", "notification-player",
                       "parity-library-light", "parity-playlist-light", "parity-external-player-light",
-                      "parity-lyrics-dark", "parity-listening-light", "parity-recap-light")
+                      "parity-lyrics-dark", "parity-listening-light", "parity-recap-light",
+                        "full-portrait-initial", "full-portrait-controls", "full-narrow-initial", "full-narrow-controls",
+                        "full-wide-initial", "full-wide-controls", "full-folded", "full-unfolded")
           for skin in ("material", "nothing"):
               for screen in expected:
                   path = root / f"{skin}-{screen}.png"
