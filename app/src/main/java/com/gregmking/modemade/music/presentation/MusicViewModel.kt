@@ -45,7 +45,6 @@ import com.gregmking.modemade.music.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.withContext
@@ -314,15 +313,15 @@ class MusicViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun selectPlaylist(id: Long?) { selectedPlaylist.value = id }
-    fun playPlaylist(id: Long, shuffle: Boolean = false) = withPermission {
+    fun playPlaylist(id: Long, shuffle: Boolean = false) = withPlaybackSelection {
         connection.play(PlayContext.Playlist(id), shuffle = shuffle)
     }
-    fun playPlaylistTrack(id: Long, songId: Long) = withPermission {
+    fun playPlaylistTrack(id: Long, songId: Long) = withPlaybackSelection {
         connection.play(PlayContext.Playlist(id), startSongId = songId)
     }
     fun playPlaylistSlot(id: Long, position: Int, expectedSongId: Long) {
         if (SmartList.of(id) != null) playPlaylistTrack(id, expectedSongId)
-        else if (id > 0 && position >= 0) withPermission { connection.playPlaylistSlot(id, position, expectedSongId) }
+        else if (id > 0 && position >= 0) withPlaybackSelection { connection.playPlaylistSlot(id, position, expectedSongId) }
     }
 
     private val selectedGenre = MutableStateFlow<Long?>(null)
@@ -333,8 +332,8 @@ class MusicViewModel @Inject constructor(
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun selectGenre(id: Long?) { selectedGenre.value = id }
-    fun playGenre(id: Long, shuffle: Boolean = false) = withPermission { connection.play(PlayContext.Genre(id), shuffle = shuffle) }
-    fun playGenreTrack(id: Long, songId: Long) = withPermission { connection.play(PlayContext.Genre(id), startSongId = songId) }
+    fun playGenre(id: Long, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Genre(id), shuffle = shuffle) }
+    fun playGenreTrack(id: Long, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Genre(id), startSongId = songId) }
 
     private val selectedFolder = MutableStateFlow<String?>(null)
     val folderDetailState: StateFlow<MusicFolderDetailUiState?> =
@@ -350,17 +349,17 @@ class MusicViewModel @Inject constructor(
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun selectFolder(path: String?) { selectedFolder.value = path }
-    fun playFolder(path: String, shuffle: Boolean = false) = withPermission { connection.play(PlayContext.Folder(Folders.id(path)), shuffle = shuffle) }
-    fun playFolderTrack(path: String, songId: Long) = withPermission { connection.play(PlayContext.Folder(Folders.id(path)), startSongId = songId) }
+    fun playFolder(path: String, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Folder(Folders.id(path)), shuffle = shuffle) }
+    fun playFolderTrack(path: String, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Folder(Folders.id(path)), startSongId = songId) }
 
     fun artistLikedTracks(artistId: Long): Flow<List<MusicTrackUi>> =
         combine(userData.likedBy(artistId), trackIndex, library.hasPermission) { songs, index, granted ->
             if (granted) songs.mapNotNull { index?.get(it.id) } else emptyList()
         }.flowOn(Dispatchers.Default)
-    fun playArtistLiked(artistId: Long, shuffle: Boolean = false) = withPermission {
+    fun playArtistLiked(artistId: Long, shuffle: Boolean = false) = withPlaybackSelection {
         connection.play(PlayContext.LikedByArtist(artistId), shuffle = shuffle)
     }
-    fun playArtistLikedTrack(artistId: Long, songId: Long) = withPermission {
+    fun playArtistLikedTrack(artistId: Long, songId: Long) = withPlaybackSelection {
         connection.play(PlayContext.LikedByArtist(artistId), startSongId = songId)
     }
 
@@ -546,38 +545,36 @@ class MusicViewModel @Inject constructor(
 
     // The exported activity supplies an explicit content grant, not a general-purpose URI.
     // Opening a second file cancels an unfinished resolution of the first.
-    private var openFileJob: Job? = null
+    private val latestPlaybackIntent = LatestPlaybackIntent(viewModelScope)
     fun openExternalFile(uri: Uri, declaredMime: String? = null, onResult: (Boolean) -> Unit = {}) {
         openExternalFileResult(uri, declaredMime) { onResult(it != null) }
     }
     fun openExternalFileResult(uri: Uri, declaredMime: String? = null, onResult: (MusicExternalOpenResult?) -> Unit = {}) {
-        openFileJob?.cancel()
-        openFileJob = viewModelScope.launch {
-            val opened = try {
-                fileOpener.open(uri, declaredMime)
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-            if (opened == null) { onResult(null); return@launch }
-            library.refreshPermission()
-            val indexed = opened.song
-            val previousRevision = playbackState.value.interactionRevision
-            val result = if (indexed != null && library.hasPermission.value) {
-                connection.play(PlayContext.Album(indexed.albumId), startSongId = indexed.id)
-                MusicExternalOpenResult(indexed.id, null, previousRevision)
-            } else {
-                if (!ExternalAudioAccess.hasReadGrant(context, opened.uri)) {
-                    onResult(null); return@launch
+        latestPlaybackIntent.resolve(
+            load = {
+                try { fileOpener.open(uri, declaredMime) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+            },
+            dispatch = dispatch@{ opened ->
+                if (opened == null) return@dispatch null
+                library.refreshPermission()
+                val indexed = opened.song
+                val previousRevision = playbackState.value.interactionRevision
+                if (indexed != null && library.hasPermission.value) {
+                    connection.play(PlayContext.Album(indexed.albumId), startSongId = indexed.id)
+                    MusicExternalOpenResult(indexed.id, null, previousRevision)
+                } else {
+                    if (!ExternalAudioAccess.hasReadGrant(context, opened.uri)) return@dispatch null
+                    connection.playFile(opened.uri, opened.name, opened.mime)
+                    MusicExternalOpenResult(null, opened.uri.toString(), previousRevision)
                 }
-                connection.playFile(opened.uri, opened.name, opened.mime)
-                MusicExternalOpenResult(null, opened.uri.toString(), previousRevision)
-            }
-            // Resolver succeeded and a validated playback request was submitted. The actual
-            // service timeline/error state, not this callback, confirms playback.
-            onResult(result)
-        }
+            },
+            onResult = onResult,
+        )
     }
 
-    fun playFromSearch(query: String, extras: Bundle = Bundle.EMPTY) = withPermission {
-        openFileJob?.cancel()
+    fun playFromSearch(query: String, extras: Bundle = Bundle.EMPTY) = withPlaybackSelection {
         connection.playFromSearch(query, extras)
     }
 
@@ -603,8 +600,7 @@ class MusicViewModel @Inject constructor(
                 )
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { Triple(null, null, null) }
-        MusicTrackMetadata(track, row.fileName, row.relativePath, row.mime, row.size, row.dateModified, row.year, row.genre,
-            details.first, details.second, details.third)
+        presentTrackMetadata(row, track, details.first, details.second, details.third)
     }
 
     suspend fun shareTrack(id: Long): Intent? = withContext(Dispatchers.IO) {
@@ -647,31 +643,31 @@ class MusicViewModel @Inject constructor(
     fun setArtistSort(sort: ArtistSort) { viewModelScope.launch { settings.setArtistSort(sort) } }
     fun setAlbumSort(sort: AlbumSort) { viewModelScope.launch { settings.setAlbumSort(sort) } }
     fun setSongSort(sort: SongSort) { viewModelScope.launch { settings.setSongSort(sort) } }
-    fun playTrack(id: Long, albumId: Long? = null) = withPermission {
+    fun playTrack(id: Long, albumId: Long? = null) = withPlaybackSelection {
         connection.play(albumId?.let { PlayContext.Album(it) } ?: PlayContext.AllSongs, startSongId = id)
     }
-    fun playAlbum(id: Long, shuffle: Boolean = false) = withPermission { connection.play(PlayContext.Album(id), shuffle = shuffle) }
-    fun playArtist(id: Long, shuffle: Boolean = false) = withPermission { connection.play(PlayContext.Artist(id), shuffle = shuffle) }
-    fun playArtistTrack(artistId: Long, songId: Long) = withPermission { connection.play(PlayContext.Artist(artistId), startSongId = songId) }
-    fun playLikedTrack(songId: Long) = withPermission {
+    fun playAlbum(id: Long, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Album(id), shuffle = shuffle) }
+    fun playArtist(id: Long, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Artist(id), shuffle = shuffle) }
+    fun playArtistTrack(artistId: Long, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Artist(artistId), startSongId = songId) }
+    fun playLikedTrack(songId: Long) = withPlaybackSelection {
         connection.play(PlayContext.Playlist(SmartList.Liked.id), startSongId = songId)
     }
-    fun shuffleAll() = withPermission { connection.play(PlayContext.AllSongs, shuffle = true) }
+    fun shuffleAll() = withPlaybackSelection { connection.play(PlayContext.AllSongs, shuffle = true) }
     fun setLiked(id: Long, liked: Boolean) = withPermission {
         viewModelScope.launch {
             if (library.song(id) != null) userData.setLiked(id, liked)
         }
     }
-    fun enqueue(id: Long, next: Boolean = false) = withPermission { connection.enqueue("song", id, next) }
-    fun enqueueAlbum(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.Album(id).kind, id, next) }
-    fun enqueueArtist(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.Artist(id).kind, id, next) }
-    fun enqueuePlaylist(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.Playlist(id).kind, id, next) }
-    fun enqueueGenre(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.Genre(id).kind, id, next) }
-    fun enqueueFolder(path: String, next: Boolean = false) = withPermission {
+    fun enqueue(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue("song", id, next) }
+    fun enqueueAlbum(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.Album(id).kind, id, next) }
+    fun enqueueArtist(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.Artist(id).kind, id, next) }
+    fun enqueuePlaylist(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.Playlist(id).kind, id, next) }
+    fun enqueueGenre(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.Genre(id).kind, id, next) }
+    fun enqueueFolder(path: String, next: Boolean = false) = withPlaybackSelection {
         val id = Folders.id(path)
         connection.enqueue(PlayContext.Folder(id).kind, id, next)
     }
-    fun enqueueArtistLiked(id: Long, next: Boolean = false) = withPermission { connection.enqueue(PlayContext.LikedByArtist(id).kind, id, next) }
+    fun enqueueArtistLiked(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.LikedByArtist(id).kind, id, next) }
     fun moveQueue(from: Int, to: Int) = withPermission { connection.moveQueue(from, to) }
     fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long = -1L) = withPermission {
         connection.moveQueue(from, to, expectedId, queueRevision, expectedTargetId)
@@ -679,15 +675,15 @@ class MusicViewModel @Inject constructor(
     fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long = playbackState.value.queueRevision) = withPermission {
         connection.removeQueueIndex(canonicalIndex, expectedId, queueRevision)
     }
-    fun playQueueIndex(index: Int) = withPermission { connection.playQueueIndex(index) }
-    fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long) = withPermission {
+    fun playQueueIndex(index: Int) = withPlaybackSelection { connection.playQueueIndex(index) }
+    fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long) = withPlaybackSelection {
         connection.playQueueIndex(index, expectedId, queueRevision)
     }
     fun clearUpNext() = withPermission { connection.clearUpNext() }
-    fun togglePlaying() = withPlaybackAccess { connection.togglePlaying() }
+    fun togglePlaying() = withPlaybackSelectionAccess { connection.togglePlaying() }
     fun seekTo(positionMs: Long) = withPlaybackAccess { connection.seekTo(positionMs) }
-    fun previous() = withPlaybackAccess { connection.previous() }
-    fun next() = withPlaybackAccess { connection.next() }
+    fun previous() = withPlaybackSelectionAccess { connection.previous() }
+    fun next() = withPlaybackSelectionAccess { connection.next() }
     fun toggleShuffle() = withPlaybackAccess { connection.toggleShuffle() }
     fun cycleRepeat() = withPlaybackAccess { connection.cycleRepeat() }
     fun connectPlayback() {
@@ -697,6 +693,16 @@ class MusicViewModel @Inject constructor(
 
     private companion object {
         val uiConnectionOwners = UiConnectionOwners()
+    }
+
+    private inline fun withPlaybackSelection(action: () -> Unit) = withPermission {
+        latestPlaybackIntent.invalidate()
+        action()
+    }
+
+    private inline fun withPlaybackSelectionAccess(action: () -> Unit) = withPlaybackAccess {
+        latestPlaybackIntent.invalidate()
+        action()
     }
 
     private inline fun withPlaybackAccess(action: () -> Unit) {

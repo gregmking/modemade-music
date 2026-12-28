@@ -4,6 +4,7 @@ import com.gregmking.modemade.music.library.ListeningSummary
 import com.gregmking.modemade.music.library.StatsPeriod
 import com.gregmking.modemade.music.library.db.LibraryStats
 import com.gregmking.modemade.music.library.db.PlaylistTrack
+import com.gregmking.modemade.music.library.db.SongEntity
 import com.gregmking.modemade.music.settings.ThemeMode
 
 /** Stored positions, not displayed indexes; duplicate songs retain separate editable slots. */
@@ -73,8 +74,18 @@ data class MusicTrackMetadata(
     val sampleRateHz: Int? = null,
     val bitsPerSample: Int? = null,
     val bitrate: Int? = null,
+    val albumArtistTag: String? = null,
+    val trackNo: Int? = null,
+    val discNo: Int? = null,
+    val addedSeconds: Long? = null,
 )
 
 /** An unavailable track is not rendered, but its reserved slot remains untouched. */
 internal fun playlistEntries(slots: List<PlaylistTrack>, tracks: Map<Long, MusicTrackUi>): List<MusicPlaylistEntryUi> =
     slots.mapNotNull { slot -> tracks[slot.song.id]?.let { MusicPlaylistEntryUi(slot.position, it) } }
+
+/** Song Info reports the stored file's tags, not the album-grouping fallback. */
+internal fun presentTrackMetadata(row: SongEntity, track: MusicTrackUi, sampleRateHz: Int?, bitsPerSample: Int?, bitrate: Int?) =
+    MusicTrackMetadata(track, row.fileName, row.relativePath, row.mime, row.size, row.dateModified, row.year, row.genre,
+        sampleRateHz, bitsPerSample, bitrate, row.albumArtistTag?.takeIf { it.isNotBlank() },
+        row.trackNo, row.discNo, row.dateAdded.takeIf { it > 0 })
