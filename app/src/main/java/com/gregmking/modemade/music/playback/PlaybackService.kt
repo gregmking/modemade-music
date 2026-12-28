@@ -42,6 +42,8 @@ import com.gregmking.modemade.music.playback.loudness.LoudnessStore
 import com.gregmking.modemade.music.playback.loudness.LoudnessAnalyzer
 import com.gregmking.modemade.music.playback.loudness.ReplayGainReader
 import com.gregmking.modemade.music.playback.loudness.NormalizationProcessor
+import com.gregmking.modemade.music.playback.widget.MusicWidget
+import com.gregmking.modemade.music.playback.widget.WidgetState
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -105,6 +107,8 @@ class PlaybackService : MediaLibraryService() {
     private var sleepGeneration = 0L
     private var announcedSession = C.AUDIO_SESSION_ID_UNSET
     private var destroying = false
+    private var likedIds: Set<Long> = emptySet()
+    private var lastWidget: WidgetState? = null
     private val normalizationReady = CompletableDeferred<Unit>()
     private val crossfadeReady = CompletableDeferred<Unit>()
 
@@ -125,6 +129,7 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, Callback()).setSessionActivity(open).build()
         announceAudioSession()
         publishExtras()
+        scope.launch { userData.likedIds.collect { likedIds = it; if (player.currentMediaItem != null) updateWidget() } }
         scope.launch {
             try {
                 settings.crossfadeSeconds.collect {
@@ -165,6 +170,8 @@ class PlaybackService : MediaLibraryService() {
         crossfader.release()
         if (announcedSession != C.AUDIO_SESSION_ID_UNSET) Equalizer.announce(this, announcedSession, open = false)
         if (touched) persistNow()
+        if (!permitted() || currentExternalUri() != null) MusicWidget.clear(this)
+        else widgetSnapshot()?.let { MusicWidget.updateAll(this, it.copy(playing = false)) } ?: MusicWidget.markStopped(this)
         session?.release()
         session = null
         player.release()
@@ -216,6 +223,8 @@ class PlaybackService : MediaLibraryService() {
         player.pause()
         player.stop()
         player.clearMediaItems()
+        lastWidget = null
+        MusicWidget.clear(this)
         publishError(R.string.music_playback_permission)
     }
 
@@ -403,6 +412,8 @@ class PlaybackService : MediaLibraryService() {
         saving?.cancel()
         if (touched) persistNow()
         touched = false
+        lastWidget = null
+        MusicWidget.clear(this)
         crossfader.cancel()
         player.pause()
         player.setMediaItem(MediaItem.Builder().setMediaId(EXTERNAL_PREFIX + java.util.UUID.randomUUID())
@@ -517,6 +528,7 @@ class PlaybackService : MediaLibraryService() {
         updateAlbumInOrder()
         newListen()
         saveSoon()
+        updateWidget(playing = true)
         measureUpcoming()
     }
 
@@ -537,6 +549,32 @@ class PlaybackService : MediaLibraryService() {
 
     private fun measureUpcoming() = measurer.measure(player)
 
+
+    private fun widgetSnapshot(playing: Boolean = player.playWhenReady && player.playbackState != Player.STATE_ENDED): WidgetState? {
+        val item = player.currentMediaItem ?: return null
+        val id = item.mediaId.toLongOrNull() ?: return null
+        if (!permitted()) return null
+        val meta = item.mediaMetadata
+        return WidgetState(meta.title?.toString(), meta.artist?.toString(), meta.albumTitle?.toString(),
+            meta.artworkUri?.takeIf { it.scheme == "file" }?.path, playing, id in likedIds, true,
+            player.shuffleModeEnabled, player.repeatMode,
+            player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS), player.hasNextMediaItem())
+    }
+
+    private fun updateWidget(playing: Boolean = player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+        val next = widgetSnapshot(playing)
+        if (next == lastWidget) return
+        lastWidget = next
+        if (next == null) MusicWidget.clear(this) else MusicWidget.updateAll(this, next)
+    }
+
+    private suspend fun toggleLike(): SessionResult {
+        val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return result(SessionError.ERROR_BAD_VALUE)
+        if (queues.songs(listOf(id)).isEmpty() || player.currentMediaItem?.mediaId != id.toString() || !permitted())
+            return result(SessionError.ERROR_BAD_VALUE)
+        userData.setLiked(id, id !in likedIds)
+        return result()
+    }
 
     private fun publishExtras() {
         session?.setSessionExtras(SessionExtras.bundle(sleepTimer, player.audioSessionId).apply {
@@ -705,6 +743,9 @@ class PlaybackService : MediaLibraryService() {
                     Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAY_WHEN_READY_CHANGED,
                     Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                     Player.EVENT_PLAYBACK_STATE_CHANGED)) saveSoon()
+            if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) updateWidget()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -837,6 +878,9 @@ class PlaybackService : MediaLibraryService() {
                             }
                         }
                         Commands.TOGGLE_PLAY_PAUSE -> { togglePlaying(); result() }
+                        Commands.TOGGLE_LIKE -> toggleLike()
+                        Commands.SKIP_NEXT -> { if (player.hasNextMediaItem()) player.seekToNext(); result() }
+                        Commands.SKIP_PREVIOUS -> { if (player.mediaItemCount > 0) player.seekToPrevious(); result() }
                         Commands.TOGGLE_SHUFFLE -> { order(!player.shuffleModeEnabled); saveSoon(); result() }
                         Commands.CYCLE_REPEAT -> {
                             player.repeatMode = when (player.repeatMode) {
