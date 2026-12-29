@@ -1,46 +1,60 @@
 # Modemade Music
 
-**Your music, your library, your phone.**
+**A music player for the songs on your phone.**
 
-A free and open-source music player for the songs you already own. Explore your collection, make playlists, and listen offline in a design that feels at home on your Android phone.
+Modemade Music plays the music files you own. It is free and open source, and it works offline.
 
-[![Android 13+](https://img.shields.io/badge/Android-13%2B-3DDC84?style=flat-square)](#get-the-app) [![Development preview](https://img.shields.io/badge/status-in%20development-777777?style=flat-square)](#get-the-app) [![MIT license](https://img.shields.io/badge/license-MIT-222222?style=flat-square)](LICENSE) [![Build status](https://github.com/gregmking/modemade-music/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gregmking/modemade-music/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/gregmking/modemade-music?style=flat-square&label=release&color=3DDC84)](https://github.com/gregmking/modemade-music/releases/latest) [![Android 13+](https://img.shields.io/badge/Android-13%2B-3DDC84?style=flat-square)](#get-the-app) [![MIT license](https://img.shields.io/badge/license-MIT-222222?style=flat-square)](LICENSE) [![Build status](https://github.com/gregmking/modemade-music/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gregmking/modemade-music/actions/workflows/ci.yml)
 
-## One app. Two looks.
+## Two looks
 
-Choose the build that suits your phone. Both use the same music library and playback features.
+Every release comes in two versions with the same features. One follows Google's Material 3 Expressive design for Pixel phones. The other is made for Nothing phones. Either one runs on any phone with Android 13 or newer.
 
-| Pixel | Nothing |
-| :---: | :---: |
-| <img src="docs/readme/pixel-player.png" width="260" alt="Pixel player with album artwork and expressive playback controls"> | <img src="docs/readme/nothing-player.png" width="260" alt="Nothing player with album artwork and dot-matrix playback time"> |
+### Pixel
 
-*Development previews using example music and artwork.*
+<img src="docs/readme/pixel-player.png" width="240" alt="Player in the Pixel look, with the album cover and large playback buttons"> <img src="docs/readme/pixel-album.png" width="240" alt="Album page in the Pixel look"> <img src="docs/readme/pixel-listening.png" width="240" alt="Listening statistics in the Pixel look">
 
-## What you can do
+### Nothing
 
-- Browse your on-device albums, artists, songs, genres and folders.
-- Build playlists, mark favorites, shuffle and manage your listening queue.
-- Read embedded lyrics or optionally find synced lyrics with LRCLIB.
-- Enjoy gapless playback, crossfade, an equalizer and a sleep timer.
-- Revisit your listening history, statistics and yearly recap.
-- Take your playlists with you using M3U import/export and library backups.
+<img src="docs/readme/nothing-player.png" width="240" alt="Player in the Nothing look, with the time in large dots"> <img src="docs/readme/nothing-album.png" width="240" alt="Album page in the Nothing look"> <img src="docs/readme/nothing-listening.png" width="240" alt="Listening statistics in the Nothing look">
 
-| Pixel album view | Nothing album view |
-| :---: | :---: |
-| <img src="docs/readme/pixel-album.png" width="220" alt="Pixel album detail with artwork and song list"> | <img src="docs/readme/nothing-album.png" width="220" alt="Nothing album detail with artwork and song list"> |
+*The music and covers shown are examples.*
+
+## Features
+
+- Browse by album, artist, song, genre or folder
+- Make playlists, like songs and change the queue
+- Gapless playback, crossfade, an equalizer and a sleep timer
+- Lyrics from your files, or synced lyrics from LRCLIB if you turn them on
+- Listening history, statistics and a yearly recap
+- Playlist import and export as M3U, and library backups
 
 ## Get the app
 
-**The first release is still in development.** Modemade Music requires Android 13 or newer. There is no public release APK yet; follow [Releases](https://github.com/gregmking/modemade-music/releases) for availability.
+1. Open the [latest release](https://github.com/gregmking/modemade-music/releases/latest).
+2. Download the file ending in `Pixel.apk` or `Nothing.apk`.
+3. Open it on your phone and allow the install if Android asks.
 
-Want to try a development build or contribute? See the [build and testing guide](CONTRIBUTING.md).
+Modemade Music needs Android 13 or newer.
 
-## Your music stays yours
+You can switch looks at any time by installing the other file over the one you have. Your library data and settings stay.
 
-No accounts, ads, analytics or streaming subscription. Music is played from your device. Online lyrics are optional and send track metadata to LRCLIB only when you request a lookup. Read the [privacy details](PRIVACY.md).
+## Privacy
+
+There are no accounts, ads or analytics. Your music is played from your phone. If you look up lyrics online, the song's details are sent to LRCLIB. See the [privacy notes](PRIVACY.md).
+
+## Build it yourself
+
+```sh
+git clone --recurse-submodules https://github.com/gregmking/modemade-music.git
+cd modemade-music
+./gradlew :app:installMaterialDebug :app:installNothingDebug
+```
+
+This needs JDK 21 and Android SDK 37.2. `material` is the Pixel look. The [contributing guide](CONTRIBUTING.md) covers setup, tests and pull requests.
 
 ## More from Modemade
 
 [Music](https://github.com/gregmking/modemade-music) · [Podcasts](https://github.com/gregmking/modemade-podcasts) · [Voice](https://github.com/gregmking/modemade-voice) · [Shared design system](https://github.com/gregmking/modemade-ui)
 
-Open source under the [MIT license](LICENSE). [Third-party notices](NOTICE.md). Independently developed; not affiliated with Google or Nothing.
+[MIT license](LICENSE) · [Third-party notices](NOTICE.md) · Not affiliated with Google or Nothing.
