@@ -25,7 +25,7 @@ Every release comes in two versions with the same features. One follows Google's
 - Browse by album, artist, song, genre or folder
 - Make playlists, like songs and change the queue
 - Gapless playback, crossfade, an equalizer and a sleep timer
-- Lyrics from your files, or synced lyrics from LRCLIB if you turn them on
+- Lyrics from your files, or synced lyrics from LRCLIB when you look them up
 - Listening history, statistics and a yearly recap
 - Playlist import and export as M3U, and library backups
 
