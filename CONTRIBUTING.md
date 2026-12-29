@@ -24,14 +24,31 @@ The two debug flavors install side by side and have separate storage; neither re
 
 Both flavors use the pinned shared UI library. The same common app state is rendered by its compile-time selected skin.
 
+## Trying it on a phone over Wi-Fi
+
+Turn on Wireless debugging in the phone's developer options, choose Pair device with pairing code, and use the addresses it shows. The pairing address and the connection address have different ports. A computer needs pairing once.
+
+```sh
+adb pair <address>:<pairing port>
+adb connect <address>:<port>
+./gradlew :app:installNothingDebug
+./gradlew :app:connectedNothingDebugAndroidTest
+```
+
+The last command runs the device tests on every phone that is connected. Either look installs on any phone, beside the other one.
+
 ## Test
 
 ```sh
-./gradlew :app:lintMaterialRelease :app:lintNothingRelease :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest :app:assembleMaterialDebug :app:assembleNothingDebug :app:assembleMaterialRelease :app:assembleNothingRelease :app:bundleMaterialRelease :app:bundleNothingRelease :app:assembleMaterialDebugAndroidTest :app:assembleNothingDebugAndroidTest --console=plain
+./gradlew :app:lintMaterialDebug :app:lintNothingDebug :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest :app:assembleMaterialDebug :app:assembleNothingDebug :app:assembleMaterialDebugAndroidTest :app:assembleNothingDebugAndroidTest --console=plain
 ./gradlew :app:checkSkinIsolation --no-configuration-cache --console=plain
 ```
 
-CI uses the same checks, validates the wrapper and all four packaged APK variant application IDs using `python3 tools/verify-apk-identities.py`, checks actual packaged manifests and playback permissions, exact skin-specific licenses in each APK, verifies runtime graph isolation and tracked Room schemas, and keeps failure reports, test results, host renders when produced and successful debug APK artifacts. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources. Do not treat a successful unsigned build or unit test as physical-device playback validation.
+CI uses the same checks, validates the wrapper, verifies runtime graph isolation and tracked Room schemas, and keeps failure reports, test results, host renders when produced and successful debug APK artifacts. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources.
+
+Release builds are made only for a release, by the Release check workflow: start it from the Actions tab on `main`, or push a version tag. It signs and publishes nothing. It also checks the application IDs, manifests, playback permissions and exact skin-specific licenses of all four packaged APKs.
+
+Do not treat a successful build or unit test as physical-device playback validation.
 
 ## Changes
 

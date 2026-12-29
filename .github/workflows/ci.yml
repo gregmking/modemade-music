@@ -29,14 +29,12 @@ jobs:
           java-version: 21
       # Also validates the checked-in Gradle wrapper.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - name: Lint, unit tests, debug and unsigned release builds (both flavors)
+      - name: Lint, unit tests and debug builds (both flavors)
         run: >-
           ./gradlew
-          :app:lintMaterialRelease :app:lintNothingRelease
+          :app:lintMaterialDebug :app:lintNothingDebug
           :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest
           :app:assembleMaterialDebug :app:assembleNothingDebug
-          :app:assembleMaterialRelease :app:assembleNothingRelease
-          :app:bundleMaterialRelease :app:bundleNothingRelease
           :app:assembleMaterialDebugAndroidTest :app:assembleNothingDebugAndroidTest
           --console=plain
       - name: Verify tracked Room schemas match generated schema
@@ -45,10 +43,6 @@ jobs:
           test -z "$(git ls-files --others --exclude-standard app/schemas)"
       - name: Verify resolved skin isolation
         run: ./gradlew :app:checkSkinIsolation --no-configuration-cache --console=plain
-      - name: Check all packaged APK identities
-        run: python3 tools/verify-apk-identities.py
-      - name: Verify exact skin notices and absence of opposite skin
-        run: python3 tools/verify-skin-notices.py
       - name: Verify actual Music render coverage in both flavors
         run: |
           python3 - <<'PY'
