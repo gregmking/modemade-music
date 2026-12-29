@@ -174,8 +174,8 @@ class BaselineProfileGenerator {
         if (!tap(By.text("Your listening"))) return
         // Past this point the app has left the library: fail rather than leave the rest of the
         // journey to run on the wrong screen and quietly record nothing.
-        expect(device.wait(Until.hasObject(By.text("This week")), 10_000)) { "Your listening didn't open" }
-        for (range in listOf("This month", "This year", "All time", "This week")) {
+        expect(device.wait(Until.hasObject(By.text("Week")), 10_000)) { "Your listening didn't open" }
+        for (range in listOf("Month", "Year", "All time", "Week")) {
             tap(By.text(range))
             device.waitForIdle()
         }
