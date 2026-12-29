@@ -14,6 +14,8 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [x] Now Playing is composed by each skin from the same parts. Pixel: the cover fills the top and gives way into a field of its own color that drifts while music plays, and the wave follows the song's real loudness. Nothing: the cover beside its facts, the time at full size, and a strip of dots for loudness with a red mark at now. Loudness comes from the samples the app already decodes; it needs no microphone access and is never saved. Short, narrow, wide and large-text windows use one shared layout.
 - [x] A song without a picture gets a cover made up from its album's title, always the same one.
 - [x] Swiped rows pull their neighbours and spring back or leave, as in Refrain; the mini player follows the finger. In Nothing, pages run behind one frosted dock.
+- [x] Pages move the skin's way and follow the back gesture. An album's cover travels from the library to its page, which keeps its scroll while it's open. The tabs show at the top of the library and beside a list on wide screens.
+- [x] The library shows albums played lately (Pixel), or a wall of covers with a count (Nothing). Long lists have an index down the side. Search leads with songs, then shows faces and covers, or counted lines.
 - [x] Search keeps its last results while the next load, folder setup shows what was found, and the playing-from label opens its page.
 - [ ] Actual physical-device playback/background, MediaStore/SD removal/replug, TalkBack and same-signer release upgrade/skin-switch storage compatibility before signed publication.
 - [x] Each look has its own app icon, themed too, and records its own startup profile.

@@ -154,16 +154,16 @@ class PlayerSheetTest {
             }
         }
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(40)
-        rule.onNodeWithText("Album 1").assertDoesNotExist()
-        rule.onNodeWithText("Album 41").assertIsDisplayed()
+        rule.onNode(hasTitle("Album 1")).assertDoesNotExist()
+        rule.onNode(hasTitle("Album 41")).assertIsDisplayed()
         rule.onNodeWithClickLabel("Open Now Playing for Playing").performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
         // Only the player is there for TalkBack.
-        rule.onNodeWithText("Album 41").assertDoesNotExist()
+        rule.onNode(hasTitle("Album 41")).assertDoesNotExist()
         rule.runOnIdle { dispatcher.onBackPressed() }
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Close Now Playing").assertDoesNotExist()
-        rule.onNodeWithText("Album 41").assertIsDisplayed()
+        rule.onNode(hasTitle("Album 41")).assertIsDisplayed()
     }
 }

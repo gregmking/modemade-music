@@ -98,9 +98,9 @@ class MusicParityRenderTest {
         settle()
         val mini = rule.onNodeWithClickLabel("Open Now Playing for Morning Light")
         if (scene == "fold") {
-            rule.onNodeWithText("Northline").performClick()
+            rule.onNode(hasTitle("Northline")).performClick()
             settle()
-            rule.onAllNodesWithText("Northline").assertCountEquals(2)
+            rule.onAllNodes(hasTitle("Northline")).assertCountEquals(2)
             rule.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Track 2")))
                 .performScrollToIndex(13)
             settle()
@@ -108,7 +108,7 @@ class MusicParityRenderTest {
                 rule.runOnIdle { fold = crease }
                 settle()
                 settle()
-                rule.onAllNodesWithText("Northline").assertCountEquals(if (crease == null) 1 else 0)
+                rule.onAllNodes(hasTitle("Northline")).assertCountEquals(if (crease == null) 1 else 0)
                 rule.onNodeWithText("Track 15").assertIsDisplayed()
                 mini.assertIsDisplayed()
                 capture(if (crease == null) "full-unfolded" else "full-folded")

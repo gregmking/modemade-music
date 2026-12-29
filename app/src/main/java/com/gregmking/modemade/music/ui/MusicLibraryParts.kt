@@ -1,0 +1,120 @@
+package com.gregmking.modemade.music.ui
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.gregmking.modemade.design.api.Modemade
+import com.gregmking.modemade.design.api.StripCover
+import com.gregmking.modemade.music.R
+import com.gregmking.modemade.music.presentation.MusicLibraryUiState
+import com.gregmking.modemade.music.presentation.MusicTrackMetadata
+import com.gregmking.modemade.music.presentation.MusicTrackUi
+import com.gregmking.modemade.music.ui.parity.LocalMusicParity
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+
+/** What the top of a page about some music has to say. The skin chooses which of it to say, and how. */
+internal class MusicHero(
+    val title: String,
+    /** Whose music it is, or how many albums. */
+    val byline: String?,
+    val artwork: String?,
+    val count: Int,
+    val durationMs: Long,
+    val year: Int? = null,
+    val quality: String? = null,
+    val artist: Boolean = false,
+    /** Set when the cover is also on the page before this one. */
+    val coverKey: Any? = null,
+    val onByline: (() -> Unit)? = null,
+)
+
+/** The orders a list can be in, and whether it shows covers or rows. [line] says the current order in words. */
+internal class MusicSortMenu(
+    val labels: List<String>, val selected: Int, val onSelect: (Int) -> Unit, val line: String,
+    val grid: Boolean? = null, val onGrid: (Boolean) -> Unit = {},
+)
+
+/** The space the skin leaves between rows of a group. */
+@Composable
+internal fun MusicRowGap(index: Int, count: Int) {
+    if (index < count - 1) Spacer(Modifier.height(Modemade.tokens.spacing.groupGap))
+}
+
+/** "FLAC 24/96", when every song could be asked, going by the first one. */
+@Composable
+internal fun albumQuality(tracks: List<MusicTrackUi>): String? {
+    val parity = LocalMusicParity.current
+    val first = tracks.firstOrNull()?.id
+    val metadata by produceState<MusicTrackMetadata?>(null, first, parity?.actions) {
+        value = first?.let { parity?.actions?.metadata(it) }
+    }
+    val info = metadata?.takeIf { it.track.id == first } ?: return null
+    return listOfNotNull(audioFormatName(info.mime, info.fileName), audioQuality(info.bitsPerSample, info.sampleRateHz, info.bitrate))
+        .joinToString(" ").ifBlank { null }
+}
+
+/** "39 minutes", or "1 hour 12 minutes". */
+@Composable
+internal fun durationWords(durationMs: Long): String {
+    val minutes = (durationMs / 60_000).toInt().coerceAtLeast(1)
+    val hours = minutes / 60
+    val rest = minutes % 60
+    val restWords = pluralStringResource(R.plurals.ui_music_minutes, rest, rest)
+    if (hours == 0) return restWords
+    val hourWords = pluralStringResource(R.plurals.ui_music_hours, hours, hours)
+    return if (rest == 0) hourWords else stringResource(R.string.ui_music_hours_and, hourWords, restWords)
+}
+
+/** The albums played last, for the strip at the top of the library. */
+@Composable
+internal fun recentCovers(library: MusicLibraryUiState, nav: MusicNavigation): List<StripCover> =
+    library.recentAlbums.map { (album, playedAt) ->
+        StripCover("recent-${album.id}", album.title, playedWhen(playedAt), { nav.pick(MusicRoute.Album, album.id) }) {
+            MusicArtwork(album.largeArtworkPath ?: album.artworkPath, Modifier.fillMaxSize(), title = album.title)
+        }
+    }
+
+@Composable
+private fun playedWhen(playedAt: Long): String = when (val when_ = listenedWhen(playedAt, System.currentTimeMillis(), ZoneId.systemDefault())) {
+    ListenedWhen.Today -> stringResource(R.string.ui_music_played_today)
+    ListenedWhen.LastNight -> stringResource(R.string.ui_music_played_last_night)
+    ListenedWhen.Yesterday -> stringResource(R.string.ui_music_played_yesterday)
+    is ListenedWhen.Weekday -> stringResource(R.string.ui_music_played_on, when_.day.getDisplayName(TextStyle.FULL, LocalResources.current.configuration.locales[0]))
+    ListenedWhen.Earlier -> stringResource(R.string.ui_music_played_earlier)
+}
+
+internal sealed interface ListenedWhen {
+    data object Today : ListenedWhen
+    data object LastNight : ListenedWhen
+    data object Yesterday : ListenedWhen
+    data class Weekday(val day: java.time.DayOfWeek) : ListenedWhen
+    data object Earlier : ListenedWhen
+}
+
+/** How someone would put it: an evening goes on until four in the morning. */
+internal fun listenedWhen(playedAt: Long, now: Long, zone: ZoneId): ListenedWhen {
+    val played = LocalDateTime.ofInstant(Instant.ofEpochMilli(playedAt), zone)
+    val current = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
+    val today = current.toLocalDate()
+    val evening = today.minusDays(1).atTime(LocalTime.of(18, 0))
+    val days = ChronoUnit.DAYS.between(played.toLocalDate(), today)
+    return when {
+        current.hour >= 4 && !played.isBefore(evening) && played.isBefore(today.atTime(4, 0)) -> ListenedWhen.LastNight
+        days <= 0L -> ListenedWhen.Today
+        days == 1L -> ListenedWhen.Yesterday
+        days < 7L -> ListenedWhen.Weekday(played.dayOfWeek)
+        else -> ListenedWhen.Earlier
+    }
+}

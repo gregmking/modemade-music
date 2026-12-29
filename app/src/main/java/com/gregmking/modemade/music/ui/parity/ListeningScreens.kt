@@ -103,7 +103,7 @@ internal fun MusicStatisticsScreen(
                             trailingText = stringResource(R.string.ui_parity_minutes_short,playedMinutes(song.ms)),
                             groupPosition = GroupPosition(i,summary.topSongs.size),
                             onClick = if (track != null && playback.connected) ({ basic.playTrack(track.id,track.albumId) }) else null)
-                        PlatformMusicRowGap(i,summary.topSongs.size)
+                        MusicRowGap(i,summary.topSongs.size)
                     }
                 }
                 if (summary.topArtists.isNotEmpty()) {
@@ -114,7 +114,7 @@ internal fun MusicStatisticsScreen(
                             artworkShape = ArtworkShape.Circle,trailingText = stringResource(R.string.ui_parity_minutes_short,playedMinutes(artist.ms)),
                             groupPosition = GroupPosition(i,summary.topArtists.size),
                             onClick = artist.artistId?.takeIf { it in artistIds }?.let { id -> { openArtist(id) } })
-                        PlatformMusicRowGap(i,summary.topArtists.size)
+                        MusicRowGap(i,summary.topArtists.size)
                     }
                 }
                 if (summary.topAlbums.isNotEmpty()) {
@@ -125,7 +125,7 @@ internal fun MusicStatisticsScreen(
                             trailingText = stringResource(R.string.ui_parity_minutes_short,playedMinutes(album.ms)),
                             groupPosition = GroupPosition(i,summary.topAlbums.size),
                             onClick = album.albumId?.takeIf { it in albumIds }?.let { id -> { openAlbum(id) } })
-                        PlatformMusicRowGap(i,summary.topAlbums.size)
+                        MusicRowGap(i,summary.topAlbums.size)
                     }
                 }
                 item("patterns") { ListeningPatterns(summary, newArtists = state.period != StatsPeriod.AllTime) }

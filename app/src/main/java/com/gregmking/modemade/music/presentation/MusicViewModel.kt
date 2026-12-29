@@ -23,6 +23,7 @@ import com.gregmking.modemade.music.library.StatsPeriod
 import com.gregmking.modemade.music.library.StatsRange
 import com.gregmking.modemade.music.library.LibraryRepository
 import com.gregmking.modemade.music.library.db.PlaylistSummary
+import com.gregmking.modemade.music.library.db.RecentAlbum
 import com.gregmking.modemade.music.library.model.Folders
 import com.gregmking.modemade.music.library.model.GenreSummary
 import com.gregmking.modemade.music.library.model.Genres
@@ -57,9 +58,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.asStateFlow
-import java.time.LocalDate
 import java.time.Month
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -122,6 +121,8 @@ data class MusicLibraryUiState(
     val albumSort: AlbumSort = AlbumSort.Title,
     val songSort: SongSort = SongSort.Title,
     val likedTracks: List<MusicTrackUi> = emptyList(),
+    /** The albums played last, newest first, with when. */
+    val recentAlbums: List<Pair<MusicAlbumUi, Long>> = emptyList(),
     val artistTracks: Map<Long, List<MusicTrackUi>> = emptyMap(),
     val albumTracks: Map<Long, List<MusicTrackUi>> = emptyMap(),
     /** False until the saved state is read, so the first frame can wait for it. */
@@ -186,13 +187,14 @@ class MusicViewModel @Inject constructor(
         }
         Scan(state, failed, folders.map { MusicFolderUi(it.path, it.enabled, it.audioCount) })
     }
-    private data class LikedData(val ids: Set<Long>, val orderedIds: List<Long>)
-    private val likedData = combine(userData.likedIds, userData.songs(SmartList.Liked)) { ids, songs ->
-        LikedData(ids, songs.map { it.id })
+    private data class LikedData(val ids: Set<Long>, val orderedIds: List<Long>, val recent: List<RecentAlbum>)
+    private val likedData = combine(userData.likedIds, userData.songs(SmartList.Liked), userData.recentAlbums(8)) { ids, songs, recent ->
+        LikedData(ids, songs.map { it.id }, recent)
     }
     val libraryState: StateFlow<MusicLibraryUiState> =
         combine(presentation, setup, scans, likedData, settings.albumsAsGrid) { content, setup, scan, liked, grid ->
             val byTrack = content?.tracks.orEmpty().associateBy { it.id }
+            val byAlbum = content?.albums.orEmpty().associateBy { it.id }
             MusicLibraryUiState(
                 permissionGranted = setup.granted,
                 loading = content == null,
@@ -212,6 +214,7 @@ class MusicViewModel @Inject constructor(
                 albumSort = content?.sorts?.album ?: AlbumSort.Title,
                 songSort = content?.sorts?.song ?: SongSort.Title,
                 likedTracks = if (setup.granted) liked.orderedIds.mapNotNull(byTrack::get) else emptyList(),
+                recentAlbums = if (setup.granted) liked.recent.mapNotNull { r -> byAlbum[r.albumId]?.to(r.playedAt) } else emptyList(),
                 artistTracks = if (setup.granted) content?.artistTracks.orEmpty() else emptyMap(),
                 albumTracks = if (setup.granted) content?.albumTracks.orEmpty() else emptyMap(),
                 restored = true,

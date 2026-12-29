@@ -4,7 +4,7 @@
     <string name="ui_music_albums">Albums</string>
     <string name="ui_music_songs">Songs</string>
     <string name="ui_music_library">Library</string>
-    <string name="ui_music_search_hint">Search music</string>
+    <string name="ui_music_search_hint">Search your music</string>
     <string name="ui_music_back">Back</string>
     <string name="ui_music_clear">Clear search</string>
     <string name="ui_music_settings">Music folders</string>
@@ -81,6 +81,33 @@
     <plurals name="ui_music_track_count">
         <item quantity="one">%d track</item>
         <item quantity="other">%d tracks</item>
+    </plurals>
+    <string name="ui_music_sort_letters">%1$s, A to Z</string>
+    <string name="ui_music_sort_newest">%1$s, newest first</string>
+    <string name="ui_music_sort_and_view">Sort and view</string>
+    <string name="ui_music_shuffle_what">Shuffle %1$s</string>
+    <string name="ui_music_list_two">%1$s, %2$s</string>
+    <string name="ui_music_hours_and">%1$s %2$s</string>
+    <string name="ui_music_played_today">Played today</string>
+    <string name="ui_music_played_last_night">Played last night</string>
+    <string name="ui_music_played_yesterday">Played yesterday</string>
+    <string name="ui_music_played_on">Played on %1$s</string>
+    <string name="ui_music_played_earlier">Played a while ago</string>
+    <plurals name="ui_music_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <plurals name="ui_music_all_songs">
+        <item quantity="one">Show %d song</item>
+        <item quantity="other">Show all %d songs</item>
+    </plurals>
+    <plurals name="ui_music_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="ui_music_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
     </plurals>
     <plurals name="ui_music_album_count">
         <item quantity="one">%d album</item>
