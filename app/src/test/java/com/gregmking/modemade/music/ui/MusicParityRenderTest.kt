@@ -117,18 +117,18 @@ class MusicParityRenderTest {
         }
         mini.performClick()
         settle()
-        rule.onNodeWithContentDescription("Lyrics").assertIsDisplayed()
+        // A short page scrolls its last row into view.
+        rule.onNode(hasContentDescription("Lyrics") or hasText("Lyrics")).assertExists()
         rule.onNodeWithContentDescription("More options").assertIsDisplayed()
         rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
         capture("full-$scene-initial")
         // Only the narrow page is taller than the screen, so only it scrolls.
         if (scene == "narrow") repeat(2) {
-            rule.onNode(hasScrollAction() and hasAnyDescendant(hasText("Northline"))).performTouchInput { swipeUp() }
+            rule.onNode(hasScrollAction() and hasAnyDescendant(hasText("Morning Light"))).performTouchInput { swipeUp() }
             settle()
         }
-        rule.onNodeWithText("Northline").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Media volume").assertIsDisplayed()
-        rule.onNodeWithText("This phone").assertIsDisplayed()
+        rule.onNode(hasContentDescription("Lyrics") or hasText("Lyrics")).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Media volume").assertDoesNotExist()
         capture("full-$scene-controls")
     }
 

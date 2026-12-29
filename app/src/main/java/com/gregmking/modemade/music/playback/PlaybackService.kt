@@ -77,6 +77,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var loudness: LoudnessStore
     @Inject lateinit var analyzer: LoudnessAnalyzer
     @Inject lateinit var replayGain: ReplayGainReader
+    @Inject lateinit var levels: SoundLevelStore
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
     private lateinit var player: ExoPlayer
     private var session: MediaLibrarySession? = null
@@ -226,6 +227,7 @@ class PlaybackService : MediaLibraryService() {
         player.stop()
         player.clearMediaItems()
         lastWidget = null
+        levels.clear()
         MusicWidget.clear(this)
         publishError(R.string.music_playback_permission)
     }
@@ -503,7 +505,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun newPlayer(main: Boolean): ExoPlayer {
         // Normalization runs inside the audio sink, after its usual processors (see NormalizationProcessor).
-        val normalizer = NormalizationProcessor(loudness)
+        val normalizer = NormalizationProcessor(loudness, levels)
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
                 DefaultAudioSink.Builder(context).setAudioProcessorChain(NormalizationProcessor.chain(normalizer)).build()

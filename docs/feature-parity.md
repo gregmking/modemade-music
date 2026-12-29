@@ -9,8 +9,10 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [x] Media3 playback session, active track/queue and track selection, play/pause, seeking, queue transitions, audio focus and media notification; preserve paused restoration.
 - [x] Library and Now Playing (including shared mini-player and controls) in both design flavors; shared actions, not duplicate state.
 - [x] One message at a time, drawn once by whatever is in front, and announced; Undo stays long enough to use.
-- [x] Now Playing opens over the library, which keeps its scroll and open pages: drag down or flick to close, predictive back, and Up next and the sleep timer stay open through rotation. Synced lyrics keep the current line a third of the way down.
+- [x] Now Playing opens over the library, which keeps its scroll and open pages: drag down or flick to close, predictive back, and Up next and the sleep timer stay open through rotation. Synced lyrics keep the current line a quarter of the way down.
 - [x] Source regression tests for scanning, identity, queue, search bounds, terminal playback controls and both-skin host rendering; CI runs both debug test suites and release lint/build.
+- [x] Now Playing is composed by each skin from the same parts. Pixel: the cover fills the top and gives way into a field of its own color that drifts while music plays, and the wave follows the song's real loudness. Nothing: the cover beside its facts, the time at full size, and a strip of dots for loudness with a red mark at now. Loudness comes from the samples the app already decodes; it needs no microphone access and is never saved. Short, narrow, wide and large-text windows use one shared layout.
+- [x] A song without a picture gets a cover made up from its album's title, always the same one.
 - [x] Swiped rows pull their neighbours and spring back or leave, as in Refrain; the mini player follows the finger. In Nothing, pages run behind one frosted dock.
 - [x] Search keeps its last results while the next load, folder setup shows what was found, and the playing-from label opens its page.
 - [ ] Actual physical-device playback/background, MediaStore/SD removal/replug, TalkBack and same-signer release upgrade/skin-switch storage compatibility before signed publication.

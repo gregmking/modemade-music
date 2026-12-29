@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,7 +62,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 internal fun MusicCollectionsScreen(
     state: MusicParityState, actions: MusicParityActions,
     openPlaylist: (Long) -> Unit, openGenres: () -> Unit, openFolder: (String) -> Unit,
-    openStats: () -> Unit, onMessage: (String) -> Unit,
+    openStats: () -> Unit, openSettings: () -> Unit, onMessage: (String) -> Unit,
 ) {
     val collections = state.collections
     val resources = LocalResources.current
@@ -79,6 +78,9 @@ internal fun MusicCollectionsScreen(
         }
     }
     val smart = collections.playlists.filter { it.smart != null }
+    // With search beside the tabs there's no bar at the top to hold Settings.
+    val settingsHere = Modemade.decisions.search == SearchPlacement.Dock
+    val browse = if (settingsHere) 4 else 3
     val own = collections.playlists.filter { it.smart == null }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
         item("header") {
@@ -105,14 +107,16 @@ internal fun MusicCollectionsScreen(
                     subtitle = state.stats.recapReadyYear?.let { stringResource(R.string.ui_parity_recap_ready, it) }
                         ?: state.stats.weeklyMinutes?.let { stringResource(R.string.ui_parity_weekly_minutes, it) },
                     leading = { AppSymbol(UiSymbol.History) }, trailing = { AppSymbol(UiSymbol.ChevronRight) },
-                    groupPosition = GroupPosition(0,3), onClick = openStats)
+                    groupPosition = GroupPosition(0,browse), onClick = openStats)
                 AppListRow(stringResource(R.string.ui_parity_genres),
                     subtitle = pluralStringResource(R.plurals.ui_parity_genre_count, collections.genres.size, collections.genres.size),
                     leading = { AppSymbol(UiSymbol.Equalizer) }, trailing = { AppSymbol(UiSymbol.ChevronRight) },
-                    groupPosition = GroupPosition(1,3), onClick = openGenres)
+                    groupPosition = GroupPosition(1,browse), onClick = openGenres)
                 AppListRow(stringResource(R.string.ui_parity_folders_browse), leading = { AppSymbol(UiSymbol.Folder) },
-                    trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(2,3),
+                    trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(2,browse),
                     onClick = { openFolder(collections.rootFolder) })
+                if (settingsHere) AppListRow(stringResource(R.string.ui_parity_settings), leading = { AppSymbol(UiSymbol.Settings) },
+                    trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(3,browse), onClick = openSettings)
             }
         }
         item("own-heading") {
@@ -131,7 +135,7 @@ internal fun MusicCollectionsScreen(
         }
         itemsIndexed(own, key = { _, list -> "playlist-${list.id}" }) { i, list ->
             AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_track_count,list.trackCount,list.trackCount),
-                artwork = { MusicArtwork(list.artworkPath,Modifier.fillMaxSize(),UiSymbol.Playlists) },
+                artwork = { MusicArtwork(list.artworkPath,Modifier.fillMaxSize(),UiSymbol.Playlists,list.name) },
                 groupPosition = GroupPosition(i,own.size), onClick = { openPlaylist(list.id) })
             PlatformMusicRowGap(i,own.size)
         }
@@ -322,7 +326,7 @@ internal fun MusicGenresScreen(state: MusicCollectionsUiState, openGenre: (Long)
         else if (state.genres.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_empty_genres)) }
         itemsIndexed(state.genres,key = { _, genre -> genre.id }) { i, genre ->
             AppListRow(genre.name,subtitle = pluralStringResource(R.plurals.ui_music_track_count,genre.trackCount,genre.trackCount),
-                artwork = { MusicArtwork(genre.artworkPath,Modifier.fillMaxSize(),UiSymbol.Equalizer) },
+                artwork = { MusicArtwork(genre.artworkPath,Modifier.fillMaxSize(),UiSymbol.Equalizer,genre.name) },
                 groupPosition = GroupPosition(i,state.genres.size), onClick = { openGenre(genre.id) })
             PlatformMusicRowGap(i,state.genres.size)
         }
@@ -411,7 +415,7 @@ internal fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiStat
     val liked = track.id in library.likedIds
     val currentState = if (current) stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused) else null
     AppListRow(track.title, modifier=modifier, subtitle = stringResource(R.string.ui_music_two_parts,track.artist,track.album),
-        artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize()) }, artworkSize = 48.dp,
+        artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize(),title=track.album) }, artworkSize = 48.dp,
         trailingText = mediaTime(track.durationMs), groupPosition = GroupPosition(index,count),
         current = current, playing = current && playback.playing, liked = liked, stateDescription = currentState,
         onClick = if (playback.connected && enableSwipes) ({ if (ready) play() }) else null, onLongClick = if (enableSwipes) ({ if (ready) more() }) else null, interactionKey = interactionKey,
@@ -488,7 +492,7 @@ internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, c
             itemsIndexed(rows,key = { _, track -> track.id }) { i, track ->
                 val checked = track.id in selection
                 AppListRow(track.title,subtitle = stringResource(R.string.ui_music_two_parts,track.artist,track.album),
-                    artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize()) },
+                    artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize(),title=track.album) },
                     selected = checked,groupPosition = GroupPosition(i,rows.size),
                     trailing = if (checked) ({ AppSymbol(UiSymbol.Check) }) else null,
                     onClick = { if (checked) selected.remove(track.id) else selected.add(track.id) })

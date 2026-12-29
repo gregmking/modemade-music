@@ -91,4 +91,17 @@
         <item quantity="other">%d artists</item>
     </plurals>
     <string name="ui_music_queue_cleared">Up next cleared</string>
+    <string name="ui_music_close_lyrics">Close lyrics</string>
+    <string name="ui_music_repeat">Repeat</string>
+    <string name="ui_music_repeat_value_all">All</string>
+    <string name="ui_music_repeat_value_one">One</string>
+    <string name="ui_music_on">On</string>
+    <string name="ui_music_off">Off</string>
+    <string name="ui_music_output">Play on another device</string>
+    <!-- %1$s: where the sound comes out now, such as "This phone" -->
+    <string name="ui_music_output_on">Play on another device, now on %1$s</string>
+    <!-- Beside the cover: the song's number on its album, over "03 of 12" -->
+    <string name="ui_music_fact_track">Track</string>
+    <string name="ui_music_fact_of">of %1$s</string>
+    <string name="ui_music_fact_length">Length</string>
 </resources>

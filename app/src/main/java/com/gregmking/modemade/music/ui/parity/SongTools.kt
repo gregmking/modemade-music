@@ -1,11 +1,7 @@
 package com.gregmking.modemade.music.ui.parity
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.text.format.Formatter
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,6 +30,8 @@ internal fun MusicSongToolsPanel(
     basic: MusicActions, actions: MusicParityActions, play: ()->Unit,
     goAlbum: (Long)->Unit, goArtist: (Long)->Unit, onDismiss: ()->Unit, onMessage: (String)->Unit,
     showPlay: Boolean = true,
+    /** Rows about the player itself, above the song's own. */
+    playerRows: UiSlot? = null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -89,6 +87,7 @@ internal fun MusicSongToolsPanel(
         LazyColumn(Modifier.weight(1f,fill = false),verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item("actions") {
                 AppListGroup {
+                    playerRows?.invoke()
                     if (showPlay) AppListRow(stringResource(R.string.ui_music_play),leading = { AppSymbol(UiSymbol.Play) },enabled = playback.connected,
                         onClick = { play(); onDismiss() })
                     if (playback.connected && !playback.externalPlaying) {

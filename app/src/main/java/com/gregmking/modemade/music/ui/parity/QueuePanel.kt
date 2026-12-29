@@ -109,7 +109,7 @@ internal fun MusicParityQueuePanel(
     }
     MusicModalPanel(stringResource(R.string.ui_music_queue),close) {
         AppListRow(current.title,subtitle = current.artist,
-            artwork = { MusicArtwork(byId[current.id]?.artworkPath ?: localArtworkPath(current.artworkUri),Modifier.fillMaxSize()) },
+            artwork = { MusicArtwork(byId[current.id]?.artworkPath ?: localArtworkPath(current.artworkUri), Modifier.fillMaxSize(), title = current.album ?: current.title) },
             current = true,playing = playback.playing,
             stateDescription = stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused))
         if (rows.isEmpty()) AppStatus(StatusKind.Empty,stringResource(R.string.ui_music_queue_empty))
@@ -124,7 +124,7 @@ internal fun MusicParityQueuePanel(
                     icon = { AppSymbol(UiSymbol.QueueRemove) }, removes = true) else null
                 ReorderableItem(reorder,key = key(row)) { isLifted ->
                     AppListRow(entry.title,subtitle = entry.artist,
-                        artwork = { MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri),Modifier.fillMaxSize()) },
+                        artwork = { MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri), Modifier.fillMaxSize(), title = entry.album ?: entry.title) },
                         artworkSize = 44.dp,groupPosition = GroupPosition(index,rows.size),
                         interactionKey = Triple(row.canonicalIndex,entry.id,playback.queueRevision),
                         onClick = if (playback.connected) ({ if (!busy && !dragging) actions.playQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }) else null,

@@ -1,6 +1,5 @@
 package com.gregmking.modemade.music.ui.parity
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -8,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,12 +17,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.lyrics.*
+import com.gregmking.modemade.music.ui.PlatformLyricLine
+import com.gregmking.modemade.music.ui.mediaTime
 import kotlin.coroutines.coroutineContext
+
+/** Where a line is in the song. */
+internal enum class LyricPlace { Past, Current, Next }
 
 /** Display only the current track's actual keyed lyrics result. No generated or sample lyrics. */
 @Composable
@@ -54,8 +56,6 @@ internal fun MusicLyricsContent(
                 LyricsSource.Cached -> R.string.ui_parity_lyrics_source_cached
                 LyricsSource.Online -> R.string.ui_parity_lyrics_source_online
             }
-            AppText(stringResource(sourceLabel),modifier = Modifier.padding(horizontal=16.dp,vertical=4.dp),
-                role = TextRole.Caption,tone = TextTone.Secondary)
             if (canOfferSyncedLookup(request, current, requestedOnline)) {
                 AppText(stringResource(R.string.ui_parity_lyrics_lookup_disclosure), Modifier.padding(horizontal = 16.dp),
                     role = TextRole.Supporting, tone = TextTone.Secondary)
@@ -64,10 +64,11 @@ internal fun MusicLyricsContent(
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (val lyrics = current.lyrics) {
-                    is Lyrics.Synced -> SyncedLyrics(lyrics.lines,position,durationMs,canSeek,seek,Modifier.fillMaxSize())
+                    is Lyrics.Synced -> SyncedLyrics(lyrics.lines,position,durationMs,canSeek,seek,stringResource(sourceLabel),Modifier.fillMaxSize())
                     is Lyrics.Plain -> LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         itemsIndexed(lyrics.lines) { _, line -> AppText(line,role = TextRole.Title) }
+                        item("source") { LyricsSourceNote(stringResource(sourceLabel)) }
                     }
                     Lyrics.Instrumental -> Box(Modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
                         AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_lyrics_instrumental))
@@ -106,13 +107,12 @@ internal fun canOfferSyncedLookup(request: LyricsRequest, state: LyricsState, re
 
 @Composable
 private fun SyncedLyrics(lines: List<LyricLine>, position: ()->Long, durationMs: Long, canSeek: Boolean,
-    seek: (Long)->Unit, modifier: Modifier) {
+    seek: (Long)->Unit, source: String, modifier: Modifier) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = Lrc.activeIndex(lines,position()).coerceAtLeast(0))
     val selectedIndex by remember(lines,position) {
         derivedStateOf(structuralEqualityPolicy()) { Lrc.activeIndex(lines,position()) }
     }
     val currentLabel = stringResource(R.string.ui_parity_lyrics_current)
-    val tokens = Modemade.tokens
     var manualUntil by remember { mutableLongStateOf(0L) }
     val dragging by list.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(dragging) { if(dragging) manualUntil=Long.MAX_VALUE else if(manualUntil==Long.MAX_VALUE) manualUntil=android.os.SystemClock.elapsedRealtime()+3000L }
@@ -122,27 +122,28 @@ private fun SyncedLyrics(lines: List<LyricLine>, position: ()->Long, durationMs:
         if(wait>0L) kotlinx.coroutines.delay(wait)
         if (selectedIndex >= 0 && !list.isScrollInProgress) {
             // The current line sits a third of the way down, with what comes next below it.
-            val above = -list.layoutInfo.viewportSize.height / 3
+            val above = -list.layoutInfo.viewportSize.height / 4
             if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) == 0f) list.scrollToItem(selectedIndex, above)
             else list.animateScrollToItem(selectedIndex, above)
         }
     }
-    LazyColumn(state = list, modifier = modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        itemsIndexed(lines,key = { index,line -> "${line.timeMs}-$index" }) { i,line ->
-            val selected = selectedIndex == i
-            val action = if (canSeek && durationMs > 0L) Modifier.clickable(role = Role.Button) {
-                seek(line.timeMs.coerceIn(0L,durationMs))
-            } else Modifier
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                .semantics { this.selected = selected; if (selected) stateDescription = currentLabel }
-                .then(action).padding(vertical = 8.dp),verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.width(4.dp).height(28.dp).clip(RoundedCornerShape(2.dp))
-                    .background(if (selected) tokens.colors.accent else androidx.compose.ui.graphics.Color.Transparent))
-                BasicText(line.text,Modifier.weight(1f),style = tokens.typography.headline.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selected) tokens.colors.onPage else tokens.colors.secondaryText))
+    BoxWithConstraints(modifier) {
+        // The last line can be read a third of the way down, like every other one.
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 24.dp, bottom = maxHeight * 0.6f)) {
+            itemsIndexed(lines, key = { index, line -> "${line.timeMs}-$index" }) { i, line ->
+                val selected = selectedIndex == i
+                val action = if (canSeek && durationMs > 0L) Modifier.clickable(role = Role.Button) { seek(line.timeMs.coerceIn(0L, durationMs)) } else Modifier
+                // A gap between verses is a blank line in the file; it keeps its room and says nothing.
+                if (line.text.isBlank()) Spacer(Modifier.height(24.dp))
+                else PlatformLyricLine(line.text, mediaTime(line.timeMs),
+                    if (selected) LyricPlace.Current else if (i < selectedIndex) LyricPlace.Past else LyricPlace.Next,
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+                        .semantics { this.selected = selected; if (selected) stateDescription = currentLabel }.then(action))
             }
+            item("source") { LyricsSourceNote(source) }
         }
     }
 }
+
+@Composable
+private fun LyricsSourceNote(source: String) = AppText(source, Modifier.padding(horizontal = 12.dp, vertical = 24.dp), TextRole.Caption, TextTone.Secondary)
