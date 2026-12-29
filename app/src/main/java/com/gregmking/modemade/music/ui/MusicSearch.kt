@@ -54,8 +54,8 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
     val parity = LocalMusicParity.current
     val gallery = Modemade.decisions.searchGallery
     val words = remember(search.query) { TagNormalizer.searchWords(search.query) }
-    val genres = if (parity != null) search.genres else emptyList()
-    val playlists = if (parity != null) search.playlists else emptyList()
+    val genres = search.genres
+    val playlists = search.playlists
     var all by rememberSaveable(search.query) { mutableStateOf(false) }
     val best = if (gallery) search.tracks.firstOrNull() else null
     val songs = search.tracks.drop(if (best == null) 0 else 1)
@@ -79,14 +79,14 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
             if (gallery) item("artists") {
                 LazyRow(Modifier.bleed(page), contentPadding = PaddingValues(horizontal = page + 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(search.artists, key = { _, artist -> artist.id }) { i, artist ->
-                        Portrait(artist, i, { hideKeyboard(); parity?.let { nav.groupMenu = artistGroup(artist, library, actions, it.actions) } }) { go(MusicRoute.Artist, artist.id) }
+                        Portrait(artist, i, { hideKeyboard(); nav.groupMenu = artistGroup(artist, library, actions, parity.actions) }) { go(MusicRoute.Artist, artist.id) }
                     }
                 }
             } else itemsIndexed(search.artists, key = { _, x -> "search-artist-${x.id}" }) { i, artist ->
                 AppListRow(artist.name, subtitle = pluralStringResource(R.plurals.ui_music_album_count, artist.albumCount, artist.albumCount),
                     titleMatchRanges = rows.matches(artist.name), trailingText = artist.trackCount.toString(),
                     groupPosition = GroupPosition(i + rows.first, search.artists.size + rows.first), onClick = { go(MusicRoute.Artist, artist.id) },
-                    onLongClick = parity?.let { { hideKeyboard(); nav.groupMenu = artistGroup(artist, library, actions, it.actions) } })
+                    onLongClick = { hideKeyboard(); nav.groupMenu = artistGroup(artist, library, actions, parity.actions) })
             }
         }
         if (search.albums.isNotEmpty()) {
@@ -96,14 +96,14 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
                     items(search.albums, key = MusicAlbumUi::id) { album ->
                         AppMediaTile(album.title, { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) }, { go(MusicRoute.Album, album.id) },
                             Modifier.width(112.dp), subtitle = album.artist,
-                            onLongClick = parity?.let { { hideKeyboard(); nav.groupMenu = albumGroup(album, library, actions, it.actions, nav) } })
+                            onLongClick = { hideKeyboard(); nav.groupMenu = albumGroup(album, library, actions, parity.actions, nav) })
                     }
                 }
             } else itemsIndexed(search.albums, key = { _, x -> "search-album-${x.id}" }) { i, album ->
                 AppListRow(album.title, subtitle = album.artist, titleMatchRanges = rows.matches(album.title), subtitleMatchRanges = rows.matches(album.artist),
                     artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) }, artworkSize = 42.dp, trailingText = album.trackCount.toString(),
                     groupPosition = GroupPosition(i + rows.first, search.albums.size + rows.first), onClick = { go(MusicRoute.Album, album.id) },
-                    onLongClick = parity?.let { { hideKeyboard(); nav.groupMenu = albumGroup(album, library, actions, it.actions, nav) } })
+                    onLongClick = { hideKeyboard(); nav.groupMenu = albumGroup(album, library, actions, parity.actions, nav) })
             }
         }
         if (genres.isNotEmpty()) {
@@ -140,11 +140,11 @@ private fun LazyListScope.songRows(tracks: List<MusicTrackUi>, more: Boolean, ro
         val current = playback.current?.id == t.id
         AppListRow(t.title, subtitle = t.artist, titleMatchRanges = rows.matches(t.title), subtitleMatchRanges = rows.matches(t.artist),
             artwork = { MusicArtwork(t.artworkPath, Modifier.fillMaxSize(), title = t.album) }, artworkSize = if (rows.first == 0) 48.dp else 42.dp,
-            trailingText = if (t.durationMs > 0L) mediaTime(t.durationMs) else null,
+            trailingText = t.lengthLabel(), stateDescription = songState(t, rows.library, playback),
             groupPosition = GroupPosition(i + rows.first, count + rows.first), current = current, liked = liked,
             playing = current && playback.playing, interactionKey = t.id,
             onClick = if (playback.connected) ({ rows.hideKeyboard(); actions.playTrack(t.id, t.albumId) }) else null,
-            onLongClick = { rows.hideKeyboard(); rows.nav.trackMenu = MusicTrackMenuRequest(t.id, MusicTrackContext.Album(t.albumId)) },
+            onLongClick = { rows.hideKeyboard(); rows.nav.trackMenu = TrackMenuRequest(t.id) { actions.playTrack(t.id, t.albumId) } },
             swipeStart = LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
                 { actions.setLiked(t.id, !liked) }, icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }),
             swipeEnd = if (playback.connected && !playback.externalPlaying)

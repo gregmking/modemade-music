@@ -41,17 +41,6 @@ class SettingsRepository @Inject constructor(
     private val store: DataStore<Preferences>,
     @param:DeviceState private val device: DataStore<Preferences>,
 ) : PendingFolderChoices {
-    /** Keeps restored folder switches for folders not on this phone yet; see [PendingFolderChoices]. */
-    suspend fun addPendingFolders(choices: Map<String, Boolean>) {
-        if (choices.isEmpty()) return
-        device.edit { prefs ->
-            val on = prefs[PENDING_FOLDERS_ON].orEmpty() - choices.keys + choices.filterValues { it }.keys
-            val off = prefs[PENDING_FOLDERS_OFF].orEmpty() - choices.keys + choices.filterValues { !it }.keys
-            prefs[PENDING_FOLDERS_ON] = on
-            prefs[PENDING_FOLDERS_OFF] = off
-        }
-    }
-
     override suspend fun pendingFolders(): Map<String, Boolean> {
         val prefs = device.data.first()
         return prefs[PENDING_FOLDERS_OFF].orEmpty().associateWith { false } + prefs[PENDING_FOLDERS_ON].orEmpty().associateWith { true }
@@ -63,7 +52,6 @@ class SettingsRepository @Inject constructor(
             prefs[PENDING_FOLDERS_OFF] = prefs[PENDING_FOLDERS_OFF].orEmpty() - paths
         }
     }
-
 
     /** Epoch millis of the last completed scan, or null if never. */
     val lastSyncedAt: Flow<Long?> = device.data.map { it[LAST_SYNCED] }.distinctUntilChanged()
@@ -136,35 +124,6 @@ class SettingsRepository @Inject constructor(
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
 
-    /** Repeat off, all or one (Player.REPEAT_MODE_*), kept across restarts like any player setting. */
-    val repeatMode: Flow<Int> = store.data.map { it[REPEAT_MODE]?.takeIf { m -> m in 0..2 } ?: 0 }.distinctUntilChanged()
-
-    suspend fun setRepeatMode(mode: Int) {
-        store.edit { it[REPEAT_MODE] = mode }
-    }
-
-    /** Where playback was, so it can resume after the app or phone restarts. */
-    val lastSession: Flow<LastSession?> = device.data.map { prefs ->
-        val kind = prefs[LAST_KIND] ?: return@map null
-        LastSession(
-            contextKind = kind,
-            contextId = prefs[LAST_CONTEXT_ID] ?: 0,
-            songId = prefs[LAST_SONG] ?: return@map null,
-            positionMs = prefs[LAST_POSITION] ?: 0,
-            shuffle = prefs[LAST_SHUFFLE] ?: false,
-        )
-    }.distinctUntilChanged()
-
-    suspend fun setLastSession(session: LastSession) {
-        device.edit {
-            it[LAST_KIND] = session.contextKind
-            it[LAST_CONTEXT_ID] = session.contextId
-            it[LAST_SONG] = session.songId
-            it[LAST_POSITION] = session.positionMs
-            it[LAST_SHUFFLE] = session.shuffle
-        }
-    }
-
     /**
      * The user's choices, by their key's name, for a backup file: everything in [store] this
      * version knows. Booleans, numbers and text only.
@@ -191,8 +150,6 @@ class SettingsRepository @Inject constructor(
             }
             for (key in STRING_CHOICES) (values[key.name] as? String)?.let { prefs[key] = it }
             prefs[CROSSFADE]?.let { prefs[CROSSFADE] = it.coerceIn(0, MAX_CROSSFADE_SECONDS) }
-            // Player.REPEAT_MODE_OFF, ONE or ALL; the player throws on anything else.
-            if (prefs[REPEAT_MODE]?.let { it in 0..2 } == false) prefs.remove(REPEAT_MODE)
         }
     }
 
@@ -234,7 +191,6 @@ class SettingsRepository @Inject constructor(
         private val LAST_SONG = longPreferencesKey("last_song")
         private val LAST_POSITION = longPreferencesKey("last_position")
         private val LAST_SHUFFLE = booleanPreferencesKey("last_shuffle")
-        private val REPEAT_MODE = intPreferencesKey("repeat_mode")
         private val CROSSFADE = intPreferencesKey("crossfade_seconds")
         private val ARTIST_SORT = stringPreferencesKey("sort_artists")
         private val ALBUM_SORT = stringPreferencesKey("sort_albums")
@@ -245,7 +201,7 @@ class SettingsRepository @Inject constructor(
         /** What a backup file carries: every key of [store]. A new setting must be added here too. */
         // A backup must never transfer consent to optional network lookups.
         private val BOOLEAN_CHOICES = listOf(ALBUMS_GRID, NORMALIZE, WALLPAPER_COLORS)
-        private val INT_CHOICES = listOf(REPEAT_MODE, CROSSFADE)
+        private val INT_CHOICES = listOf(CROSSFADE)
         private val STRING_CHOICES = listOf(THEME, ARTIST_SORT, ALBUM_SORT, SONG_SORT)
 
         /** Kept in [device]: true of this phone only. */
@@ -253,11 +209,3 @@ class SettingsRepository @Inject constructor(
             setOf(ONBOARDED, LAST_SYNCED, LAST_KIND, LAST_CONTEXT_ID, LAST_SONG, LAST_POSITION, LAST_SHUFFLE)
     }
 }
-
-data class LastSession(
-    val contextKind: String,
-    val contextId: Long,
-    val songId: Long,
-    val positionMs: Long,
-    val shuffle: Boolean,
-)

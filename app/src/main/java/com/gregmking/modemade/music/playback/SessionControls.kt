@@ -89,15 +89,15 @@ internal fun mediaButtons(context: Context, currentId: Long?, shuffle: Boolean, 
     if (libraryAllowed && currentId != null) {
         val liked = currentId in likedIds
         add(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED,
-            if (liked) R.string.music_media_unlike else R.string.music_media_like, Commands.TOGGLE_LIKE)
+            if (liked) R.string.ui_music_unlike else R.string.ui_music_like, Commands.TOGGLE_LIKE)
     }
     if (libraryAllowed) add(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF,
         if (shuffle) R.string.music_media_shuffle_off else R.string.music_media_shuffle_on, Commands.TOGGLE_SHUFFLE)
     if (libraryAllowed || hasMedia) {
         val (icon, label) = when (repeatMode) {
-            Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL to R.string.music_media_repeat_one
+            Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL to R.string.ui_music_repeat_one
             Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE to R.string.music_media_repeat_off
-            else -> CommandButton.ICON_REPEAT_OFF to R.string.music_media_repeat_all
+            else -> CommandButton.ICON_REPEAT_OFF to R.string.ui_music_repeat_all
         }
         add(icon, label, Commands.CYCLE_REPEAT)
     }

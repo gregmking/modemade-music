@@ -124,7 +124,7 @@ private fun RecapLinks(state: MusicStatisticsUiState, openRecap: (Int)->Unit) {
 @Composable
 private fun ListeningTotals(summary: ListeningSummary) {
     val format = remember { NumberFormat.getIntegerInstance() }
-    PlatformMusicSection(stringResource(R.string.ui_parity_listening_totals))
+    PlatformMusicSection(stringResource(R.string.ui_parity_listening))
     AppSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AppText(format.format(playedMinutes(summary.totals.ms)),role = TextRole.Display)

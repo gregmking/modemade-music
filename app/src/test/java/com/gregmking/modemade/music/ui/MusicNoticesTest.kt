@@ -82,17 +82,17 @@ class MusicNoticesTest {
         rule.onNodeWithText("Songs").performClick()
         settle()
         val row = rule.onNode(hasText("Song 0") and hasClickAction()).fetchSemanticsNode()
-        rule.runOnIdle { row.config[SemanticsActions.CustomActions].first { it.label == "Add to Up next" }.action() }
+        rule.runOnIdle { row.config[SemanticsActions.CustomActions].first { it.label == "Add to queue" }.action() }
         settle()
     }
 
     @Test fun queueingSaysSoAndTheMessageGoesAwayByItself() {
         show()
         queueFirstSong()
-        rule.onNodeWithText("Added to Up next").assertIsDisplayed()
+        rule.onNodeWithText("Added to queue").assertIsDisplayed()
         rule.runOnIdle { assertEquals(listOf<Any?>(100L, false), calls.single { it.first == "enqueue" }.second) }
         rule.mainClock.advanceTimeBy(5_000)
-        rule.onNodeWithText("Added to Up next").assertDoesNotExist()
+        rule.onNodeWithText("Added to queue").assertDoesNotExist()
     }
 
     @Test fun undoIsOnScreenHoweverFarDownThePlaylist() {
@@ -103,8 +103,9 @@ class MusicNoticesTest {
         settle()
         rule.onNode(hasScrollToKeyAction()).performScrollToKey(50)
         settle()
-        val slot = hasTestTag("playlist-slot-50") or hasAnyAncestor(hasTestTag("playlist-slot-50"))
-        rule.onNode(slot and hasContentDescription("Remove from playlist") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        val remove = rule.onAllNodes(hasAnyAncestor(hasTestTag("playlist-slot-50")) or hasTestTag("playlist-slot-50")).fetchSemanticsNodes()
+            .flatMap { it.config.getOrElse(SemanticsActions.CustomActions) { emptyList() } }.single { it.label == "Remove from playlist" }
+        rule.runOnIdle { remove.action() }
         settle()
         rule.onNodeWithText("Removed from playlist").assertIsDisplayed()
         rule.onNodeWithText("Undo").assertIsDisplayed().performClick()
@@ -121,19 +122,19 @@ class MusicNoticesTest {
         rule.runOnIdle { message = "Backup saved" }
         settle()
         rule.onNodeWithText("Backup saved").assertIsDisplayed()
-        rule.onNodeWithText("Added to Up next").assertDoesNotExist()
+        rule.onNodeWithText("Added to queue").assertDoesNotExist()
         assertNull(message)
     }
 
     @Test fun launchingWhileMusicPlaysOpensThePlayerOnce() {
         show(playing, launch = true)
-        rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed().performClick()
+        rule.onNodeWithContentDescription("Close player").assertIsDisplayed().performClick()
         settle()
-        rule.onNodeWithContentDescription("Close Now Playing").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Close player").assertDoesNotExist()
     }
 
     @Test fun launchingWhilePausedDoesNot() {
         show(playing.copy(playing = false), launch = true)
-        rule.onNodeWithContentDescription("Close Now Playing").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Close player").assertDoesNotExist()
     }
 }

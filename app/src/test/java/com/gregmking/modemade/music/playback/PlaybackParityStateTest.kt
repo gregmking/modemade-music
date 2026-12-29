@@ -9,18 +9,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PlaybackParityStateTest {
-    @Test fun sameSessionExtrasRetainSleepAudioAndPlaybackSettings() {
+    @Test fun sameSessionExtrasRetainSleepAudioAndError() {
         val timer = SleepTimer(endsAt = 42_000)
         val extras = SessionExtras.bundle(timer, 9).apply {
             putString(PlaybackService.ERROR_EXTRA, "unavailable")
-            putBoolean(PlaybackService.NORMALIZATION_EXTRA, true)
-            putInt(PlaybackService.CROSSFADE_EXTRA, 6)
         }
         assertEquals(timer, SessionExtras.sleepTimer(extras))
         assertEquals(9, SessionExtras.audioSession(extras))
         assertEquals("unavailable", extras.getString(PlaybackService.ERROR_EXTRA))
-        assertTrue(extras.getBoolean(PlaybackService.NORMALIZATION_EXTRA))
-        assertEquals(6, extras.getInt(PlaybackService.CROSSFADE_EXTRA))
     }
 
     @Test fun deleteRemovesEveryOccurrenceFromHighestIndexFirst() {

@@ -168,7 +168,7 @@ internal class SongMatcher(songs: List<SongEntity>, keys: Map<Long, SongKeyEntit
             val elsewhere = byNames[nameKey].orEmpty().filter { song ->
                 // A qualified path's look-alike on another volume can be a separate copy
                 // while the original card is absent. Do not fall back to that same path.
-                volume == null || SongKeys.unqualified(paths.getValue(song.id)) != normPath?.let(SongKeys::unqualified) ||
+                volume == null || SongKeys.unqualified(paths.getValue(song.id)) != SongKeys.unqualified(normPath) ||
                     SongKeys.volumeOf(paths.getValue(song.id)) == volume
             }
             SongKeys.matchingVersion(elsewhere, durationMs, rounded)?.let { return it.id }

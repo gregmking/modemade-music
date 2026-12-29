@@ -23,7 +23,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
-import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.*
@@ -148,7 +147,7 @@ class PlayerSheetTest {
             currentIndex = 0, playOrder = listOf(0), durationMs = 60000L, positionMs = 0L)
         rule.setContent {
             dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+            MusicTestTheme {
                 MusicScreen(MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false,
                     foldersLoaded = true, albums = albums,
                     tracks = albums.map { MusicTrackUi(it.id, it.title, "Artist", it.title, it.id, 1L, 60000L, "content://test/${it.id}", null, null, 1, 1) }), playback, MusicRenderTest.FakeMusicActions(), {}, {})
@@ -157,14 +156,14 @@ class PlayerSheetTest {
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(40)
         rule.onNode(hasTitle("Album 1")).assertDoesNotExist()
         rule.onNode(hasTitle("Album 41")).assertIsDisplayed()
-        rule.onNodeWithClickLabel("Open Now Playing for Playing").performClick()
+        rule.onNodeWithClickLabel("Open player, Playing").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Close player").assertIsDisplayed()
         // Only the player is there for TalkBack.
         rule.onNode(hasTitle("Album 41")).assertDoesNotExist()
         rule.runOnIdle { dispatcher.onBackPressed() }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Close Now Playing").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Close player").assertDoesNotExist()
         rule.onNode(hasTitle("Album 41")).assertIsDisplayed()
     }
 }

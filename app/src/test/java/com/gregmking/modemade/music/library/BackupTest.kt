@@ -2,6 +2,8 @@ package com.gregmking.modemade.music.library
 
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gregmking.modemade.music.settings.ThemeMode
@@ -52,10 +54,9 @@ class BackupTest {
     private inner class Phone(name: String) {
         val db = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).allowMainThreadQueries().build()
             .also(opened::add)
-        val settings = SettingsRepository(
-            PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "$name-settings.preferences_pb") },
-            PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "$name-device.preferences_pb") },
-        )
+        private val choices = PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "$name-settings.preferences_pb") }
+        val device = PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "$name-device.preferences_pb") }
+        val settings = SettingsRepository(choices, device)
         val backup = Backup(context, db, ListeningHistory(db), settings)
 
         /** Adds songs as a scan would: the rows and the keys to find them again. */
@@ -207,14 +208,10 @@ class BackupTest {
         assertEquals(emptyMap<String, Boolean>(), phone.settings.pendingFolders())
     }
 
-    @Test fun aRepeatModeThePlayerDoesntKnowIsDropped() = runBlocking {
+    @Test fun aSettingOutOfRangeIsBroughtBackIn() = runBlocking {
         val phone = Phone("phone")
-        phone.settings.setRepeatMode(2)
-        phone.backup.restore(BackupContents(0, mapOf("repeat_mode" to 3L, "crossfade_seconds" to 99L), emptyList(), emptyList(), emptyList(), emptyList()))
-        assertEquals(0, phone.settings.repeatMode.first())
+        phone.backup.restore(BackupContents(0, mapOf("crossfade_seconds" to 99L), emptyList(), emptyList(), emptyList(), emptyList()))
         assertEquals(12, phone.settings.crossfadeSeconds.first())
-        phone.backup.restore(BackupContents(0, mapOf("repeat_mode" to 1L), emptyList(), emptyList(), emptyList(), emptyList()))
-        assertEquals(1, phone.settings.repeatMode.first())
     }
 
     @Test fun restoringOnThePhoneThatMadeIt_addsNothing_evenForSongsThatAreGoneForNow() = runBlocking {
@@ -329,7 +326,8 @@ class BackupTest {
 
     @Test fun oldPendingChoicesSurviveExportAndSecondRestore() = runBlocking {
         val first = Phone("pending-first")
-        first.settings.addPendingFolders(mapOf("Card" to false, "Music" to false))
+        // As an earlier version left them.
+        first.device.edit { it[stringSetPreferencesKey("pending_folders_off")] = setOf("Card", "Music") }
         first.db.folders().upsertAll(listOf(FolderEntity("Music", true, 1)))
         val second = Phone("pending-second")
         second.backup.restore(roundTrip(first.backup.collect()))

@@ -30,6 +30,7 @@ import com.gregmking.modemade.music.ExternalNavigationRequest
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.library.ListeningSummary
 import com.gregmking.modemade.music.library.ListenPatterns
+import com.gregmking.modemade.music.library.SmartList
 import com.gregmking.modemade.music.library.StatsPeriod
 import com.gregmking.modemade.music.library.db.ListenTotals
 import com.gregmking.modemade.music.library.db.TopSong
@@ -96,7 +97,7 @@ class MusicParityRenderTest {
             }
         }
         settle()
-        val mini = rule.onNodeWithClickLabel("Open Now Playing for Morning Light")
+        val mini = rule.onNodeWithClickLabel("Open player, Morning Light")
         if (scene == "fold") {
             rule.onNode(hasTitle("Northline")).performClick()
             settle()
@@ -120,7 +121,7 @@ class MusicParityRenderTest {
         // A short page scrolls its last row into view.
         rule.onNode(hasContentDescription("Lyrics") or hasText("Lyrics")).assertExists()
         rule.onNodeWithContentDescription("More options").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Song position").assertIsDisplayed()
         capture("full-$scene-initial")
         // Only the narrow page is taller than the screen, so only it scrolls.
         if (scene == "narrow") repeat(2) {
@@ -164,7 +165,7 @@ class MusicParityRenderTest {
         var closed=false
         var keyboardHidden=false
         rule.setContent {
-            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+            MusicTestTheme {
                 MusicSearchResults(MusicSearchUiState(query="olaf",tracks=listOf(track)),MusicLibraryUiState(tracks=listOf(track)),
                     PlaybackState(connected=true),basic,MusicNavigation(),"olaf",{closed=true},{keyboardHidden=true})
             }
@@ -188,7 +189,7 @@ class MusicParityRenderTest {
             ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
                 CompositionLocalProvider(LocalMusicParity provides host) {
                     MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,tracks=songs,
-                        artists=listOf(MusicArtistUi(20L,"Artist",0,4,null)),likedIds=songs.map{it.id}.toSet(),likedTracks=songs),
+                        artists=listOf(MusicArtistUi(20L,"Artist",0,4,null)),likedIds=songs.map{it.id}.toSet()),
                         PlaybackState(connected=true),basic,{}, {})
                 }
             }
@@ -208,7 +209,7 @@ class MusicParityRenderTest {
         var ready by mutableStateOf(false)
         var handled=0
         rule.setContent {
-            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+            MusicTestTheme(state = likedState(emptyList())) {
                 MusicScreen(MusicLibraryUiState(permissionGranted=ready,onboarded=ready,loading=false),
                     PlaybackState(connected=true),actions,{}, {},shortcutRequest=request,onShortcutHandled={handled++;request=null})
             }
@@ -216,7 +217,7 @@ class MusicParityRenderTest {
         rule.runOnIdle { assertFalse(calls.any { it.first=="shuffleAll" }); ready=true }
         rule.runOnIdle { assertEquals(1,handled); assertEquals(1,calls.count{it.first=="shuffleAll"}) }
         rule.runOnIdle { request=com.gregmking.modemade.music.AppShortcuts.ACTION_OPEN_LIKED }
-        rule.onNodeWithText("Liked tracks").assertExists()
+        rule.onNodeWithText("Liked songs").assertExists()
         rule.runOnIdle { assertEquals(2,handled); assertEquals(1,calls.count{it.first=="shuffleAll"}) }
     }
 
@@ -230,13 +231,13 @@ class MusicParityRenderTest {
         }
         var request by mutableStateOf<String?>(com.gregmking.modemade.music.AppShortcuts.ACTION_OPEN_LIKED)
         rule.setContent {
-            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+            MusicTestTheme(state = likedState(if (liked) listOf(track) else emptyList())) {
                 MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,tracks=listOf(track),
-                    likedIds=if(liked)setOf(1L)else emptySet(),likedTracks=if(liked)listOf(track)else emptyList()),
+                    likedIds=if(liked)setOf(1L)else emptySet()),
                     PlaybackState(connected=true),actions,{}, {},shortcutRequest=request,onShortcutHandled={request=null})
             }
         }
-        val unlike = rule.onNodeWithText("Liked example").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].first { it.label=="Unlike track" }
+        val unlike = rule.onNodeWithText("Liked example").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].first { it.label=="Unlike" }
         rule.runOnIdle { assertTrue(unlike.action()) }
         rule.onNodeWithText("Liked example").assertDoesNotExist()
         rule.onNodeWithText("Removed from Liked songs").assertIsDisplayed()
@@ -303,7 +304,7 @@ class MusicParityRenderTest {
         val track = PlaybackTrack(-1L,"content://shared/audio","Shared audio","",null,60000L,isExternal=true)
         val playback = PlaybackState(connected=true,queue=listOf(track),currentIndex=0,durationMs=60000L,interactionRevision=2L)
         rule.setContent {
-            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+            MusicTestTheme {
                 MusicScreen(MusicLibraryUiState(permissionGranted=false),playback,basic,{}, {},
                     externalOpenRequest=request.value,onExternalOpenHandled={ nonce,ok ->
                         assertEquals(2L,nonce); assertTrue(ok); request.value=null
@@ -311,15 +312,15 @@ class MusicParityRenderTest {
             }
         }
         settle(); settle()
-        rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Close player").assertIsDisplayed()
         rule.onNodeWithText("Shared audio").assertIsDisplayed()
         rule.onNodeWithContentDescription("Up next").assertDoesNotExist()
-        rule.onNodeWithText("Allow audio access").assertDoesNotExist()
+        rule.onNodeWithText("Allow access").assertDoesNotExist()
         capture("parity-external-player-light")
-        rule.onNodeWithContentDescription("Close Now Playing").performClick()
+        rule.onNodeWithContentDescription("Close player").performClick()
         settle()
-        rule.onNodeWithText("Allow audio access").assertIsDisplayed()
-        rule.onNodeWithText("Open Now Playing").assertIsDisplayed()
+        rule.onNodeWithText("Allow access").assertIsDisplayed()
+        rule.onNodeWithText("Open player").assertIsDisplayed()
     }
 
     @Test fun keyedLyricsShowsRealSourceAndSeeksCue() {
@@ -340,7 +341,7 @@ class MusicParityRenderTest {
             result.value = LyricsPresentation(request,LyricsState.Found(
                 Lyrics.Synced(listOf(LyricLine(1000L,"Test cue one"),LyricLine(2000L,"Test cue two"))),LyricsSource.Embedded))
         }
-        rule.onNodeWithText("Embedded in audio file").assertIsDisplayed()
+        rule.onNodeWithText("From the song file").assertIsDisplayed()
         rule.onNodeWithText("Test cue two").performClick()
         rule.runOnIdle { assertEquals(2000L,sought) }
         val frame=rule.onRoot().captureToImage().asAndroidBitmap()
@@ -358,11 +359,11 @@ class MusicParityRenderTest {
                     {0L},10000L,true,{}, { enabled++ },{},Modifier.fillMaxSize(),onlineSettingEnabled=false)
             }
         }
-        rule.onNodeWithText("Look up synced lyrics").performClick()
+        rule.onNodeWithText("Find synced lyrics").performClick()
         rule.runOnIdle { assertEquals(0,enabled) }
-        rule.onNodeWithText("Enable and look up").performClick()
+        rule.onNodeWithText("Turn on").performClick()
         rule.runOnIdle { assertEquals(1,enabled) }
-        rule.onNodeWithText("Look up synced lyrics").assertDoesNotExist()
+        rule.onNodeWithText("Find synced lyrics").assertDoesNotExist()
     }
 
     @Test fun songInfoShowsRealTaggedMetadataAndDateAdded() {
@@ -389,17 +390,17 @@ class MusicParityRenderTest {
                 MusicLyricsContent(request,result.value,{ 0L },10000L,true,{}, { requests++ }, {},Modifier.fillMaxSize())
             }
         }
-        rule.onNodeWithText("Look up synced lyrics").performClick()
+        rule.onNodeWithText("Find synced lyrics").performClick()
         rule.runOnIdle { assertEquals(1,requests) }
-        rule.onNodeWithText("Look up synced lyrics").assertDoesNotExist()
+        rule.onNodeWithText("Find synced lyrics").assertDoesNotExist()
         rule.onNodeWithText("Test line").assertIsDisplayed()
-        rule.onNodeWithText("Embedded in audio file").assertIsDisplayed()
+        rule.onNodeWithText("From the song file").assertIsDisplayed()
         rule.runOnIdle {
             result.value = LyricsPresentation(request,LyricsState.Found(
                 Lyrics.Synced(listOf(LyricLine(0L,"Synced test cue"))),LyricsSource.Online))
         }
         rule.onNodeWithText("Synced test cue").assertIsDisplayed()
-        rule.onNodeWithText("Look up synced lyrics").assertDoesNotExist()
+        rule.onNodeWithText("Find synced lyrics").assertDoesNotExist()
     }
 
     @Test fun heavyStatisticsSubscribeOnlyWhileRouteIsComposed() {
@@ -452,13 +453,17 @@ class MusicParityRenderTest {
         capture("parity-recap-light")
     }
 
+    private fun likedState(songs: List<MusicTrackUi>) = MusicParityState(collections = MusicCollectionsUiState(loading = false),
+        playlist = MusicPlaylistDetailUiState(SmartList.Liked.id, "Liked songs", loading = false,
+            entries = songs.mapIndexed { i, song -> MusicPlaylistEntryUi(i, song) }))
+
     private inline fun <reified T> recording(calls: MutableList<Pair<String,List<Any?>>>): T =
         Proxy.newProxyInstance(T::class.java.classLoader,arrayOf(T::class.java)) { proxy,method,args ->
             when (method.name) {
                 "equals" -> proxy === args?.firstOrNull()
                 "hashCode" -> System.identityHashCode(proxy)
                 "toString" -> "Test recording actions"
-                "getBackupOutcomes","artistLikedTracks" -> emptyFlow<Any>()
+                "artistLikedTracks" -> emptyFlow<Any>()
                 "backUp","restore" -> false
                 else -> { calls.add(method.name to args.orEmpty().toList()); null }
             }

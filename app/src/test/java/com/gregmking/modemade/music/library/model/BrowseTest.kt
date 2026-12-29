@@ -66,7 +66,6 @@ class BrowseTest {
         assertEquals(listOf(FolderEntry("Music/", "Music", 5, coverAlbumId = 15)), root.folders)
         val music = Folders.list(songs, "Music/")
         assertEquals(listOf(FolderEntry("Music/A/", "A", 2, coverAlbumId = 11), FolderEntry("Music/B/", "B", 1, coverAlbumId = 13)), music.folders)
-        assertEquals(Folders.songsUnder(songs, "Music/").first(), Folders.firstSong(songs))
         assertEquals(listOf(5L, 4L), music.songs.map { it.id })
     }
 

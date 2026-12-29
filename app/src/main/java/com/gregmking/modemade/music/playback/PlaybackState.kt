@@ -38,8 +38,6 @@ data class PlaybackState(
     val interactionRevision: Long = 0L,
     val sleepTimer: SleepTimer = SleepTimer.OFF,
     val audioSessionId: Int = 0,
-    val normalizationEnabled: Boolean = false,
-    val crossfadeSeconds: Int = 0,
     /** Service-owned queue edit revision; captured at drag start and checked on mutation. */
     val queueRevision: Long = 0L,
 ) {

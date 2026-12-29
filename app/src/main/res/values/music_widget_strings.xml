@@ -1,20 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="music_widget_description">Control Modemade Music playback</string>
+    <string name="music_widget_description">See what’s playing and control it</string>
     <string name="music_widget_empty_title">Nothing playing</string>
-    <string name="music_widget_empty_subtitle">Open Music to choose a track</string>
-    <string name="music_widget_play">Play</string>
-    <string name="music_widget_pause">Pause</string>
-    <string name="music_widget_next">Next</string>
-    <string name="music_widget_previous">Previous</string>
-    <string name="music_widget_like">Like</string>
-    <string name="music_widget_unlike">Unlike</string>
-    <string name="music_widget_shuffle_on">Shuffle on</string>
-    <string name="music_widget_shuffle_off">Shuffle off</string>
-    <string name="music_widget_repeat_off">Repeat off</string>
-    <string name="music_widget_repeat_one">Repeat one</string>
-    <string name="music_widget_repeat_all">Repeat all</string>
-    <string name="music_widget_shortcut_shuffle">Shuffle all</string>
-    <string name="music_widget_shortcut_liked">Liked songs</string>
+    <string name="music_widget_empty_subtitle">Open Music to pick a song</string>
     <string name="music_widget_shortcut_search">Search</string>
 </resources>

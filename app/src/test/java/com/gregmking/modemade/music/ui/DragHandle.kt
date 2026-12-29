@@ -10,11 +10,10 @@ import androidx.compose.ui.test.performTouchInput
 
 /** Drags the first song in a list down by its handle, past [rows] others. */
 internal fun ComposeTestRule.dragFirstHandleDown(rows: Float) {
-    // The handle has no label of its own. It sits just before the first arrow.
-    val arrows = onAllNodesWithContentDescription("Move earlier")
-    val first = arrows[0].fetchSemanticsNode().boundsInRoot
-    val rowHeight = arrows[1].fetchSemanticsNode().boundsInRoot.top - first.top
-    val handle = Offset(first.left - first.width / 2, first.center.y)
+    val handles = onAllNodesWithContentDescription("Reorder")
+    val first = handles[0].fetchSemanticsNode().boundsInRoot
+    val rowHeight = handles[1].fetchSemanticsNode().boundsInRoot.top - first.top
+    val handle = first.center
     // Frames pass between touches, as they do under a finger, so the row redraws mid-drag.
     fun touch(block: TouchInjectionScope.() -> Unit) {
         onAllNodes(isRoot()).onLast().performTouchInput(block)

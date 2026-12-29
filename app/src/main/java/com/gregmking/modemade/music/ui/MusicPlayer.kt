@@ -3,18 +3,12 @@ package com.gregmking.modemade.music.ui
 import com.gregmking.modemade.music.playback.PlayContext
 import android.net.Uri
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
-import com.gregmking.modemade.music.presentation.MusicTrackUi
 import com.gregmking.modemade.music.ui.parity.*
 import java.util.Locale
 
@@ -50,71 +44,7 @@ internal fun upcomingQueuePositions(order: List<Int>, currentIndex: Int, queueSi
     }
 }
 
-@Composable
-internal fun MusicQueuePanel(playback: PlaybackState, library: MusicLibraryUiState, actions: MusicActions, close: () -> Unit) {
-    val current = playback.current ?: return
-    val rows = remember(playback.playOrder, playback.currentIndex, playback.queue.size) {
-        upcomingQueuePositions(playback.playOrder, playback.currentIndex, playback.queue.size)
-    }
-    val byId = remember(library.tracks) { library.tracks.associateBy { it.id } }
-    MusicModalPanel(stringResource(R.string.ui_music_queue), close) {
-        AppListRow(current.title, subtitle = current.artist,
-            artwork = { MusicArtwork(byId[current.id]?.artworkPath ?: localArtworkPath(current.artworkUri), Modifier.fillMaxSize(), title = current.album ?: current.title) },
-            current = true, playing = playback.playing,
-            stateDescription = stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused))
-        if (rows.isEmpty()) AppStatus(StatusKind.Empty, stringResource(R.string.ui_music_queue_empty))
-        else {
-            val listState = rememberLazyListState()
-            fun key(row: QueuePosition) = "${row.canonicalIndex}-${playback.queue[row.canonicalIndex].id}"
-            HoldPlaceOnMove(listState, rows.map(::key))
-            LazyColumn(Modifier.weight(1f, fill = false), listState, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                itemsIndexed(rows, key = { _, row -> key(row) }) { index, row ->
-                    val entry = playback.queue[row.canonicalIndex]
-                    AppListRow(entry.title, subtitle = entry.artist, artwork = {
-                        MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri), Modifier.fillMaxSize(), title = entry.album ?: entry.title)
-                    }, artworkSize = 44.dp, groupPosition = GroupPosition(index, rows.size),
-                        onClick = if (playback.connected) ({ actions.playQueueIndex(row.canonicalIndex) }) else null,
-                        supportingContent = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                MusicMoveButton(up = true, enabled = playback.connected && index > 0) {
-                                    if (index > 0) actions.moveQueue(row.displayIndex, rows[index - 1].displayIndex)
-                                }
-                                MusicMoveButton(up = false, enabled = playback.connected && index < rows.lastIndex) {
-                                    if (index < rows.lastIndex) actions.moveQueue(row.displayIndex, rows[index + 1].displayIndex)
-                                }
-                            }
-                        })
-                }
-            }
-            val messages = LocalUiMessages.current
-            val cleared = stringResource(R.string.ui_music_queue_cleared)
-            AppButton(stringResource(R.string.ui_music_clear_queue), { actions.clearUpNext(); messages?.show(cleared) }, kind = ButtonKind.Text, enabled = playback.connected)
-        }
-    }
-}
-
-@Composable
-internal fun MusicTrackMenu(track: MusicTrackUi, liked: Boolean, playback: PlaybackState, actions: MusicActions, context: MusicTrackContext, close: () -> Unit) {
-    MusicModalPanel(track.title, close) {
-        AppListGroup {
-            AppListRow(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
-                leading = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) },
-                onClick = { actions.setLiked(track.id, !liked); close() })
-            if (playback.connected) {
-                AppListRow(stringResource(R.string.ui_music_play), leading = { AppSymbol(UiSymbol.Play) },
-                    onClick = { actions.playInContext(track.id, context); close() })
-                if (playback.current != null && playback.current?.id != track.id) {
-                    AppListRow(stringResource(R.string.ui_music_queue_next), leading = { AppSymbol(UiSymbol.Queue) },
-                        onClick = { actions.enqueue(track.id, true); close() })
-                    AppListRow(stringResource(R.string.ui_music_queue_add), leading = { AppSymbol(UiSymbol.PlaylistsAdd) },
-                        onClick = { actions.enqueue(track.id, false); close() })
-                }
-            }
-        }
-    }
-}
-
-/** Used by the Nothing renderer; the Material renderer may wrap this in a native sheet. */
+/** A sheet in the skin's own style, with its messages on top. */
 @Composable
 internal fun MusicModalPanel(title: String, onDismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     PlatformMusicPanel(title, onDismiss) {

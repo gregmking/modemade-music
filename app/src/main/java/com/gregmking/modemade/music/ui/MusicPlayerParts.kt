@@ -53,6 +53,7 @@ import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.playback.RepeatMode
+import com.gregmking.modemade.music.presentation.MusicTrackMetadata
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicTrackUi
 import com.gregmking.modemade.music.ui.parity.LocalMusicParity
@@ -102,8 +103,6 @@ internal class MusicPlayerParts(
     private val output: MusicOutput?,
     private val elapsedText: State<String>,
     private val remainingText: State<String?>,
-    val hasLyrics: Boolean,
-    val canOpenMore: Boolean,
 ) {
     val duration get() = playback.durationMs
     val artworkPath = known?.largeArtworkPath ?: known?.artworkPath ?: localArtworkPath(track.artworkUri)
@@ -126,12 +125,12 @@ internal class MusicPlayerParts(
     /** Queue and more. A running sleep timer shows here too, so it's never a surprise. */
     @Composable
     fun topActions(): List<PlayerAction> = buildList {
-        if (playback.sleepTimer.on || (track.isExternal && LocalMusicParity.current != null))
+        if (playback.sleepTimer.on || track.isExternal)
             add(PlayerAction(stringResource(if (playback.sleepTimer.on) R.string.ui_parity_timer_active else R.string.ui_parity_sleep_timer),
                 UiSymbol.Timer, { nav.timerOpen = true }, checked = playback.sleepTimer.on.takeIf { it }))
         if (!track.isExternal) add(PlayerAction(stringResource(R.string.ui_music_queue), UiSymbol.Queue, { nav.queueOpen = true },
             enabled = playback.queue.isNotEmpty()))
-        if (canOpenMore) add(PlayerAction(stringResource(R.string.ui_parity_more_options), UiSymbol.More, { nav.playerMore = true }))
+        if (known != null) add(PlayerAction(stringResource(R.string.ui_parity_more_options), UiSymbol.More, { nav.playerMore = true }))
     }
 
     /** Only what needs saying; nothing at all while everything works. */
@@ -149,7 +148,7 @@ internal class MusicPlayerParts(
     fun artistLine() = if (playback.buffering) stringResource(R.string.ui_music_buffering) else track.artist
 
     @Composable
-    fun artistLink(modifier: Modifier = Modifier): Modifier = if (known == null || LocalMusicParity.current == null) modifier
+    fun artistLink(modifier: Modifier = Modifier): Modifier = if (known == null) modifier
         else modifier.clip(Modemade.tokens.shapes.control).clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_parity_go_artist)) {
             nav.closePlayer(); nav.open(MusicRoute.Artist, known.artistId)
         }
@@ -197,8 +196,7 @@ internal class MusicPlayerParts(
         }), enabled = playback.connected, name = stringResource(R.string.ui_music_repeat))
 
     @Composable
-    fun lyrics(): PlayerAction? = if (!hasLyrics) null else
-        PlayerAction(stringResource(R.string.ui_parity_lyrics), UiSymbol.Lyrics, { nav.lyricsOpen = !nav.lyricsOpen })
+    fun lyrics() = PlayerAction(stringResource(R.string.ui_parity_lyrics), UiSymbol.Lyrics, { nav.lyricsOpen = !nav.lyricsOpen })
 
     @Composable
     fun output(): PlayerAction? = output?.let {
@@ -233,11 +231,10 @@ internal fun MusicPlayerPage(library: MusicLibraryUiState, playback: PlaybackSta
         if (duration <= 0L) null else "\u2212" + mediaTime(duration / 1000L * 1000L - (shown() / 1000L * 1000L).coerceAtMost(duration / 1000L * 1000L))
     } }
     val unavailable = LocalResources.current.getString(R.string.ui_parity_output_unavailable)
-    val output = rememberMusicOutput { parity?.onMessage?.invoke(unavailable) }
+    val output = rememberMusicOutput { parity.onMessage(unavailable) }
     val parts = MusicPlayerParts(track, known, playback, actions, nav, rememberSongFacts(track, known, library), track.id in library.likedIds, position,
-        rememberSongLevels(playback, position), preview, { preview.value = it }, output, elapsed, remaining,
-        hasLyrics = parity != null, canOpenMore = parity != null && known != null)
-    val lyrics = nav.lyricsOpen && parts.hasLyrics
+        rememberSongLevels(playback, position), preview, { preview.value = it }, output, elapsed, remaining)
+    val lyrics = nav.lyricsOpen
     PlatformMusicBackdrop(parts, lyrics) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 600.dp && maxWidth > maxHeight
@@ -261,22 +258,25 @@ private fun playerFade() = androidx.compose.animation.fadeIn(androidx.compose.an
 @Composable
 private fun rememberSongFacts(track: PlaybackTrack, known: MusicTrackUi?, library: MusicLibraryUiState): SongFacts {
     val parity = LocalMusicParity.current
-    val metadata by produceState<com.gregmking.modemade.music.presentation.MusicTrackMetadata?>(null, known?.id, parity?.actions) {
+    val metadata by produceState<MusicTrackMetadata?>(null, known?.id, parity.actions) {
         value = null
-        value = known?.let { parity?.actions?.metadata(it.id) }
+        value = known?.let { parity.actions.metadata(it.id) }
     }
     val album = remember(library.albums, known?.albumId) { library.albums.firstOrNull { it.id == known?.albumId } }
     val info = metadata?.takeIf { it.track.id == known?.id }
     return SongFacts(known?.trackNo, album?.trackCount?.takeIf { count -> (known?.trackNo ?: 0) <= count },
-        track.durationMs.takeIf { it > 0L }?.let(::mediaTime), info?.let { audioFormatName(it.mime, it.fileName) },
+        track.durationMs.takeIf { it > 0L }?.let(::mediaTime), info?.let { audioFormatName(it.mime, it.fileName, it.bitsPerSample) },
         info?.let { audioQuality(it.bitsPerSample, it.sampleRateHz, it.bitrate) }, (info?.year ?: album?.year)?.takeIf { it > 0 }?.toString())
 }
 
-/** What people call the format, from the file's type, or its ending when the type is no help. */
-internal fun audioFormatName(mime: String?, fileName: String): String? = when (mime?.lowercase()?.substringAfter('/')) {
+/**
+ * What people call the format, from the file's type, or its ending when the type is no help.
+ * Apple's lossless audio comes in the same kind of file as AAC, but only it has a depth in [bits].
+ */
+internal fun audioFormatName(mime: String?, fileName: String, bits: Int? = null): String? = when (mime?.lowercase()?.substringAfter('/')) {
     "flac", "x-flac" -> "FLAC"
     "mpeg", "mp3", "mpeg3" -> "MP3"
-    "mp4", "mp4a-latm", "aac", "aac-adts", "x-m4a", "m4a" -> "AAC"
+    "mp4", "mp4a-latm", "aac", "aac-adts", "x-m4a", "m4a" -> if ((bits ?: 0) > 0) "ALAC" else "AAC"
     "alac" -> "ALAC"
     "opus" -> "Opus"
     "ogg", "vorbis" -> if (fileName.endsWith(".opus", true)) "Opus" else "Ogg"

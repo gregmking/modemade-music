@@ -72,10 +72,10 @@ class CarLibrary @Inject constructor(
     private suspend fun build(parentId: String): List<MediaItem> {
         return when {
             parentId == CarIds.ROOT -> listOf(
-                folder(CarIds.TAB_ARTISTS, context.getString(R.string.music_car_artists), grid = false),
-                folder(CarIds.TAB_ALBUMS, context.getString(R.string.music_car_albums), grid = true),
-                folder(CarIds.TAB_SONGS, context.getString(R.string.music_car_songs), grid = false),
-                folder(CarIds.TAB_PLAYLISTS, context.getString(R.string.music_car_playlists), grid = false),
+                folder(CarIds.TAB_ARTISTS, context.getString(R.string.ui_music_artists), grid = false),
+                folder(CarIds.TAB_ALBUMS, context.getString(R.string.ui_music_albums), grid = true),
+                folder(CarIds.TAB_SONGS, context.getString(R.string.ui_music_songs), grid = false),
+                folder(CarIds.TAB_PLAYLISTS, context.getString(R.string.playlists), grid = false),
             )
             parentId == CarIds.TAB_ARTISTS -> db.artists().observeAll().first().map {
                 folder(CarIds.artist(it.id), it.name, grid = true, subtitle = count(R.plurals.music_car_album_count, it.albumCount), art = cover(it.artKey))
@@ -84,13 +84,13 @@ class CarLibrary @Inject constructor(
                 folder(CarIds.album(it.id), it.title, grid = false, subtitle = it.artistName, art = cover(it.artKey))
             }
             parentId == CarIds.TAB_SONGS ->
-                listOf(playable(CarIds.SHUFFLE_ALL, context.getString(R.string.music_car_shuffle_all), null, null)) +
+                listOf(playable(CarIds.SHUFFLE_ALL, context.getString(R.string.shuffle_all), null, null)) +
                     songs(PlayContext.AllSongs)
             parentId == CarIds.TAB_PLAYLISTS -> {
                 val smart = listOf(
-                    SmartList.Liked to R.string.music_car_liked_songs,
-                    SmartList.RecentlyAdded to R.string.music_car_recently_added,
-                    SmartList.RecentlyPlayed to R.string.music_car_recently_played,
+                    SmartList.Liked to R.string.liked_songs,
+                    SmartList.RecentlyAdded to R.string.recently_added,
+                    SmartList.RecentlyPlayed to R.string.recently_played,
                 ).map { (list, name) -> folder(CarIds.playlist(list.id), context.getString(name), grid = false) }
                 smart + userData.playlists.first().map { p ->
                     folder(CarIds.playlist(p.playlist.id), p.playlist.name, grid = false, subtitle = count(R.plurals.music_car_song_count, p.songCount))
@@ -116,11 +116,11 @@ class CarLibrary @Inject constructor(
         }
         when (mediaId) {
             CarIds.ROOT -> folder(CarIds.ROOT, context.getString(R.string.app_name), grid = false)
-            CarIds.TAB_ARTISTS -> folder(CarIds.TAB_ARTISTS, context.getString(R.string.music_car_artists), grid = false)
-            CarIds.TAB_ALBUMS -> folder(CarIds.TAB_ALBUMS, context.getString(R.string.music_car_albums), grid = true)
-            CarIds.TAB_SONGS -> folder(CarIds.TAB_SONGS, context.getString(R.string.music_car_songs), grid = false)
-            CarIds.TAB_PLAYLISTS -> folder(CarIds.TAB_PLAYLISTS, context.getString(R.string.music_car_playlists), grid = false)
-            CarIds.SHUFFLE_ALL -> playable(CarIds.SHUFFLE_ALL, context.getString(R.string.music_car_shuffle_all), null, null)
+            CarIds.TAB_ARTISTS -> folder(CarIds.TAB_ARTISTS, context.getString(R.string.ui_music_artists), grid = false)
+            CarIds.TAB_ALBUMS -> folder(CarIds.TAB_ALBUMS, context.getString(R.string.ui_music_albums), grid = true)
+            CarIds.TAB_SONGS -> folder(CarIds.TAB_SONGS, context.getString(R.string.ui_music_songs), grid = false)
+            CarIds.TAB_PLAYLISTS -> folder(CarIds.TAB_PLAYLISTS, context.getString(R.string.playlists), grid = false)
+            CarIds.SHUFFLE_ALL -> playable(CarIds.SHUFFLE_ALL, context.getString(R.string.shuffle_all), null, null)
             else -> CarIds.song(mediaId)?.let { (songId, _) ->
                 queues.songs(listOf(songId)).firstOrNull()?.let { forCar(it).buildUpon().setMediaId(mediaId).build() }
             } ?: when (val node = CarIds.node(mediaId)) {
@@ -131,9 +131,9 @@ class CarLibrary @Inject constructor(
                     folder(CarIds.album(it.id), it.title, grid = false, subtitle = it.artistName, art = cover(it.artKey))
                 }
                 is PlayContext.Playlist -> when (SmartList.of(node.id)) {
-                    SmartList.Liked -> folder(mediaId, context.getString(R.string.music_car_liked_songs), grid = false)
-                    SmartList.RecentlyAdded -> folder(mediaId, context.getString(R.string.music_car_recently_added), grid = false)
-                    SmartList.RecentlyPlayed -> folder(mediaId, context.getString(R.string.music_car_recently_played), grid = false)
+                    SmartList.Liked -> folder(mediaId, context.getString(R.string.liked_songs), grid = false)
+                    SmartList.RecentlyAdded -> folder(mediaId, context.getString(R.string.recently_added), grid = false)
+                    SmartList.RecentlyPlayed -> folder(mediaId, context.getString(R.string.recently_played), grid = false)
                     null -> userData.playlists.first().firstOrNull { it.playlist.id == node.id }?.let { p ->
                         folder(mediaId, p.playlist.name, grid = false, subtitle = count(R.plurals.music_car_song_count, p.songCount))
                     }

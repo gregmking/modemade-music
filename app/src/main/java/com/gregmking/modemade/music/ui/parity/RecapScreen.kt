@@ -112,7 +112,7 @@ internal fun MusicRecapScreen(
         }
         target != pager.currentPage
     } }
-    val tap: (Int) -> Unit = remember(advance) { { advance(it) } }
+    val tap: (Int) -> Unit = remember(advance) { { by -> advance(by); Unit } }
     // However a page was turned, by a tap, a swipe or TalkBack, it's felt once.
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { haptic(UiHaptic.Select) } }
 
@@ -145,8 +145,8 @@ internal fun MusicRecapScreen(
             HorizontalPager(pager, Modifier.fillMaxSize().recapStoryTaps(rtl, tap)) { index ->
                 val story = stories[index]
                 val open = when (story) {
-                    is RecapStory.Artist -> artist?.let { LabeledAction(stringResource(R.string.ui_parity_open_artist), { openArtist(it) }) }
-                    is RecapStory.Album -> album?.let { LabeledAction(stringResource(R.string.ui_parity_open_album), { openAlbum(it) }) }
+                    is RecapStory.Artist -> artist?.let { LabeledAction(stringResource(R.string.ui_parity_go_artist), { openArtist(it) }) }
+                    is RecapStory.Album -> album?.let { LabeledAction(stringResource(R.string.ui_parity_go_album), { openAlbum(it) }) }
                     is RecapStory.Song -> song?.let { LabeledAction(stringResource(R.string.ui_parity_play_top_song), { basic.playTrack(it.id, it.albumId) }, playback.connected) }
                     is RecapStory.Share -> share
                     else -> null

@@ -45,9 +45,6 @@ interface SongDao {
     @Query("SELECT * FROM song WHERE id IN (:ids)")
     suspend fun byIds(ids: List<Long>): List<SongEntity>
 
-    @Query("SELECT * FROM song WHERE fileName = :fileName COLLATE NOCASE")
-    suspend fun byFileName(fileName: String): List<SongEntity>
-
     @Query("SELECT * FROM song WHERE albumId = :albumId ORDER BY COALESCE(discNo, 1), trackNo IS NULL, trackNo, sortTitle, id")
     suspend fun forAlbum(albumId: Long): List<SongEntity>
 
@@ -80,9 +77,6 @@ interface SongDao {
 
     @Query("SELECT COUNT(*) FROM song")
     suspend fun count(): Int
-
-    @Query("SELECT * FROM song WHERE albumId = :albumId ORDER BY COALESCE(discNo, 1), trackNo IS NULL, trackNo, sortTitle, id")
-    fun observeForAlbum(albumId: Long): Flow<List<SongEntity>>
 
     /** An artist's songs in discography order: newest album first, then disc and track. */
     @Query(

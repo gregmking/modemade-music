@@ -2,16 +2,12 @@
 
 package com.gregmking.modemade.music.ui.parity
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -30,7 +26,7 @@ internal fun savableQueueIds(playback: PlaybackState): List<Long> =
 
 /** The queue UI holds only a drag projection; the Media3 service owns its real canonical queue. */
 @Composable
-internal fun MusicParityQueuePanel(
+internal fun MusicQueuePanel(
     playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicParityActions,
     onMessage: (String)->Unit, close: ()->Unit,
 ) {
@@ -122,38 +118,26 @@ internal fun MusicParityQueuePanel(
                 val remove = if (playback.connected) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
                     { if (!busy && !dragging) actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },
                     icon = { AppSymbol(UiSymbol.QueueRemove) }, removes = true) else null
-                ReorderableItem(reorder,key = key(row)) { isLifted ->
+                ReorderableItem(reorder,key = key(row)) {
                     AppListRow(entry.title,subtitle = entry.artist,
                         artwork = { MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri), Modifier.fillMaxSize(), title = entry.album ?: entry.title) },
                         artworkSize = 44.dp,groupPosition = GroupPosition(index,rows.size),
                         interactionKey = Triple(row.canonicalIndex,entry.id,playback.queueRevision),
                         onClick = if (playback.connected) ({ if (!busy && !dragging) actions.playQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }) else null,
                         swipeStart = remove,swipeEnd = remove,
-                        supportingContent = {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Box(Modifier.size(48.dp).pointerInput(Unit) {
-                                    awaitEachGesture { awaitFirstDown(requireUnconsumed=false).consume() }
-                                }.draggableHandle(enabled = !busy && playback.connected,
-                                    onDragStarted = {
-                                        original = server; originalKey = occurrence; lifted = row
-                                        originalRevision = playback.queueRevision; originalId = entry.id
-                                        originalIds = playback.queue.map { it.id }
-                                        dragging = true; haptics(UiHaptic.Select)
-                                    },
-                                    onDragStopped = { commitDrag(); haptics(UiHaptic.Confirm) }),contentAlignment = Alignment.Center) { MusicDragGlyph() }
-                                MusicMoveButton(up = true, enabled = actionEnabled && index>0) {
-                                    val target = rows[index-1]
-                                    actions.moveQueue(row.displayIndex,target.displayIndex,entry.id,playback.queueRevision,
-                                        playback.queue.getOrNull(target.canonicalIndex)?.id ?: -1L)
-                                }
-                                MusicMoveButton(up = false, enabled = actionEnabled && index<rows.lastIndex) {
-                                    val target = rows[index+1]
-                                    actions.moveQueue(row.displayIndex,target.displayIndex,entry.id,playback.queueRevision,
-                                        playback.queue.getOrNull(target.canonicalIndex)?.id ?: -1L)
-                                }
-                                MusicIconButton(UiSymbol.Close,stringResource(R.string.ui_parity_queue_remove),
-                                    enabled = actionEnabled && !isLifted) { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }
-                            }
+                        trailing = {
+                            fun moveTo(to: Int): (() -> Unit)? = rows.getOrNull(to)?.takeIf { actionEnabled }?.let { target -> {
+                                actions.moveQueue(row.displayIndex,target.displayIndex,entry.id,playback.queueRevision,
+                                    playback.queue.getOrNull(target.canonicalIndex)?.id ?: -1L)
+                            } }
+                            MusicDragHandle(Modifier.draggableHandle(enabled = !busy && playback.connected,
+                                onDragStarted = {
+                                    original = server; originalKey = occurrence; lifted = row
+                                    originalRevision = playback.queueRevision; originalId = entry.id
+                                    originalIds = playback.queue.map { it.id }
+                                    dragging = true; haptics(UiHaptic.Select)
+                                },
+                                onDragStopped = { commitDrag(); haptics(UiHaptic.Confirm) }), moveTo(index-1), moveTo(index+1))
                         })
                 }
             }

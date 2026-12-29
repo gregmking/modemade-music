@@ -75,8 +75,9 @@ private fun readOutput(audio: AudioManager): Output {
     val name = device.productName?.toString()?.removePrefix("USB-Audio - ")?.trim()?.takeIf { it.isNotEmpty() }
     return when (device.type) {
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> Output(null, R.string.ui_parity_output_phone)
-        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET ->
-            Output(name, R.string.ui_parity_output_headphones)
+        // On the headphone jack, Android gives the phone's own name.
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> Output(null, R.string.ui_parity_output_headphones)
+        AudioDeviceInfo.TYPE_USB_HEADSET -> Output(name, R.string.ui_parity_output_headphones)
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_HEARING_AID ->
             Output(name, R.string.ui_parity_output_bluetooth)
         else -> Output(name, R.string.ui_parity_output_speaker)

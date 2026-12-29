@@ -30,8 +30,8 @@ object AppShortcuts {
     fun publish(context: Context) {
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
         val shortcuts = listOf(
-            shortcut(context, ID_SHUFFLE_ALL, R.string.music_widget_shortcut_shuffle, R.drawable.music_widget_ic_shuffle, ACTION_SHUFFLE_ALL),
-            shortcut(context, ID_LIKED_SONGS, R.string.music_widget_shortcut_liked, R.drawable.music_widget_ic_favorite_filled, ACTION_OPEN_LIKED),
+            shortcut(context, ID_SHUFFLE_ALL, R.string.shuffle_all, R.drawable.music_widget_ic_shuffle, ACTION_SHUFFLE_ALL),
+            shortcut(context, ID_LIKED_SONGS, R.string.liked_songs, R.drawable.music_widget_ic_favorite_filled, ACTION_OPEN_LIKED),
             shortcut(context, ID_SEARCH, R.string.music_widget_shortcut_search, R.drawable.music_widget_ic_search, ACTION_OPEN_SEARCH),
         )
         // Refused while the phone is locked, rate-limited or past the launcher's limit: the shortcuts stay as they were.

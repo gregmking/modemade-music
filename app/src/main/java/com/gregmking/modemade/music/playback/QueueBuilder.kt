@@ -81,7 +81,7 @@ class QueueBuilder @Inject constructor(
         // Folders are opened by path, which their id can't be turned back into without the library.
         val folderPath = (playContext as? PlayContext.Folder)?.let { Folders.pathOf(db.songs().getAll(), it.id) }
         val (label, name) = when (playContext) {
-            PlayContext.AllSongs -> R.string.playing_from to context.getString(R.string.songs)
+            PlayContext.AllSongs -> R.string.playing_from to context.getString(R.string.ui_music_songs)
             is PlayContext.Album -> R.string.playing_from_album to (db.albums().observe(playContext.id).first()?.title ?: "")
             is PlayContext.Artist -> R.string.playing_from_artist to (db.artists().observe(playContext.id).first()?.name ?: "")
             is PlayContext.LikedByArtist -> R.string.playing_from to
@@ -95,7 +95,7 @@ class QueueBuilder @Inject constructor(
             is PlayContext.Genre -> R.string.playing_from_genre to
                 (Genres.nameOf(db.songs().getAll(), playContext.id) ?: "")
             is PlayContext.Folder -> R.string.playing_from_folder to
-                (folderPath?.let(Folders::name)?.ifEmpty { null } ?: context.getString(R.string.folders))
+                (folderPath?.let(Folders::name)?.ifEmpty { null } ?: context.getString(R.string.ui_parity_folders_browse))
         }
         MediaMetadata.Builder()
             .setTitle(name)

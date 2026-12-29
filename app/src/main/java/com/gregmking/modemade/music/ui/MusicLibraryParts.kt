@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.gregmking.modemade.design.api.Modemade
 import com.gregmking.modemade.design.api.StripCover
 import com.gregmking.modemade.music.R
+import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicTrackMetadata
 import com.gregmking.modemade.music.presentation.MusicTrackUi
@@ -57,11 +58,11 @@ internal fun MusicRowGap(index: Int, count: Int) {
 internal fun albumQuality(tracks: List<MusicTrackUi>): String? {
     val parity = LocalMusicParity.current
     val first = tracks.firstOrNull()?.id
-    val metadata by produceState<MusicTrackMetadata?>(null, first, parity?.actions) {
-        value = first?.let { parity?.actions?.metadata(it) }
+    val metadata by produceState<MusicTrackMetadata?>(null, first, parity.actions) {
+        value = first?.let { parity.actions.metadata(it) }
     }
     val info = metadata?.takeIf { it.track.id == first } ?: return null
-    return listOfNotNull(audioFormatName(info.mime, info.fileName), audioQuality(info.bitsPerSample, info.sampleRateHz, info.bitrate))
+    return listOfNotNull(audioFormatName(info.mime, info.fileName, info.bitsPerSample), audioQuality(info.bitsPerSample, info.sampleRateHz, info.bitrate))
         .joinToString(" ").ifBlank { null }
 }
 
@@ -118,3 +119,14 @@ internal fun listenedWhen(playedAt: Long, now: Long, zone: ZoneId): ListenedWhen
         else -> ListenedWhen.Earlier
     }
 }
+
+/** What a screen reader adds to a song's row: whether it is the one playing, and whether it is liked. */
+@Composable
+internal fun songState(track: MusicTrackUi, library: MusicLibraryUiState, playback: PlaybackState): String? = listOfNotNull(
+    if (playback.current?.id != track.id) null
+    else stringResource(if (playback.buffering) R.string.ui_music_buffering else if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused),
+    if (track.id in library.likedIds) stringResource(R.string.ui_music_liked) else null,
+).joinToString(", ").ifBlank { null }
+
+/** A song's length for its row, or null if the file doesn't say. */
+internal fun MusicTrackUi.lengthLabel(): String? = if (durationMs > 0L) mediaTime(durationMs) else null

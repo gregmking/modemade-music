@@ -120,7 +120,6 @@ data class MusicLibraryUiState(
     val artistSort: ArtistSort = ArtistSort.Name,
     val albumSort: AlbumSort = AlbumSort.Title,
     val songSort: SongSort = SongSort.Title,
-    val likedTracks: List<MusicTrackUi> = emptyList(),
     /** The albums played last, newest first, with when. */
     val recentAlbums: List<Pair<MusicAlbumUi, Long>> = emptyList(),
     val artistTracks: Map<Long, List<MusicTrackUi>> = emptyMap(),
@@ -187,13 +186,10 @@ class MusicViewModel @Inject constructor(
         }
         Scan(state, failed, folders.map { MusicFolderUi(it.path, it.enabled, it.audioCount) })
     }
-    private data class LikedData(val ids: Set<Long>, val orderedIds: List<Long>, val recent: List<RecentAlbum>)
-    private val likedData = combine(userData.likedIds, userData.songs(SmartList.Liked), userData.recentAlbums(8)) { ids, songs, recent ->
-        LikedData(ids, songs.map { it.id }, recent)
-    }
+    private data class ListenerData(val liked: Set<Long>, val recent: List<RecentAlbum>)
+    private val listenerData = combine(userData.likedIds, userData.recentAlbums(8), ::ListenerData)
     val libraryState: StateFlow<MusicLibraryUiState> =
-        combine(presentation, setup, scans, likedData, settings.albumsAsGrid) { content, setup, scan, liked, grid ->
-            val byTrack = content?.tracks.orEmpty().associateBy { it.id }
+        combine(presentation, setup, scans, listenerData, settings.albumsAsGrid) { content, setup, scan, listener, grid ->
             val byAlbum = content?.albums.orEmpty().associateBy { it.id }
             MusicLibraryUiState(
                 permissionGranted = setup.granted,
@@ -208,13 +204,12 @@ class MusicViewModel @Inject constructor(
                 tracks = if (setup.granted) content?.tracks.orEmpty() else emptyList(),
                 albums = if (setup.granted) content?.albums.orEmpty() else emptyList(),
                 artists = if (setup.granted) content?.artists.orEmpty() else emptyList(),
-                likedIds = if (setup.granted) liked.ids else emptySet(),
+                likedIds = if (setup.granted) listener.liked else emptySet(),
                 albumsAsGrid = grid,
                 artistSort = content?.sorts?.artist ?: ArtistSort.Name,
                 albumSort = content?.sorts?.album ?: AlbumSort.Title,
                 songSort = content?.sorts?.song ?: SongSort.Title,
-                likedTracks = if (setup.granted) liked.orderedIds.mapNotNull(byTrack::get) else emptyList(),
-                recentAlbums = if (setup.granted) liked.recent.mapNotNull { r -> byAlbum[r.albumId]?.to(r.playedAt) } else emptyList(),
+                recentAlbums = if (setup.granted) listener.recent.mapNotNull { r -> byAlbum[r.albumId]?.to(r.playedAt) } else emptyList(),
                 artistTracks = if (setup.granted) content?.artistTracks.orEmpty() else emptyMap(),
                 albumTracks = if (setup.granted) content?.albumTracks.orEmpty() else emptyMap(),
                 restored = true,
@@ -333,8 +328,10 @@ class MusicViewModel @Inject constructor(
     private val selectedGenre = MutableStateFlow<Long?>(null)
     val genreDetailState: StateFlow<MusicGenreDetailUiState?> =
         combine(selectedGenre, library.songs, trackIndex, library.hasPermission) { id, songs, index, granted ->
-            val genre = id?.takeIf { granted }?.let { Genres.one(songs, it) }
-            genre?.let { MusicGenreDetailUiState(it.id, it.name, it.songs.mapNotNull { song -> index?.get(song.id) }) }
+            if (id == null || !granted || index == null) null
+            else Genres.one(songs, id)?.let { MusicGenreDetailUiState(it.id, it.name, it.songs.mapNotNull { song -> index[song.id] }) }
+                // Its last song was deleted or retagged: an empty page, not one that loads forever.
+                ?: MusicGenreDetailUiState(id, "", emptyList())
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun selectGenre(id: Long?) { selectedGenre.value = id }
@@ -346,7 +343,7 @@ class MusicViewModel @Inject constructor(
         combine(selectedFolder, library.songs, trackIndex, albumIndex, library.hasPermission) { path, songs, index, albums, granted ->
             path?.takeIf { granted }?.let {
                 val contents = Folders.list(songs, it)
-                MusicFolderDetailUiState(it, Folders.name(it).ifEmpty { context.getString(R.string.folders) },
+                MusicFolderDetailUiState(it, Folders.name(it).ifEmpty { context.getString(R.string.ui_parity_folders_browse) },
                     contents.folders.map { folder ->
                         MusicFolderEntryUi(folder.path, folder.name, folder.songCount, folder.coverAlbumId?.let { id -> albums?.get(id)?.artworkPath })
                     },
@@ -405,22 +402,6 @@ class MusicViewModel @Inject constructor(
             else userData.addToPlaylist(id, library.songsByIds(trackIds).map { it.id })
         }
     }
-    fun reorderPlaylist(id: Long, positions: List<Int>, onResult: (Boolean) -> Unit = {}) {
-        if (id <= 0) { onResult(false); return }
-        action(false, onResult) { userData.reorderPlaylist(id, positions) }
-    }
-    fun removePlaylistTrack(id: Long, position: Int, onResult: (Long?) -> Unit = {}) {
-        if (id <= 0) { onResult(null); return }
-        action<Long?>(null, onResult) { userData.removeFromPlaylist(id, position) }
-    }
-    fun undoRemovePlaylistTrack(id: Long, position: Int, songId: Long, onResult: (Boolean) -> Unit = {}) {
-        if (id <= 0) { onResult(false); return }
-        action(false, onResult) {
-            if (userData.playlist(id).first() == null) false
-            else { userData.insertIntoPlaylist(id, position, songId); true }
-        }
-    }
-
     fun reorderPlaylist(id: Long, positions: List<Int>, expectedSlots: List<Long>, onResult: (Boolean) -> Unit = {}) {
         if (id <= 0) { onResult(false); return }
         action(false, onResult) { userData.reorderPlaylist(id, positions, expectedSlots) }
@@ -552,9 +533,6 @@ class MusicViewModel @Inject constructor(
     // The exported activity supplies an explicit content grant, not a general-purpose URI.
     // Opening a second file cancels an unfinished resolution of the first.
     private val latestPlaybackIntent = LatestPlaybackIntent(viewModelScope)
-    fun openExternalFile(uri: Uri, declaredMime: String? = null, onResult: (Boolean) -> Unit = {}) {
-        openExternalFileResult(uri, declaredMime) { onResult(it != null) }
-    }
     fun openExternalFileResult(uri: Uri, declaredMime: String? = null, onResult: (MusicExternalOpenResult?) -> Unit = {}) {
         latestPlaybackIntent.resolve(
             load = {
@@ -655,9 +633,6 @@ class MusicViewModel @Inject constructor(
     fun playAlbum(id: Long, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Album(id), shuffle = shuffle) }
     fun playArtist(id: Long, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Artist(id), shuffle = shuffle) }
     fun playArtistTrack(artistId: Long, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Artist(artistId), startSongId = songId) }
-    fun playLikedTrack(songId: Long) = withPlaybackSelection {
-        connection.play(PlayContext.Playlist(SmartList.Liked.id), startSongId = songId)
-    }
     fun shuffleAll() = withPlaybackSelection { connection.play(PlayContext.AllSongs, shuffle = true) }
     fun setLiked(id: Long, liked: Boolean) = withPermission {
         viewModelScope.launch {
@@ -674,14 +649,12 @@ class MusicViewModel @Inject constructor(
         connection.enqueue(PlayContext.Folder(id).kind, id, next)
     }
     fun enqueueArtistLiked(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.LikedByArtist(id).kind, id, next) }
-    fun moveQueue(from: Int, to: Int) = withPermission { connection.moveQueue(from, to) }
-    fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long = -1L) = withPermission {
+    fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long) = withPermission {
         connection.moveQueue(from, to, expectedId, queueRevision, expectedTargetId)
     }
-    fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long = playbackState.value.queueRevision) = withPermission {
+    fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long) = withPermission {
         connection.removeQueueIndex(canonicalIndex, expectedId, queueRevision)
     }
-    fun playQueueIndex(index: Int) = withPlaybackSelection { connection.playQueueIndex(index) }
     fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long) = withPlaybackSelection {
         connection.playQueueIndex(index, expectedId, queueRevision)
     }

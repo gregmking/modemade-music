@@ -366,7 +366,7 @@ internal suspend fun <T> HttpURLConnection.request(exchange: HttpURLConnection.(
     return suspendCancellableCoroutine { waiting ->
         // Off the cancelling thread, usually Main, where networking isn't allowed.
         waiting.invokeOnCancellation {
-            Dispatchers.IO.dispatch(EmptyCoroutineContext) { runCatching { connection.disconnect() } }
+            Dispatchers.IO.dispatch(EmptyCoroutineContext) { runCatching { connection.disconnect() }; Unit }
         }
         Dispatchers.IO.dispatch(EmptyCoroutineContext) {
             if (waiting.isActive) {
