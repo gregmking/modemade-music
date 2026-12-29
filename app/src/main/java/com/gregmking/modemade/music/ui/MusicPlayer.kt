@@ -55,17 +55,17 @@ internal fun MusicPlayerTop(library: MusicLibraryUiState, playback: PlaybackStat
     val external = playback.current?.isExternal == true
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (parity == null) 6.dp else 4.dp)) {
-        PlatformMusicIcon(UiSymbol.Down, stringResource(R.string.ui_music_close_player),onClick = nav::closePlayer)
+        MusicIconButton(UiSymbol.Down, stringResource(R.string.ui_music_close_player),onClick = nav::closePlayer)
         Spacer(Modifier.weight(1f))
         if (parity == null) {
             AppText(stringResource(R.string.ui_music_now_playing), role = TextRole.Caption, tone = TextTone.Secondary, maxLines = 1)
             Spacer(Modifier.weight(1f))
         } else {
-            PlatformMusicIcon(UiSymbol.Lyrics,stringResource(R.string.ui_parity_lyrics),selected = nav.lyricsOpen) {
+            MusicIconButton(UiSymbol.Lyrics,stringResource(R.string.ui_parity_lyrics),selected = nav.lyricsOpen) {
                 nav.lyricsOpen = !nav.lyricsOpen
             }
             Box {
-                PlatformMusicIcon(UiSymbol.Timer,stringResource(if (playback.sleepTimer.on) R.string.ui_parity_timer_active else R.string.ui_parity_sleep_timer)) {
+                MusicIconButton(UiSymbol.Timer,stringResource(if (playback.sleepTimer.on) R.string.ui_parity_timer_active else R.string.ui_parity_sleep_timer)) {
                     nav.timerOpen = true
                 }
                 if (playback.sleepTimer.on) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(8.dp)
@@ -73,9 +73,9 @@ internal fun MusicPlayerTop(library: MusicLibraryUiState, playback: PlaybackStat
             }
         }
         if (!external) {
-            PlatformMusicIcon(UiSymbol.Queue, stringResource(R.string.ui_music_queue), enabled = playback.queue.isNotEmpty()) { nav.queueOpen = true }
+            MusicIconButton(UiSymbol.Queue, stringResource(R.string.ui_music_queue), enabled = playback.queue.isNotEmpty()) { nav.queueOpen = true }
             if (parity != null && library.tracks.any { it.id == playback.current?.id })
-                PlatformMusicIcon(UiSymbol.More,stringResource(R.string.ui_parity_more_options)) { nav.playerMore = true }
+                MusicIconButton(UiSymbol.More,stringResource(R.string.ui_parity_more_options)) { nav.playerMore = true }
         }
     }
 }
@@ -111,7 +111,7 @@ internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: Playbac
                 }.wrapContentHeight() else Modifier
                 AppText(track.artist, modifier = artistClick, role = TextRole.Title, tone = TextTone.Secondary, maxLines = 2)
             }
-            if (libraryTrack != null) PlatformMusicIcon(if (liked) UiSymbol.LikeFilled else UiSymbol.Like,
+            if (libraryTrack != null) MusicIconButton(if (liked) UiSymbol.LikeFilled else UiSymbol.Like,
                 stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like), selected = liked) {
                 actions.setLiked(track.id, !liked)
             }
@@ -214,7 +214,9 @@ internal fun MusicQueuePanel(playback: PlaybackState, library: MusicLibraryUiSta
                         })
                 }
             }
-            AppButton(stringResource(R.string.ui_music_clear_queue), actions::clearUpNext, kind = ButtonKind.Text, enabled = playback.connected)
+            val messages = LocalUiMessages.current
+            val cleared = stringResource(R.string.ui_music_queue_cleared)
+            AppButton(stringResource(R.string.ui_music_clear_queue), { actions.clearUpNext(); messages?.show(cleared) }, kind = ButtonKind.Text, enabled = playback.connected)
         }
     }
 }
@@ -244,7 +246,7 @@ internal fun MusicTrackMenu(track: MusicTrackUi, liked: Boolean, playback: Playb
 @Composable
 internal fun MusicModalPanel(title: String, onDismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
     PlatformMusicPanel(title, onDismiss) {
-        MusicNoticeBar()
+        AppMessageBar(stringResource(R.string.ui_music_close))
         body()
     }
 }

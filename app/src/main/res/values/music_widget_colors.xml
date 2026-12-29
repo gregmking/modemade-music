@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every skin in modemade-ui has these, for light and dark. -->
+<resources>
+    <color name="music_widget_bg">@color/modemade_widget_bg</color>
+    <color name="music_widget_title">@color/modemade_widget_title</color>
+    <color name="music_widget_subtitle">@color/modemade_widget_subtitle</color>
+    <color name="music_widget_secondary_text">@color/modemade_widget_secondary_text</color>
+    <color name="music_widget_play_bg">@color/modemade_widget_play_bg</color>
+    <color name="music_widget_play_fg">@color/modemade_widget_play_fg</color>
+    <color name="music_widget_skip_bg">@color/modemade_widget_skip_bg</color>
+    <color name="music_widget_mode_on_bg">@color/modemade_widget_mode_on_bg</color>
+    <color name="music_widget_icon">@color/modemade_widget_icon</color>
+    <color name="music_widget_art_bg">@color/modemade_widget_art_bg</color>
+    <color name="music_widget_art_stroke">@color/modemade_widget_art_stroke</color>
+    <color name="music_widget_liked">@color/modemade_widget_accent</color>
+</resources>

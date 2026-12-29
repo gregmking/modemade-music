@@ -151,7 +151,7 @@ internal fun MusicParityQueuePanel(
                                     actions.moveQueue(row.displayIndex,target.displayIndex,entry.id,playback.queueRevision,
                                         playback.queue.getOrNull(target.canonicalIndex)?.id ?: -1L)
                                 }
-                                PlatformMusicIcon(UiSymbol.Close,stringResource(R.string.ui_parity_queue_remove),
+                                MusicIconButton(UiSymbol.Close,stringResource(R.string.ui_parity_queue_remove),
                                     enabled = actionEnabled && !isLifted) { actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) }
                             }
                         })
@@ -162,7 +162,9 @@ internal fun MusicParityQueuePanel(
             if (saveable.isNotEmpty()) AppButton(stringResource(R.string.ui_parity_queue_save),
                 { savedIds = saveable.toLongArray(); naming = true },
                 kind = ButtonKind.Text,enabled = !busy && !dragging)
-            if (rows.isNotEmpty()) AppButton(stringResource(R.string.ui_music_clear_queue),basic::clearUpNext,
+            val messages = LocalUiMessages.current
+            val cleared = stringResource(R.string.ui_music_queue_cleared)
+            if (rows.isNotEmpty()) AppButton(stringResource(R.string.ui_music_clear_queue),{ basic.clearUpNext(); messages?.show(cleared) },
                 kind = ButtonKind.Text,enabled = playback.connected && !busy && !dragging)
         }
     }

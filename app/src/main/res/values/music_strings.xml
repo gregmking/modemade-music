@@ -90,4 +90,5 @@
         <item quantity="one">%d artist</item>
         <item quantity="other">%d artists</item>
     </plurals>
+    <string name="ui_music_queue_cleared">Up next cleared</string>
 </resources>

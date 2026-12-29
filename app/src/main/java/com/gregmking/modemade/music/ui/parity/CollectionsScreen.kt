@@ -171,7 +171,7 @@ internal fun MusicPlaylistDetailScreen(
     var deleting by rememberSaveable(id) { mutableStateOf(false) }
     var picking by rememberSaveable(id) { mutableStateOf(false) }
     var busy by remember(id) { mutableStateOf(false) }
-    val notices = LocalMusicNotices.current
+    val notices = LocalUiMessages.current
     val locked = busy || detail.editing
     val listState = rememberLazyListState()
     val haptics = rememberUiHaptics()
@@ -223,11 +223,11 @@ internal fun MusicPlaylistDetailScreen(
         actions.removePlaylistTrack(id,position,snapshot) { songId ->
             if (songId != null && songId == entry.track.id) {
                 val expected = snapshot.toMutableList().apply { removeAt(position) }
-                notices?.show(MusicNotice(resources.getString(R.string.ui_parity_removed_playlist),undo = {
+                notices?.show(UiMessage(resources.getString(R.string.ui_parity_removed_playlist),LabeledAction(resources.getString(R.string.ui_parity_undo),{
                     actions.undoRemove(id,position,songId,expected) { ok ->
                         if (!ok) onMessage(resources.getString(R.string.ui_parity_operation_failed))
                     }
-                }))
+                })))
             }
             else { busy = false; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
         }
@@ -285,7 +285,7 @@ internal fun MusicPlaylistDetailScreen(
                                     contentAlignment = Alignment.Center) { MusicDragGlyph() }
                                 MusicMoveButton(up = true, enabled = !locked && !dragging && index > 0) { move(index,index-1) }
                                 MusicMoveButton(up = false, enabled = !locked && !dragging && index < rows.lastIndex) { move(index,index+1) }
-                                PlatformMusicIcon(UiSymbol.Close,stringResource(R.string.ui_parity_remove_from_playlist),enabled = !locked && !dragging) { remove(index) }
+                                MusicIconButton(UiSymbol.Close,stringResource(R.string.ui_parity_remove_from_playlist),enabled = !locked && !dragging) { remove(index) }
                             }
                         }, ready = !lifted && !dragging && !locked)
                 }
