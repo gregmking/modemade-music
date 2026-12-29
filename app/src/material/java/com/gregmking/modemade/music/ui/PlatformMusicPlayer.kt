@@ -50,6 +50,7 @@ import com.gregmking.modemade.design.material.MaterialPlayerStage
 import com.gregmking.modemade.design.material.MaterialTool
 import com.gregmking.modemade.design.material.MaterialToolbar
 import com.gregmking.modemade.design.material.PlayerCorner
+import com.gregmking.modemade.design.material.onQuietContainer
 import com.gregmking.modemade.design.material.playerPage
 import com.gregmking.modemade.design.material.quietContainer
 import com.gregmking.modemade.music.ui.parity.LyricPlace
@@ -63,7 +64,7 @@ internal fun PlatformMusicBackdrop(@Suppress("UNUSED_PARAMETER") parts: MusicPla
     val strong = quietContainer
     val page by animateColorAsState(if (lyrics) strong else playerPage, tween(300), label = "player-page")
     Box(Modifier.fillMaxSize().background(page)) {
-        CompositionLocalProvider(LocalContentColor provides if (lyrics && strong == scheme.primaryContainer) scheme.onPrimaryContainer else scheme.onSurface) { content() }
+        CompositionLocalProvider(LocalContentColor provides if (lyrics) onQuietContainer else scheme.onSurface) { content() }
     }
 }
 
@@ -106,8 +107,8 @@ internal fun PlatformMusicLyrics(parts: MusicPlayerParts) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             parts.Close()
             Column(Modifier.weight(1f)) {
-                AppStyledText(parts.track.title, MaterialTheme.typography.titleMedium, Modifier.semantics { heading() }, scheme.onPrimaryContainer, maxLines = 1)
-                AppStyledText(parts.artistLine(), MaterialTheme.typography.bodyMedium, color = scheme.onPrimaryContainer.copy(alpha = 0.8f), maxLines = 1)
+                AppStyledText(parts.track.title, MaterialTheme.typography.titleMedium, Modifier.semantics { heading() }, onQuietContainer, maxLines = 1)
+                AppStyledText(parts.artistLine(), MaterialTheme.typography.bodyMedium, color = onQuietContainer.copy(alpha = 0.8f), maxLines = 1)
             }
         }
         parts.Lyrics(Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp, end = 8.dp)
@@ -132,5 +133,5 @@ internal fun PlatformLyricLine(text: String, time: String, place: LyricPlace, mo
     val now = place == LyricPlace.Current
     val alpha by animateFloatAsState(if (now) 1f else 0.74f, tween(240), label = "lyric-ink")
     AppStyledText(text, MaterialTheme.typography.headlineMedium.copy(lineHeight = 36.sp, fontWeight = if (now) FontWeight.Bold else FontWeight.Medium),
-        modifier.padding(horizontal = 12.dp, vertical = 10.dp), MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = alpha))
+        modifier.padding(horizontal = 12.dp, vertical = 10.dp), onQuietContainer.copy(alpha = alpha))
 }
