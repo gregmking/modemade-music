@@ -6,13 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTextInput
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
@@ -21,7 +20,7 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.ui.parity.MusicParityActions
-import com.gregmking.modemade.music.ui.parity.MusicParityQueuePanel
+import com.gregmking.modemade.music.ui.parity.MusicQueuePanel
 import com.gregmking.modemade.music.ui.parity.savableQueueIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -66,7 +65,7 @@ class QueuePanelTest {
         var closed = false
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
-                if (!closed) MusicParityQueuePanel(state, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) { closed = true }
+                if (!closed) MusicQueuePanel(state, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) { closed = true }
             }
         }
         rule.onNodeWithText("Save as playlist").performClick()
@@ -81,15 +80,17 @@ class QueuePanelTest {
         }
     }
 
-    @Test fun moveButtonsKeepTheirLabelsAndEnds() {
+    @Test fun theHandleMovesARowForTalkBackWhereItCanGo() {
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
-                MusicParityQueuePanel(playback, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
+                MusicQueuePanel(playback, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
             }
         }
         // Song 1 again, then song 2, come after the current one.
-        rule.onAllNodesWithContentDescription("Move earlier")[0].assertIsNotEnabled()
-        rule.onAllNodesWithContentDescription("Move later")[0].assertIsEnabled().performClick()
+        val ways = rule.onAllNodesWithContentDescription("Reorder").fetchSemanticsNodes().map { it.config[SemanticsActions.CustomActions] }
+        assertEquals("Move down", ways.first().single().label)
+        assertEquals("Move up", ways.last().single().label)
+        rule.runOnIdle { ways.first().single().action() }
         rule.runOnIdle { assertEquals(listOf<Any?>(2, 3, 1L), calls.single { it.first == "moveQueue" }.second.take(3)) }
     }
 
@@ -110,15 +111,13 @@ class QueuePanelTest {
     }
 
     @Test fun movingTheTopSongLaterHoldsTheListsPlace() = holdsPlace {
-        MusicParityQueuePanel(it, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
+        MusicQueuePanel(it, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
     }
-
-    @Test fun theBasicQueueHoldsItsPlaceToo() = holdsPlace { MusicQueuePanel(it, MusicLibraryUiState(), recording<MusicActions>()) {} }
 
     @Test fun draggingTheHandleMovesTheSong() {
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
-                MusicParityQueuePanel(long, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
+                MusicQueuePanel(long, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
             }
         }
         rule.dragFirstHandleDown(rows = 1.2f)

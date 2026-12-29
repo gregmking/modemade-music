@@ -38,7 +38,7 @@ internal fun MusicSongToolsPanel(
     val scope = rememberCoroutineScope()
     var screen by rememberSaveable(track.id) { mutableStateOf("menu") }
     var busy by remember { mutableStateOf(false) }
-    val requestDelete = LocalMusicParity.current?.requestDelete
+    val requestDelete = LocalMusicParity.current.requestDelete
     if (screen == "info") {
         val metadata by produceState<Pair<Boolean,MusicTrackMetadata?>>(false to null,track.id) {
             value = true to actions.metadata(track.id)
@@ -52,34 +52,7 @@ internal fun MusicSongToolsPanel(
         return
     }
     if (screen == "playlists") {
-        MusicModalPanel(stringResource(R.string.ui_parity_add_to_playlist),{ screen = "menu" }) {
-            val lists = state.collections.playlists.filter { it.smart == null }
-            LazyColumn(Modifier.weight(1f,fill = false)) {
-                item("new") {
-                    AppListRow(stringResource(R.string.ui_parity_new_playlist),leading = { AppSymbol(UiSymbol.Add) },
-                        onClick = { screen = "new" })
-                }
-                itemsIndexed(lists,key = { _, list -> list.id }) { i,list ->
-                    AppListRow(list.name,groupPosition = GroupPosition(i,lists.size),onClick = {
-                        actions.addPlaylistTracks(list.id,listOf(track.id)) { count ->
-                            onMessage(if (count == null) resources.getString(R.string.ui_parity_operation_failed)
-                                else if (count == 0) resources.getString(R.string.ui_parity_already_in,list.name)
-                                else resources.getQuantityString(R.plurals.ui_parity_added_tracks,count,count))
-                        }
-                        onDismiss()
-                    })
-                }
-            }
-        }
-        return
-    }
-    if (screen == "new") {
-        MusicNameDialog(stringResource(R.string.ui_parity_new_playlist),"",stringResource(R.string.ui_parity_create),{ screen = "menu" }) { name ->
-            actions.createPlaylist(name,listOf(track.id)) { id ->
-                onMessage(resources.getString(if (id == null) R.string.ui_parity_operation_failed else R.string.ui_parity_playlist_created))
-            }
-            onDismiss()
-        }
+        MusicPlaylistPicker(listOf(track.id),state,actions,{ screen = "menu" },onDismiss,onMessage)
         return
     }
     val liked = track.id in library.likedIds
@@ -130,7 +103,7 @@ internal fun MusicSongToolsPanel(
                 if (request == null) {
                     busy = false; onMessage(resources.getString(R.string.ui_parity_delete_failed))
                 } else {
-                    val launched = requestDelete?.invoke(track.id,request)==true
+                    val launched = requestDelete(track.id,request)
                     busy = false
                     if(launched) onDismiss() else onMessage(resources.getString(R.string.ui_parity_delete_failed))
                 }

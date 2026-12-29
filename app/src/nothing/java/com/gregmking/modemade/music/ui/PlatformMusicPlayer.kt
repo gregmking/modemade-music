@@ -141,7 +141,6 @@ private fun Fact(label: String, line: androidx.compose.ui.graphics.Color, value:
 @Composable
 internal fun PlatformMusicLyrics(parts: MusicPlayerParts) {
     val type = Modemade.tokens.typography
-    val colors = Modemade.tokens.colors
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top = 8.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             parts.Close()

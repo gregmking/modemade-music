@@ -7,20 +7,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import com.gregmking.modemade.music.presentation.MusicStatisticsUiState
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
-import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.lyrics.LyricsPresentation
 import com.gregmking.modemade.music.lyrics.LyricsRequest
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.ui.MusicActions
-import com.gregmking.modemade.music.ui.MusicIconButton
 
 /** Only app-owned state and callbacks cross the two feature renderers, never an engine or repository. */
 internal data class MusicParityHost(
@@ -37,7 +29,7 @@ internal data class MusicParityHost(
     val statsFlow: StateFlow<MusicStatisticsUiState>? = null,
     val requestDelete: (Long,android.app.PendingIntent)->Boolean = { _,_ -> false },
 )
-internal val LocalMusicParity = compositionLocalOf<MusicParityHost?> { null }
+internal val LocalMusicParity = compositionLocalOf<MusicParityHost> { error("No MusicParityHost") }
 
 /** Heavy listening aggregates subscribe only in the actual Statistics/Recap destination. */
 @Composable
@@ -63,7 +55,7 @@ internal class ConfirmingParityActions(private val actions: MusicParityActions, 
 
 @Composable
 internal fun MusicLyricsStage(playback: PlaybackState, position: ()->Long, actions: MusicActions, modifier: Modifier) {
-    val parity = LocalMusicParity.current ?: return
+    val parity = LocalMusicParity.current
     MusicLyricsContent(parity.actions.currentLyricsRequest(),parity.lyrics,position,playback.durationMs,
         canSeek = playback.connected,seek = actions::seekTo,allowOnline = parity.allowLyrics,retry = parity.retryLyrics,
         modifier = modifier,onlineSettingEnabled=parity.state.settings.lyricsOnline)

@@ -1,9 +1,5 @@
 <resources>
-    <string name="music_media_like">Like</string>
-    <string name="music_media_unlike">Unlike</string>
     <string name="music_media_shuffle_on">Turn shuffle on</string>
     <string name="music_media_shuffle_off">Turn shuffle off</string>
-    <string name="music_media_repeat_all">Repeat all</string>
-    <string name="music_media_repeat_one">Repeat one</string>
     <string name="music_media_repeat_off">Turn repeat off</string>
 </resources>

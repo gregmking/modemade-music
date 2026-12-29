@@ -15,4 +15,6 @@ internal fun selectedSkinNotices(context: Context): String = listOf(
     MaterialNotices.materialKolorLicense(context),
     context.resources.openRawResource(R.raw.license_music_reorderable_apache_2_0)
         .bufferedReader(Charsets.UTF_8).use { it.readText() },
+    context.resources.openRawResource(R.raw.license_music_media3_apache_2_0)
+        .bufferedReader(Charsets.UTF_8).use { it.readText() },
 ).joinToString("\n\n")

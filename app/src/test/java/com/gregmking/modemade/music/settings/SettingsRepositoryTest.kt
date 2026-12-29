@@ -46,7 +46,7 @@ class SettingsRepositoryTest {
 
         assertTrue(repo.onboarded.first())
         assertEquals(1234L, repo.lastSyncedAt.first())
-        assertEquals(42L, repo.lastSession.first()?.songId)
+        assertEquals(42L, device.data.first()[longPreferencesKey("last_song")])
         assertEquals(ThemeMode.Dark, repo.themeMode.first())
         // The backed-up store keeps only the user's choices.
         val left: Set<Preferences.Key<*>> = settings.data.first().asMap().keys
@@ -65,7 +65,6 @@ class SettingsRepositoryTest {
         val repo = SettingsRepository(settings, device)
 
         assertEquals(false, repo.onboarded.first())
-        assertNull(repo.lastSession.first())
         assertEquals(ThemeMode.Light, repo.themeMode.first())
     }
 
@@ -74,19 +73,15 @@ class SettingsRepositoryTest {
         val settings = PreferenceDataStoreFactory.create(scope = scope) { file("settings-bounds") }
         val device = PreferenceDataStoreFactory.create(scope = scope) { file("device-bounds") }
         settings.edit {
-            it[intPreferencesKey("repeat_mode")] = 99
             it[intPreferencesKey("crossfade_seconds")] = 99
         }
         val repo = SettingsRepository(settings, device)
 
-        assertEquals(0, repo.repeatMode.first())
         assertEquals(MAX_CROSSFADE_SECONDS, repo.crossfadeSeconds.first())
 
         settings.edit {
-            it[intPreferencesKey("repeat_mode")] = -1
             it[intPreferencesKey("crossfade_seconds")] = -5
         }
-        assertEquals(0, repo.repeatMode.first())
         assertEquals(0, repo.crossfadeSeconds.first())
     }
 

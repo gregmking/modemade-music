@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="music_car_artists">Artists</string>
-    <string name="music_car_albums">Albums</string>
-    <string name="music_car_songs">Songs</string>
-    <string name="music_car_playlists">Playlists</string>
-    <string name="music_car_shuffle_all">Shuffle all</string>
-    <string name="music_car_liked_songs">Liked songs</string>
-    <string name="music_car_recently_added">Recently added</string>
-    <string name="music_car_recently_played">Recently played</string>
-    <string name="music_car_no_match">No matching music in your library.</string>
+    <string name="music_car_no_match">Couldn’t find that in your library</string>
     <plurals name="music_car_album_count">
         <item quantity="one">%s album</item><item quantity="other">%s albums</item>
     </plurals>

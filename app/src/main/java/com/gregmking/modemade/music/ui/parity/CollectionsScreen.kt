@@ -13,34 +13,22 @@ import androidx.compose.foundation.text.KeyboardOptions
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -95,7 +83,7 @@ internal fun MusicCollectionsScreen(
                 SmartList.RecentlyPlayed -> UiSymbol.History
                 null -> UiSymbol.Playlists
             }
-            AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_track_count, list.trackCount, list.trackCount),
+            AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_song_count, list.trackCount, list.trackCount),
                 artwork = { MusicArtwork(list.artworkPath, Modifier.fillMaxSize(), symbol) },
                 groupPosition = GroupPosition(index, smart.size), onClick = { openPlaylist(list.id) })
             MusicRowGap(index, smart.size)
@@ -134,7 +122,7 @@ internal fun MusicCollectionsScreen(
             AppText(stringResource(R.string.ui_parity_no_playlists), Modifier.padding(8.dp), TextRole.Body, TextTone.Secondary)
         }
         itemsIndexed(own, key = { _, list -> "playlist-${list.id}" }) { i, list ->
-            AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_track_count,list.trackCount,list.trackCount),
+            AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_song_count,list.trackCount,list.trackCount),
                 artwork = { MusicArtwork(list.artworkPath,Modifier.fillMaxSize(),UiSymbol.Playlists,list.name) },
                 groupPosition = GroupPosition(i,own.size), onClick = { openPlaylist(list.id) })
             MusicRowGap(i,own.size)
@@ -173,6 +161,7 @@ internal fun MusicPlaylistDetailScreen(
     val latestLoaded by rememberUpdatedState(loaded)
     var naming by rememberSaveable(id) { mutableStateOf(false) }
     var deleting by rememberSaveable(id) { mutableStateOf(false) }
+    var menu by rememberSaveable(id) { mutableStateOf(false) }
     var picking by rememberSaveable(id) { mutableStateOf(false) }
     var busy by remember(id) { mutableStateOf(false) }
     val notices = LocalUiMessages.current
@@ -243,21 +232,10 @@ internal fun MusicPlaylistDetailScreen(
                 LabeledAction(stringResource(R.string.ui_music_shuffle), { actions.playPlaylist(id,true) }, playback.connected && rows.isNotEmpty(), { AppSymbol(UiSymbol.Shuffle) }))
         }
         item("buttons") {
-            FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (detail.editable) {
-                    AppButton(stringResource(R.string.ui_parity_add_songs), { picking = true }, enabled = !locked)
-                    AppButton(stringResource(R.string.ui_parity_rename), { naming = true }, kind = ButtonKind.Secondary, enabled = !locked)
-                    AppButton(stringResource(R.string.ui_parity_delete_playlist), { deleting = true }, kind = ButtonKind.Text, enabled = !locked)
-                }
-                if (rows.isNotEmpty()) {
-                    AppButton(stringResource(R.string.ui_parity_export_playlist), {
-                        try { exportFile.launch(safePlaylistFileName(detail.name) + ".m3u8") }
-                        catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_export_failed)) }
-                    }, enabled = !state.playlistFileBusy, kind = ButtonKind.Text)
-                    if (canEnqueueCollection(playback)) {
-                        AppButton(stringResource(R.string.ui_music_queue_add), { actions.enqueuePlaylist(id) }, kind = ButtonKind.Text)
-                    }
-                }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                if (detail.editable) AppButton(stringResource(R.string.ui_parity_add_songs), { picking = true }, kind = ButtonKind.Secondary, enabled = !locked)
+                Spacer(Modifier.weight(1f))
+                if (detail.editable || rows.isNotEmpty()) MusicIconButton(UiSymbol.More, stringResource(R.string.ui_parity_more_options)) { menu = true }
             }
         }
         if (rows.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_empty_playlist)) }
@@ -272,29 +250,35 @@ internal fun MusicPlaylistDetailScreen(
                 ReorderableItem(reorder,key = entry.position) { lifted ->
                     CollectionTrackRow(row, library, playback, basic, index, rows.size,
                         { if (!dragging && !locked) play() }, { if (!dragging && !locked) onMoreTrack(row,play) },
-                        interactionKey = entry.position to row.id, modifier=Modifier.testTag("playlist-slot-${entry.position}"), edit = {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Box(Modifier.size(48.dp)
-                                    .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
-                                    .draggableHandle(enabled = !locked,
-                                        onDragStarted = { dragBase = latestLoaded; dragSlots = latestSlots; dragging = true; haptics(UiHaptic.Select) },
-                                        onDragStopped = {
-                                            dragging = false
-                                            val snapshot = dragSlots
-                                            if (snapshot != null && dragBase == latestLoaded && snapshot == latestSlots) saveOrder(snapshot)
-                                            else { rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
-                                            dragBase = null; dragSlots = null; haptics(UiHaptic.Confirm)
-                                        }),
-                                    contentAlignment = Alignment.Center) { MusicDragGlyph() }
-                                MusicMoveButton(up = true, enabled = !locked && !dragging && index > 0) { move(index,index-1) }
-                                MusicMoveButton(up = false, enabled = !locked && !dragging && index < rows.lastIndex) { move(index,index+1) }
-                                MusicIconButton(UiSymbol.Close,stringResource(R.string.ui_parity_remove_from_playlist),enabled = !locked && !dragging) { remove(index) }
-                            }
+                        interactionKey = entry.position to row.id, modifier=Modifier.testTag("playlist-slot-${entry.position}"),
+                        remove = { remove(index) }, handle = {
+                            val still = !locked && !dragging
+                            MusicDragHandle(Modifier.draggableHandle(enabled = !locked,
+                                onDragStarted = { dragBase = latestLoaded; dragSlots = latestSlots; dragging = true; haptics(UiHaptic.Select) },
+                                onDragStopped = {
+                                    dragging = false
+                                    val snapshot = dragSlots
+                                    if (snapshot != null && dragBase == latestLoaded && snapshot == latestSlots) saveOrder(snapshot)
+                                    else { rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
+                                    dragBase = null; dragSlots = null; haptics(UiHaptic.Confirm)
+                                }),
+                                { move(index,index-1) }.takeIf { still && index > 0 }, { move(index,index+1) }.takeIf { still && index < rows.lastIndex })
                         }, ready = !lifted && !dragging && !locked)
                 }
             } else CollectionTrackRow(row,library,playback,basic,index,rows.size,play,{ onMoreTrack(row,play) },entry.position to row.id,enableSwipes=id<0)
             MusicRowGap(index,rows.size)
         }
+    }
+    if (menu) MusicModalPanel(detail.name, { menu = false }) {
+        fun pick(action: () -> Unit): () -> Unit = { menu = false; action() }
+        if (rows.isNotEmpty() && canEnqueueCollection(playback)) AppListRow(stringResource(R.string.ui_music_queue_add), leading = { AppSymbol(UiSymbol.Queue) },
+            onClick = pick { actions.enqueuePlaylist(id) })
+        if (detail.editable) AppListRow(stringResource(R.string.ui_parity_rename), leading = { AppSymbol(UiSymbol.Edit) }, enabled = !locked, onClick = pick { naming = true })
+        if (rows.isNotEmpty()) AppListRow(stringResource(R.string.ui_parity_export_playlist), leading = { AppSymbol(UiSymbol.Share) }, enabled = !state.playlistFileBusy, onClick = pick {
+            try { exportFile.launch(safePlaylistFileName(detail.name) + ".m3u8") }
+            catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_export_failed)) }
+        })
+        if (detail.editable) AppListRow(stringResource(R.string.ui_parity_delete_playlist), leading = { AppSymbol(UiSymbol.Delete) }, enabled = !locked, onClick = pick { deleting = true })
     }
     if (naming) MusicNameDialog(stringResource(R.string.ui_parity_rename),detail.name,stringResource(R.string.ui_parity_save),{ naming = false }) {
         naming = false
@@ -324,7 +308,7 @@ internal fun MusicGenresScreen(state: MusicCollectionsUiState, openGenre: (Long)
         if (state.loading) item("loading") { AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_loading)) }
         else if (state.genres.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_empty_genres)) }
         itemsIndexed(state.genres,key = { _, genre -> genre.id }) { i, genre ->
-            AppListRow(genre.name,subtitle = pluralStringResource(R.plurals.ui_music_track_count,genre.trackCount,genre.trackCount),
+            AppListRow(genre.name,subtitle = pluralStringResource(R.plurals.ui_music_song_count,genre.trackCount,genre.trackCount),
                 artwork = { MusicArtwork(genre.artworkPath,Modifier.fillMaxSize(),UiSymbol.Equalizer,genre.name) },
                 groupPosition = GroupPosition(i,state.genres.size), onClick = { openGenre(genre.id) })
             MusicRowGap(i,state.genres.size)
@@ -352,7 +336,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
     MusicSwipeList(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") {
             PlatformMusicHeading(folder.name.ifBlank { stringResource(R.string.ui_parity_folders_browse) },
-                pluralStringResource(R.plurals.ui_music_track_count,count,count))
+                pluralStringResource(R.plurals.ui_music_song_count,count,count))
             AppText(folder.path, role = TextRole.Caption, tone = TextTone.Secondary)
             AppActionPair(
                 LabeledAction(stringResource(R.string.ui_music_play),{ actions.playFolder(path) },playback.connected && count>0,{ AppSymbol(UiSymbol.Play) }),
@@ -364,7 +348,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
         if (folder.folders.isNotEmpty()) {
             item("folders-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_folders_browse)) }
             itemsIndexed(folder.folders,key = { _, entry -> "folder-${entry.path}" }) { i, entry ->
-                AppListRow(entry.name,subtitle = pluralStringResource(R.plurals.ui_music_track_count,entry.trackCount,entry.trackCount),
+                AppListRow(entry.name,subtitle = pluralStringResource(R.plurals.ui_music_song_count,entry.trackCount,entry.trackCount),
                     artwork = { MusicArtwork(entry.artworkPath,Modifier.fillMaxSize(),UiSymbol.Folder) },
                     groupPosition = GroupPosition(i,folder.folders.size),onClick = { openFolder(entry.path) })
                 MusicRowGap(i,folder.folders.size)
@@ -408,36 +392,21 @@ private fun LazyListScope.collectionRows(tracks: List<MusicTrackUi>, library: Mu
  */
 @Composable
 internal fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiState, playback: PlaybackState, basic: MusicActions,
-    index: Int,count: Int, play: ()->Unit, more: ()->Unit, interactionKey: Any, edit: UiSlot? = null, enableSwipes: Boolean = true, ready: Boolean = true, modifier:Modifier=Modifier) {
+    index: Int,count: Int, play: ()->Unit, more: ()->Unit, interactionKey: Any, handle: UiSlot? = null, remove: (() -> Unit)? = null, enableSwipes: Boolean = true, ready: Boolean = true, modifier:Modifier=Modifier) {
     val current = playback.current?.id == track.id
     val liked = track.id in library.likedIds
-    val currentState = if (current) stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused) else null
     AppListRow(track.title, modifier=modifier, subtitle = stringResource(R.string.ui_music_two_parts,track.artist,track.album),
         artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize(),title=track.album) }, artworkSize = 48.dp,
-        trailingText = mediaTime(track.durationMs), groupPosition = GroupPosition(index,count),
-        current = current, playing = current && playback.playing, liked = liked, stateDescription = currentState,
+        trailingText = track.lengthLabel(), groupPosition = GroupPosition(index,count),
+        current = current, playing = current && playback.playing, liked = liked, stateDescription = songState(track,library,playback),
         onClick = if (playback.connected && enableSwipes) ({ if (ready) play() }) else null, onLongClick = if (enableSwipes) ({ if (ready) more() }) else null, interactionKey = interactionKey,
         swipeStart = if (enableSwipes) LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
             { if (ready) basic.setLiked(track.id,!liked) },icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }) else null,
-        swipeEnd = if (enableSwipes && canEnqueueCollection(playback)) LabeledAction(stringResource(R.string.ui_music_queue_add),
+        swipeEnd = if (remove != null) LabeledAction(stringResource(R.string.ui_parity_remove_from_playlist), { if (ready) remove() },
+            icon = { AppSymbol(UiSymbol.QueueRemove) }, removes = true)
+            else if (enableSwipes && canEnqueueCollection(playback)) LabeledAction(stringResource(R.string.ui_music_queue_add),
             { if (ready) basic.enqueue(track.id,false) },icon = { AppSymbol(UiSymbol.Queue) }) else null,
-        supportingContent = edit)
-}
-
-/** Foundation text input uses the current skin's typography and colors. */
-@Composable
-private fun CollectionTextField(value: String, update: (String)->Unit, label: String) {
-    val tokens = Modemade.tokens
-    BasicTextField(value,update, singleLine = true,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-            .background(tokens.colors.raised).semantics { contentDescription = label }.padding(horizontal = 12.dp,vertical = 12.dp),
-        textStyle = tokens.typography.body.copy(color = tokens.colors.onSurface),
-        cursorBrush = SolidColor(tokens.colors.accent), decorationBox = { field ->
-            Box(contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) AppText(label,role = TextRole.Body,tone = TextTone.Secondary,maxLines = 1)
-                field()
-            }
-        })
+        trailing = handle)
 }
 
 private const val MAX_NAME = 200
@@ -467,7 +436,8 @@ internal fun MusicNameDialog(title: String, initial: String, confirm: String, cl
 
 @Composable
 internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, close: ()->Unit, add: (List<Long>)->Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+    val field = rememberTextFieldState()
+    val query = field.text.toString().take(300)
     val selected = rememberSaveable(saver = listSaver(
         save = { it.toList() }, restore = { it.toMutableStateList() },
     )) { mutableStateListOf<Long>() }
@@ -482,7 +452,8 @@ internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, c
         }
     }
     MusicModalPanel(stringResource(R.string.ui_parity_add_songs),close) {
-        CollectionTextField(query,{ query = it.take(300) },stringResource(R.string.ui_music_search_hint))
+        AppTextField(field,stringResource(R.string.ui_music_search_hint),placeholder = stringResource(R.string.ui_music_search_hint),showLabel = false,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search))
         val rows = matched?.takeIf { it.first == query }?.second
         if (rows == null) AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_search_loading))
         else if (rows.isEmpty()) AppStatus(StatusKind.Empty,stringResource(if (query.isBlank()) R.string.ui_parity_all_songs_added else R.string.ui_music_no_results))
@@ -507,17 +478,6 @@ private fun safePlaylistFileName(name: String): String =
         .joinToString("").take(100).ifBlank { "playlist" }
 
 /** Original neutral handle; the current skin supplies the ink rather than OEM assets. */
-@Composable
-internal fun MusicDragGlyph() {
-    val ink = Modemade.tokens.colors.secondaryText
-    Canvas(Modifier.size(22.dp)) {
-        val stroke = 2.dp.toPx()
-        listOf(.32f,.50f,.68f).forEach { y ->
-            drawLine(ink,Offset(size.width*.18f,size.height*y),Offset(size.width*.82f,size.height*y),stroke,cap = StrokeCap.Round)
-        }
-    }
-}
-
 internal fun canEnqueueCollection(playback:PlaybackState):Boolean = playback.connected && !playback.externalPlaying
 internal fun canPlayStoredPlaylistSlot(detail:MusicPlaylistDetailUiState,entry:MusicPlaylistEntryUi):Boolean =
     detail.id>0 && detail.editable && detail.slotIds.getOrNull(entry.position)==entry.track.id

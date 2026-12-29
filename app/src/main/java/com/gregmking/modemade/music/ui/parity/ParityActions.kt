@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
 import com.gregmking.modemade.music.library.BackupActivity
-import com.gregmking.modemade.music.library.BackupOutcome
 import com.gregmking.modemade.music.library.ImportResult
 import com.gregmking.modemade.music.library.StatsPeriod
 import com.gregmking.modemade.music.lyrics.LyricsRequest
@@ -66,13 +65,11 @@ internal interface MusicParityActions {
     fun setSleepTimer(minutes: Int)
     fun backUp(uri: Uri): Boolean
     fun restore(uri: Uri): Boolean
-    val backupOutcomes: Flow<BackupOutcome>
     fun currentLyricsRequest(): LyricsRequest?
     fun artistLikedTracks(id: Long): Flow<List<MusicTrackUi>>
     suspend fun metadata(id: Long): MusicTrackMetadata?
     suspend fun shareTrack(id: Long): Intent?
     suspend fun deleteTrackRequest(id: Long): PendingIntent?
-    fun onTrackDeleted(id: Long)
 }
 
 internal class ViewModelParityActions(private val model: MusicViewModel) : MusicParityActions {
@@ -117,11 +114,9 @@ internal class ViewModelParityActions(private val model: MusicViewModel) : Music
     override fun setSleepTimer(minutes: Int) { model.setSleepTimer(minutes) }
     override fun backUp(uri: Uri) = model.backUp(uri)
     override fun restore(uri: Uri) = model.restore(uri)
-    override val backupOutcomes = model.backupOutcomes
     override fun currentLyricsRequest() = model.currentLyricsRequest()
     override fun artistLikedTracks(id: Long) = model.artistLikedTracks(id)
     override suspend fun metadata(id: Long) = model.trackMetadata(id)
     override suspend fun shareTrack(id: Long) = model.shareTrack(id)
     override suspend fun deleteTrackRequest(id: Long) = model.deleteTrackRequest(id)
-    override fun onTrackDeleted(id: Long) = model.onTrackDeleted(id)
 }

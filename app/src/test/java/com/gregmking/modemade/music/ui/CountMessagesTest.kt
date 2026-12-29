@@ -24,9 +24,9 @@ class CountMessagesTest {
         assertEquals("Backed up 1 like, 2 playlists and 0 listens",backupCountMessage(resources,R.string.ui_parity_backup_done,1,2,0))
         assertEquals("Restored 0 likes, 1 playlist and 1 listen",backupCountMessage(resources,R.string.ui_parity_restore_done,0,1,1))
     }
-    @Test fun importUsesTotalTracksForQuantity() {
-        assertEquals("Imported 1 of 1 track from List",resources.getQuantityString(R.plurals.ui_parity_imported,1,1,1,"List"))
-        assertEquals("Imported 1 of 2 tracks from List",resources.getQuantityString(R.plurals.ui_parity_imported,2,1,2,"List"))
-        assertEquals("Imported 0 of 0 tracks from List",resources.getQuantityString(R.plurals.ui_parity_imported,0,0,0,"List"))
+    @Test fun importUsesTotalSongsForQuantity() {
+        assertEquals("Imported 1 of 1 song from List",resources.getQuantityString(R.plurals.ui_parity_imported,1,1,1,"List"))
+        assertEquals("Imported 1 of 2 songs from List",resources.getQuantityString(R.plurals.ui_parity_imported,2,1,2,"List"))
+        assertEquals("Imported 0 of 0 songs from List",resources.getQuantityString(R.plurals.ui_parity_imported,0,0,0,"List"))
     }
 }

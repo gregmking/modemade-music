@@ -78,7 +78,6 @@ object BackupFile {
     private const val MAX_BYTES = 64L * 1024 * 1024
     private const val MAX_ENTRIES = 250_000
     const val VERSION = 2
-    const val MIME = "application/json"
 
     fun write(out: OutputStream, b: BackupContents) {
         writeBounded(out, b, MAX_BYTES, MAX_ENTRIES)

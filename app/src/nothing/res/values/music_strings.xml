@@ -3,4 +3,9 @@
 <resources>
     <string name="ui_music_empty_title">No music on this phone.</string>
     <string name="ui_music_empty_detail_library"></string>
+    <!-- An album's own page counts tracks, like the back of a sleeve. -->
+    <plurals name="ui_music_track_count">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
 </resources>

@@ -167,7 +167,7 @@ class MusicWidget : AppWidgetProvider() {
                     val views = buildViews(context, safe)
                     for (id in ids) manager.updateAppWidget(id, views)
                 }
-                updatePreview(context, emptyState())
+                updatePreview(context)
             } catch (e: Exception) {
                 Log.w(TAG, "Widget update failed", e)
             }
@@ -203,7 +203,7 @@ class MusicWidget : AppWidgetProvider() {
             val appContext = context.applicationContext
             widgetScope.launch {
                 try {
-                    updatePreview(appContext, emptyState())
+                    updatePreview(appContext)
                 } catch (e: Exception) {
                     Log.w(TAG, "Widget preview failed", e)
                 }
@@ -211,18 +211,17 @@ class MusicWidget : AppWidgetProvider() {
         }
 
         /**
-         * Android 15+ shows a generated preview in the widget picker: the real widget, here with the
-         * song last played (or its "nothing playing" look), instead of a static layout. At most every
-         * [PREVIEW_EVERY_MS], since Android limits how often it may be set.
+         * Android 15+ shows a generated preview in the widget picker: the real widget with nothing
+         * playing, instead of a static layout. At most every [PREVIEW_EVERY_MS], since Android limits
+         * how often it may be set.
          */
-        private fun updatePreview(context: Context, state: WidgetState) {
+        private fun updatePreview(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val now = System.currentTimeMillis()
             if (now - prefs.getLong(KEY_PREVIEW_AT, 0L) in 0 until PREVIEW_EVERY_MS) return
-            val look = state.artPath?.let { WidgetLooks.load(context, it) }
             // The picker shows the widget at the size it starts at.
-            val views = bindLayout(context, WidgetTier.Strip, state.copy(playing = false), look)
+            val views = bindLayout(context, WidgetTier.Strip, emptyState(), look = null)
             val set = AppWidgetManager.getInstance(context).setWidgetPreview(
                 ComponentName(context, MusicWidget::class.java),
                 AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
@@ -382,7 +381,7 @@ class MusicWidget : AppWidgetProvider() {
             setImageViewResource(R.id.music_widget_play_pause,
                 if (state.playing) R.drawable.music_widget_ic_pause_fill else R.drawable.music_widget_ic_play_arrow_fill)
             setContentDescription(R.id.music_widget_play_pause,
-                context.getString(if (state.playing) R.string.music_widget_pause else R.string.music_widget_play))
+                context.getString(if (state.playing) R.string.ui_music_pause else R.string.ui_music_play))
             setOnClickPendingIntent(R.id.music_widget_play_pause, if (hasSong) broadcastIntent(context, ACTION_PLAY_PAUSE, 1) else open)
             setBoolean(R.id.music_widget_next, "setEnabled", state.canNext)
             setOnClickPendingIntent(R.id.music_widget_next, broadcastIntent(context, ACTION_NEXT, 2))
@@ -391,20 +390,20 @@ class MusicWidget : AppWidgetProvider() {
 
             setViewVisibility(R.id.music_widget_like, if (state.canLike) View.VISIBLE else View.GONE)
             toggle(R.id.music_widget_like, if (state.liked) R.drawable.music_widget_ic_favorite_filled else R.drawable.music_widget_ic_favorite,
-                context.getString(if (state.liked) R.string.music_widget_unlike else R.string.music_widget_like),
+                context.getString(if (state.liked) R.string.ui_music_unlike else R.string.ui_music_like),
                 state.liked, look, broadcastIntent(context, ACTION_TOGGLE_LIKE, 4), R.color.music_widget_liked)
 
             setBoolean(R.id.music_widget_shuffle, "setEnabled", hasSong)
             mode(R.id.music_widget_shuffle, R.drawable.music_widget_ic_shuffle,
-                context.getString(if (state.shuffle) R.string.music_widget_shuffle_on else R.string.music_widget_shuffle_off),
+                context.getString(if (state.shuffle) R.string.ui_music_shuffle_on else R.string.ui_music_shuffle_off),
                 state.shuffle, look, broadcastIntent(context, ACTION_TOGGLE_SHUFFLE, 5))
             setBoolean(R.id.music_widget_repeat, "setEnabled", hasSong)
             mode(R.id.music_widget_repeat,
                 if (state.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.music_widget_ic_repeat_one else R.drawable.music_widget_ic_repeat,
                 context.getString(when (state.repeatMode) {
-                    Player.REPEAT_MODE_ALL -> R.string.music_widget_repeat_all
-                    Player.REPEAT_MODE_ONE -> R.string.music_widget_repeat_one
-                    else -> R.string.music_widget_repeat_off
+                    Player.REPEAT_MODE_ALL -> R.string.ui_music_repeat_all
+                    Player.REPEAT_MODE_ONE -> R.string.ui_music_repeat_one
+                    else -> R.string.ui_music_repeat_off
                 }), state.repeatMode != Player.REPEAT_MODE_OFF, look, broadcastIntent(context, ACTION_CYCLE_REPEAT, 6))
         }
 

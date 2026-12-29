@@ -159,9 +159,6 @@ object Folders {
 
     fun name(path: String): String = path.trimEnd('/').substringAfterLast('/')
 
-    /** The first song [songsUnder] would play, from any list of songs: for a folder's cover. */
-    fun firstSong(songs: List<SongEntity>): SongEntity? = songs.minWithOrNull(playOrder)
-
     /** [songsUnder]'s order without grouping: folder by folder, then as [sortedInFolder]. */
     private val playOrder = compareBy<SongEntity>({ normalize(it.relativePath).lowercase(Locale.ROOT) }, { normalize(it.relativePath) })
         .thenBy { it.discNo ?: 1 }.thenBy { it.trackNo ?: Int.MAX_VALUE }.thenBy { it.fileName.lowercase(Locale.ROOT) }

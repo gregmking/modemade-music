@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
@@ -124,7 +123,7 @@ internal fun backupMessage(resources: Resources,outcome: BackupOutcome): String 
 
 internal fun librarySummaryMessage(resources:Resources,songs:Int,albums:Int,artists:Int,duration:String):String =
     resources.getString(R.string.ui_parity_library_summary,
-        resources.getQuantityString(R.plurals.ui_parity_song_count,songs,songs),
+        resources.getQuantityString(R.plurals.ui_music_song_count,songs,songs),
         resources.getQuantityString(R.plurals.ui_music_album_count,albums,albums),
         resources.getQuantityString(R.plurals.ui_music_artist_count,artists,artists),duration)
 

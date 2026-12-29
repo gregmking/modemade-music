@@ -23,33 +23,9 @@ internal data class MusicGroupTarget(
 @Composable
 internal fun MusicGroupMenu(target: MusicGroupTarget, state: MusicParityState, playback: PlaybackState,
     actions: MusicParityActions, close: ()->Unit, onMessage: (String)->Unit) {
-    val resources = LocalResources.current
     var step by rememberSaveable { mutableStateOf("menu") }
-    if (step == "new") {
-        MusicNameDialog(stringResource(R.string.ui_parity_new_playlist),"",stringResource(R.string.ui_parity_create),{ step = "playlists" }) {
-            actions.createPlaylist(it,target.ids) { id ->
-                onMessage(resources.getString(if (id == null) R.string.ui_parity_operation_failed else R.string.ui_parity_playlist_created))
-            }
-            close()
-        }
-    } else if (step == "playlists") {
-        val lists = state.collections.playlists.filter { it.smart == null }
-        MusicModalPanel(stringResource(R.string.ui_parity_add_to_playlist),{ step = "menu" }) {
-            LazyColumn(Modifier.weight(1f,fill=false)) {
-                item("new") { AppListRow(stringResource(R.string.ui_parity_new_playlist),leading = { AppSymbol(UiSymbol.Add) },onClick = { step = "new" }) }
-                itemsIndexed(lists,key={_,list->list.id}) { i,list ->
-                    AppListRow(list.name,groupPosition=GroupPosition(i,lists.size),onClick={
-                        actions.addPlaylistTracks(list.id,target.ids) { count ->
-                            onMessage(if(count==null) resources.getString(R.string.ui_parity_operation_failed)
-                                else if (count == 0) resources.getString(R.string.ui_parity_already_in,list.name)
-                                else resources.getQuantityString(R.plurals.ui_parity_added_tracks,count,count))
-                        }
-                        close()
-                    })
-                }
-            }
-        }
-    } else MusicModalPanel(target.title,close) {
+    if (step == "playlists") MusicPlaylistPicker(target.ids,state,actions,{ step = "menu" },close,onMessage)
+    else MusicModalPanel(target.title,close) {
         AppListGroup {
             AppListRow(stringResource(R.string.ui_music_play),leading={AppSymbol(UiSymbol.Play)},
                 enabled=playback.connected && target.ids.isNotEmpty(),onClick={target.play(false);close()})
@@ -61,9 +37,44 @@ internal fun MusicGroupMenu(target: MusicGroupTarget, state: MusicParityState, p
                 AppListRow(stringResource(R.string.ui_music_queue_add),leading={AppSymbol(UiSymbol.PlaylistsAdd)},
                     enabled=target.ids.isNotEmpty(),onClick={target.enqueue(false);close()})
             }
-            target.openArtist?.let { open -> AppListRow(stringResource(R.string.ui_parity_open_artist),leading={AppSymbol(UiSymbol.Artists)},onClick={close();open()}) }
+            target.openArtist?.let { open -> AppListRow(stringResource(R.string.ui_parity_go_artist),leading={AppSymbol(UiSymbol.Artists)},onClick={close();open()}) }
             AppListRow(stringResource(R.string.ui_parity_add_to_playlist),leading={AppSymbol(UiSymbol.PlaylistsAdd)},
                 enabled=target.ids.isNotEmpty(),onClick={step="playlists"})
+        }
+    }
+}
+
+/** Puts [ids] in one of the listener's own playlists, or in a new one. */
+@Composable
+internal fun MusicPlaylistPicker(ids: List<Long>, state: MusicParityState, actions: MusicParityActions,
+    back: ()->Unit, close: ()->Unit, onMessage: (String)->Unit) {
+    val resources = LocalResources.current
+    var naming by rememberSaveable { mutableStateOf(false) }
+    if (naming) {
+        MusicNameDialog(stringResource(R.string.ui_parity_new_playlist),"",stringResource(R.string.ui_parity_create),{ naming = false }) {
+            actions.createPlaylist(it,ids) { id ->
+                onMessage(resources.getString(if (id == null) R.string.ui_parity_operation_failed else R.string.ui_parity_playlist_created))
+            }
+            close()
+        }
+        return
+    }
+    val lists = state.collections.playlists.filter { it.smart == null }
+    MusicModalPanel(stringResource(R.string.ui_parity_add_to_playlist),back) {
+        LazyColumn(Modifier.weight(1f,fill = false)) {
+            item("new") { AppListRow(stringResource(R.string.ui_parity_new_playlist),leading = { AppSymbol(UiSymbol.Add) },onClick = { naming = true }) }
+            itemsIndexed(lists,key = { _,list -> list.id }) { i,list ->
+                AppListRow(list.name,groupPosition = GroupPosition(i,lists.size),onClick = {
+                    actions.addPlaylistTracks(list.id,ids) { count ->
+                        onMessage(when (count) {
+                            null -> resources.getString(R.string.ui_parity_operation_failed)
+                            0 -> resources.getString(R.string.ui_parity_already_in,list.name)
+                            else -> resources.getQuantityString(R.plurals.ui_parity_added_tracks,count,count)
+                        })
+                    }
+                    close()
+                })
+            }
         }
     }
 }

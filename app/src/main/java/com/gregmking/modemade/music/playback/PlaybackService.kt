@@ -142,7 +142,6 @@ class PlaybackService : MediaLibraryService() {
                 settings.crossfadeSeconds.collect {
                     crossfader.fadeMs = it * 1_000L
                     crossfadeReady.complete(Unit)
-                    publishExtras()
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { Log.w("MusicPlayback", "Couldn't read crossfade preference") }
@@ -155,7 +154,6 @@ class PlaybackService : MediaLibraryService() {
                     loudness.enabled = enabled
                     normalizationReady.complete(Unit)
                     measureUpcoming()
-                    publishExtras()
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { Log.w("MusicPlayback", "Couldn't read normalization preference") }
@@ -608,8 +606,6 @@ class PlaybackService : MediaLibraryService() {
     private fun publishExtras() {
         session?.setSessionExtras(SessionExtras.bundle(sleepTimer, player.audioSessionId).apply {
             putString(ERROR_EXTRA, error)
-            putBoolean(NORMALIZATION_EXTRA, loudness.enabled)
-            putInt(CROSSFADE_EXTRA, if (::crossfader.isInitialized) (crossfader.fadeMs / 1_000L).toInt() else 0)
             putLong(QUEUE_REVISION_EXTRA, queueRevision)
         })
     }
@@ -778,10 +774,12 @@ class PlaybackService : MediaLibraryService() {
                     Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAY_WHEN_READY_CHANGED,
                     Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                     Player.EVENT_PLAYBACK_STATE_CHANGED)) saveSoon()
-            if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
-                    Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
-                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) { updateWidget(); refreshButtons() }
-            if (events.contains(Player.EVENT_POSITION_DISCONTINUITY)) updateWidget(moved = true)
+            val moved = events.contains(Player.EVENT_POSITION_DISCONTINUITY)
+            val changed = events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)
+            if (changed || moved) updateWidget(moved = moved)
+            if (changed) refreshButtons()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1087,8 +1085,6 @@ class PlaybackService : MediaLibraryService() {
         internal const val EXTERNAL_PREFIX = "external:"
         private const val RECENT_ROOT = "recent"
         const val ERROR_EXTRA = "musicPlaybackError"
-        const val NORMALIZATION_EXTRA = "musicNormalizationEnabled"
-        const val CROSSFADE_EXTRA = "musicCrossfadeSeconds"
         const val QUEUE_REVISION_EXTRA = "musicQueueRevision"
         private const val FADE_MS = 4_000L
         private const val WIDGET_STEP_MS = 8_000L

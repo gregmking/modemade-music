@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="music_playback_permission">Allow audio access to play music.</string>
-    <string name="music_playback_unavailable">This music is no longer in your library.</string>
-    <string name="music_playback_not_connected">Connecting to playback…</string>
-    <string name="music_playback_failed">Playback stopped. Try again or choose another track.</string>
-    <string name="music_playback_skipped">An unavailable or unreadable track was skipped.</string>
+    <string name="music_playback_permission">To play music, allow access to audio</string>
+    <string name="music_playback_unavailable">That music isn’t in your library anymore</string>
+    <string name="music_playback_not_connected">Getting ready…</string>
+    <string name="music_playback_failed">Playback stopped. Try again or pick another song.</string>
+    <string name="music_playback_skipped">Skipped a song that couldn’t be played</string>
 </resources>

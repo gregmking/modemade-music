@@ -98,16 +98,9 @@ class LibraryRepository @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
-    fun songsUnderFolder(path: String): Flow<List<SongEntity>> =
-        if (path.isEmpty()) songs else songs.map { all -> all.filter { it.relativePath.startsWith(path) } }
-
     fun artist(id: Long): Flow<ArtistEntity?> = db.artists().observe(id)
     fun album(id: Long): Flow<AlbumEntity?> = db.albums().observe(id)
-    fun albumsBy(artistId: Long): Flow<List<AlbumEntity>> = db.albums().observeForArtist(artistId)
-    fun songsBy(artistId: Long): Flow<List<SongEntity>> = db.songs().observeForArtist(artistId)
-    fun songsOn(albumId: Long): Flow<List<SongEntity>> = db.songs().observeForAlbum(albumId)
     suspend fun song(id: Long): SongEntity? = songsByIds(listOf(id)).firstOrNull()
-    suspend fun songById(id: Long): SongEntity? = song(id)
 
     /** Resolve only indexed, permission-authorized IDs; retain order and repeated queue entries. */
     suspend fun songsByIds(ids: List<Long>): List<SongEntity> {
