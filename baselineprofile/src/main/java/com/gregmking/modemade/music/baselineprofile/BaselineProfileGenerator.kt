@@ -11,6 +11,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
@@ -120,27 +121,28 @@ class BaselineProfileGenerator {
 
     private fun MacrobenchmarkScope.browseLibrary() {
         for (tab in listOf("Albums", "Songs", "Library", "Artists")) {
-            tap(By.text(tab))
-            device.waitForIdle()
+            expect(tap(By.text(tab))) { "The $tab tab isn't there" }
+            settle()
             flingList()
         }
-        tap(By.text("Albums"))
-        if (tap(By.text("Album1"))) {
-            tap(By.textStartsWith("Track11"))
-            device.waitForIdle()
-            flingList()
-            device.pressBack()
-        }
+        expect(tap(By.text("Albums"))) { "The Albums tab isn't there" }
+        settle()
+        // Named under its cover, or only described by it, depending on the skin.
+        expect(tap(By.text("Album1"), timeout = 2_000) || tap(By.descStartsWith("Album1"))) { "The album didn't open" }
+        expect(tap(By.textStartsWith("Track11"))) { "The album's first song isn't listed" }
+        device.waitForIdle()
+        flingList()
+        device.pressBack()
         device.wait(Until.hasObject(By.text("Artists")), 5_000)
     }
 
     /** Opens Now Playing from the mini player (the song playing since [browseLibrary]), and its queue. */
     private fun MacrobenchmarkScope.nowPlaying() {
         // Back in the library, the only Track11 on screen is the mini player's.
-        if (!tap(By.textStartsWith("Track11"))) return
-        if (!device.wait(Until.hasObject(By.desc("Up next")), 5_000)) return
+        expect(tap(By.textStartsWith("Track11"))) { "The mini player isn't showing" }
+        expect(device.wait(Until.hasObject(By.desc("Up next")), 5_000)) { "Now Playing didn't open" }
         Thread.sleep(1_500) // a few seek bar and time updates
-        tap(By.desc("Up next"))
+        expect(tap(By.desc("Up next"))) { "The queue didn't open" }
         device.waitForIdle()
         backToLibrary() // past the queue and Now Playing
     }
@@ -166,16 +168,13 @@ class BaselineProfileGenerator {
         // down behind the mini player. Scroll until Folders, two rows further, shows: the row is
         // then clear of the mini player, and a tap can't open Now Playing instead.
         try {
-            device.findObject(By.scrollable(true))
-                ?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Folders")))
+            list()?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Folders")))
         } catch (_: StaleObjectException) {
             // Redrawn while scrolling: the tap below still finds the row if it's on screen.
         }
-        if (!tap(By.text("Your listening"))) return
-        // Past this point the app has left the library: fail rather than leave the rest of the
-        // journey to run on the wrong screen and quietly record nothing.
-        expect(device.wait(Until.hasObject(By.text("This week")), 10_000)) { "Your listening didn't open" }
-        for (range in listOf("This month", "This year", "All time", "This week")) {
+        expect(tap(By.text("Your listening"))) { "Your listening isn't in the library" }
+        expect(device.wait(Until.hasObject(By.text("Week")), 10_000)) { "Your listening didn't open" }
+        for (range in listOf("Month", "Year", "All time", "Week")) {
             tap(By.text(range))
             device.waitForIdle()
         }
@@ -200,7 +199,7 @@ class BaselineProfileGenerator {
             tap(By.text("Library"))
             device.waitForIdle()
             try {
-                device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Settings")))
+                list()?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Settings")))
             } catch (_: StaleObjectException) {
                 // Redrawn while scrolling: the tap below still finds the row if it's on screen.
             }
@@ -212,12 +211,22 @@ class BaselineProfileGenerator {
         device.waitForIdle()
     }
 
+    /** Lets a tab or a sheet finish moving, so what's found next is where it will be tapped. */
+    private fun MacrobenchmarkScope.settle() {
+        device.waitForIdle()
+        Thread.sleep(600)
+    }
+
+    /** The page's list. It runs behind the mini player, and a swipe up that starts there opens Now Playing: stay clear. */
+    private fun MacrobenchmarkScope.list(): UiObject2? = device.findObject(By.scrollable(true))?.apply {
+        val side = device.displayWidth / 5
+        setGestureMargins(side, side, side, device.displayHeight / 4)
+    }
+
     private fun MacrobenchmarkScope.flingList() {
         for (direction in listOf(Direction.DOWN, Direction.UP)) {
             try {
-                val list = device.findObject(By.scrollable(true)) ?: return
-                list.setGestureMargin(device.displayWidth / 5)
-                list.fling(direction)
+                (list() ?: return).fling(direction)
             } catch (_: StaleObjectException) {
                 // The list was redrawn while being found; carry on with the next fling.
             }
@@ -230,13 +239,13 @@ class BaselineProfileGenerator {
      * (the progress bar), which can replace a found element before it's tapped: find it again.
      */
     private fun MacrobenchmarkScope.tap(selector: BySelector, timeout: Long = 5_000): Boolean {
-        repeat(3) {
+        repeat(5) {
             val found = device.wait(Until.findObject(selector), timeout) ?: return false
             try {
                 found.click()
                 return true
             } catch (_: StaleObjectException) {
-                // Redrawn between finding and tapping: try again.
+                Thread.sleep(200) // redrawn between finding and tapping: try again
             }
         }
         return false

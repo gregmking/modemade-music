@@ -128,9 +128,9 @@
     <string name="ui_parity_meta_kbps">%1$d kbps</string>
     <string name="ui_parity_meta_modified">Modified</string>
     <string name="ui_parity_song_unavailable">Couldn’t load song info</string>
-    <string name="ui_parity_week">This week</string>
-    <string name="ui_parity_month">This month</string>
-    <string name="ui_parity_year">This year</string>
+    <string name="ui_parity_week">Week</string>
+    <string name="ui_parity_month">Month</string>
+    <string name="ui_parity_year">Year</string>
     <string name="ui_parity_all_time">All time</string>
     <string name="ui_parity_recap">Recap</string>
     <string name="ui_parity_recap_year">%1$d Recap</string>
@@ -140,6 +140,7 @@
     <string name="ui_parity_top_artists">Top artists</string>
     <string name="ui_parity_top_albums">Top albums</string>
     <string name="ui_parity_minutes_short">%1$d min</string>
+    <string name="ui_parity_totals">Totals</string>
     <string name="ui_parity_minutes_listened">Minutes listened</string>
     <string name="ui_parity_plays">Plays</string>
     <string name="ui_parity_estimated_history">Some older listening times are estimates.</string>
