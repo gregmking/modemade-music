@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
@@ -167,15 +166,15 @@ private fun ListeningPatterns(summary: ListeningSummary, newArtists: Boolean = t
             }
         }
         StatsBars(stringResource(R.string.ui_parity_by_hour),p.byHour,
-            listOf(0,6,12,18,23).map { hours.format(LocalTime.of(it,0)) },
+            listOf(0,6,12,18,23).map { ChartLabel(it,hours.format(LocalTime.of(it,0))) },
             p.peakHour?.let { hour -> stringResource(R.string.ui_parity_peak_hour,hours.format(LocalTime.of(hour,0)),playedMinutes(p.byHour[hour])) })
         StatsBars(stringResource(R.string.ui_parity_by_day),week.map { p.byWeekday[it.ordinal] },
-            week.map { it.getDisplayName(TextStyle.SHORT,locale) },
+            week.mapIndexed { i,day -> ChartLabel(i,day.getDisplayName(TextStyle.SHORT,locale)) },
             p.byWeekday.indices.maxByOrNull { p.byWeekday[it] }?.takeIf { p.byWeekday[it] > 0 }?.let { i ->
                 stringResource(R.string.ui_parity_peak_day,DayOfWeek.values()[i].getDisplayName(TextStyle.FULL,locale),playedMinutes(p.byWeekday[i]))
             })
         if (p.byMonth.any { it > 0L }) StatsBars(stringResource(R.string.ui_parity_by_month),p.byMonth,
-            listOf(Month.JANUARY,Month.APRIL,Month.JULY,Month.OCTOBER,Month.DECEMBER).map { it.getDisplayName(TextStyle.SHORT,locale) },
+            listOf(Month.JANUARY,Month.APRIL,Month.JULY,Month.OCTOBER,Month.DECEMBER).map { ChartLabel(it.ordinal,it.getDisplayName(TextStyle.SHORT,locale)) },
             p.peakMonth?.let { month -> stringResource(R.string.ui_parity_peak_month,Month.of(month).getDisplayName(TextStyle.FULL,locale),playedMinutes(p.byMonth[month-1])) })
     }
 }
@@ -185,18 +184,16 @@ internal fun hourFormat(locale: Locale,is24Hour: Boolean): DateTimeFormatter =
 
 internal fun weekFrom(first: DayOfWeek): List<DayOfWeek> = List(7) { first.plus(it.toLong()) }
 
-/** Charts use the same real time buckets in both skins; Pixel draws full-pill bars and Nothing draws quantized dot columns. */
+/** One chart: its title, the picture and, in words, its highest column. */
 @Composable
-private fun StatsBars(title: String,values: List<Long>,labels: List<String>,description: String?) {
+private fun StatsBars(title: String,values: List<Long>,labels: List<ChartLabel>,description: String?) {
     val max = values.maxOrNull() ?: 0L
     val peak = values.indices.firstOrNull { values[it] == max && max > 0L }
     AppSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(title,role = TextRole.Title)
-            AppStatsChart(values, peak, labels, description ?: title, height = 110.dp)
+            AppStatsChart(values, peak, labels, description ?: title)
             description?.let { AppText(it,role = TextRole.Supporting,tone = TextTone.Secondary) }
         }
     }
 }
-
-internal fun chartBucketIndex(index:Int,count:Int,rtl:Boolean):Int = if(rtl) count-1-index else index

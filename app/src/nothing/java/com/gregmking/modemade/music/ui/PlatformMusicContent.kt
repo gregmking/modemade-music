@@ -144,5 +144,5 @@ internal fun PlatformMusicPanel(title: String, close: () -> Unit, body: @Composa
 @Composable
 internal fun PlatformMusicEmpty(page: String, title: String, detail: String, action: LabeledAction) = Column(Modifier.padding(top = 20.dp)) {
     PlatformMusicHeading(page, null, 0)
-    AppEmptyPage(title, detail, action, Modifier.bleed(Modemade.tokens.spacing.page), scene = EmptyScene.Library)
+    AppEmptyPage(title, detail, action, EmptyScene.Library, Modifier.bleed(Modemade.tokens.spacing.page))
 }

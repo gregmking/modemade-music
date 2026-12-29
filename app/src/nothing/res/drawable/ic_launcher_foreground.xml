@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing OS 5 Lucent optical turntable platter with machined groove arc and red stylus cue. -->
+<!-- A record on its platter: one groove, a spindle and a red needle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -21,22 +21,18 @@
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Subtle machined outer platter strobe ring -->
     <path
         android:strokeColor="#38FFFFFF"
         android:strokeWidth="1.6"
         android:pathData="M54,29.5a24.5,24.5 0,1 0,0.01 0z" />
-    <!-- Primary machined groove arc -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="4.4"
         android:pathData="M67.5,44.5 A16.5,16.5 0,1 1,54 37.5" />
-    <!-- Center spindle with dark bore -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
         android:pathData="M54,47.8a6.2,6.2 0,1 0,0.01 0z M54,51.8a2.2,2.2 0,1 0,0.01 0z" />
-    <!-- Single Nothing Red cue dot at 2 o'clock -->
     <path
         android:fillColor="#E3262E"
         android:pathData="M71.5,31.5a5,5 0,1 0,0.01 0z" />

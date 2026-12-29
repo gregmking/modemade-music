@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException
 import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.*
@@ -13,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -56,7 +56,7 @@ internal fun MusicSettingsScreen(
             AppAboutCard(
                 name = stringResource(R.string.app_name),
                 version = BuildConfig.VERSION_NAME,
-                mark = { Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize()) },
+                mark = { AppIconMark(painterResource(R.drawable.ic_launcher_foreground), colorResource(R.color.icon_background)) },
                 modifier = Modifier.padding(bottom = 8.dp),
                 summary = summary,
                 tag = stringResource(R.string.ui_parity_about_tag),
@@ -86,7 +86,7 @@ internal fun MusicSettingsScreen(
         }
         item("backup") {
             PlatformMusicSection(stringResource(R.string.ui_parity_backup))
-            AppText(stringResource(R.string.ui_parity_backup_description),Modifier.padding(8.dp),TextRole.Supporting,TextTone.Secondary)
+            AppText(stringResource(R.string.ui_parity_backup_description),Modifier.padding(horizontal = Modemade.tokens.spacing.textInset,vertical = 8.dp),TextRole.Supporting,TextTone.Secondary)
             state.backupActivity?.let { active ->
                 AppStatus(StatusKind.Loading,stringResource(if (active == BackupActivity.BackingUp) R.string.ui_parity_backing_up else R.string.ui_parity_restoring))
             }
@@ -96,7 +96,7 @@ internal fun MusicSettingsScreen(
                         try { writer.launch("Modemade Music backup.json") }
                         catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_backup_failed)) }
                     })
-                AppListRow(stringResource(R.string.ui_parity_restore_file),leading = { AppSettingIcon(UiSymbol.Folder, SettingTone.Cool) },
+                AppListRow(stringResource(R.string.ui_parity_restore_file),leading = { AppSettingIcon(UiSymbol.Undo, SettingTone.Cool) },
                     groupPosition = GroupPosition(1,2),enabled = state.backupActivity == null,onClick = { restoreConfirm = true })
             }
         }
@@ -105,7 +105,7 @@ internal fun MusicSettingsScreen(
             AppListGroup {
                 AppListRow(stringResource(R.string.ui_parity_licenses),leading = { AppSettingIcon(UiSymbol.Info, SettingTone.Neutral) },
                     trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(0,3),onClick = openNotices)
-                AppListRow(stringResource(R.string.ui_parity_feedback),leading = { AppSettingIcon(UiSymbol.OpenLink, SettingTone.Neutral) },
+                AppListRow(stringResource(R.string.ui_parity_feedback),leading = { AppSettingIcon(UiSymbol.Edit, SettingTone.Neutral) },
                     trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(1,3),onClick={openLink("https://github.com/gregmking/modemade-music/issues")})
                 AppListRow(stringResource(R.string.ui_parity_privacy),leading = { AppSettingIcon(UiSymbol.Shield, SettingTone.Neutral) },
                     trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(2,3),onClick={openLink("https://github.com/gregmking/modemade-music/blob/main/PRIVACY.md")})

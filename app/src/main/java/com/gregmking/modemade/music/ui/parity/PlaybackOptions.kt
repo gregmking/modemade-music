@@ -110,20 +110,19 @@ internal fun MusicPlaybackPreferences(
     var preview by remember { mutableStateOf<Float?>(null) }
     val value = crossfadeSeconds.coerceIn(0, 12)
     val shown = preview?.let { (it * 12f).roundToInt() } ?: value
+    val count = if (lyricsOnline != null) 3 else 2
     PlatformMusicSection(stringResource(R.string.ui_parity_playback))
     AppListGroup {
-        AppSurface(Modifier.fillMaxWidth()) {
-            AppToggle(stringResource(R.string.ui_parity_normalization), normalizationEnabled, setNormalization,
-                detail = stringResource(R.string.ui_parity_normalization_description),
-                leading = { AppSettingIcon(UiSymbol.Volume, SettingTone.Warm) })
-        }
-        AppSurface(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppSettingIcon(UiSymbol.Equalizer, SettingTone.Warm)
+        AppToggle(stringResource(R.string.ui_parity_normalization), normalizationEnabled, setNormalization,
+            detail = stringResource(R.string.ui_parity_normalization_description), groupPosition = GroupPosition(0, count),
+            leading = { AppSettingIcon(UiSymbol.Volume, SettingTone.Warm) })
+        AppContentRow(GroupPosition(1, count)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Modemade.tokens.spacing.iconGap)) {
+                    AppSettingIcon(UiSymbol.Songs, SettingTone.Warm)
                     Column(Modifier.weight(1f)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            AppText(stringResource(R.string.ui_parity_crossfade), Modifier.weight(1f), TextRole.Title)
+                            AppText(stringResource(R.string.ui_parity_crossfade), Modifier.weight(1f), TextRole.RowTitle)
                             AppText(if (shown == 0) stringResource(R.string.ui_parity_off) else pluralStringResource(R.plurals.ui_parity_seconds, shown, shown),
                                 role = TextRole.Numeric, tone = TextTone.Accent)
                         }
@@ -141,11 +140,9 @@ internal fun MusicPlaybackPreferences(
                     })
             }
         }
-        if (lyricsOnline != null) AppSurface(Modifier.fillMaxWidth()) {
-            AppToggle(stringResource(R.string.ui_parity_lyrics_online), lyricsOnline, setLyricsOnline,
-                detail = stringResource(R.string.ui_parity_lyrics_online_privacy),
-                leading = { AppSettingIcon(UiSymbol.Lyrics, SettingTone.Warm) })
-        }
+        if (lyricsOnline != null) AppToggle(stringResource(R.string.ui_parity_lyrics_online), lyricsOnline, setLyricsOnline,
+            detail = stringResource(R.string.ui_parity_lyrics_online_privacy), groupPosition = GroupPosition(2, count),
+            leading = { AppSettingIcon(UiSymbol.Lyrics, SettingTone.Warm) })
     }
     MusicEqualizerAction(audioSessionId)
 }
@@ -156,23 +153,25 @@ internal fun MusicThemePreferences(
     wallpaperColors: Boolean?, defaultWallpaperColors: Boolean, onWallpaperColors: (Boolean?) -> Unit,
 ) {
     PlatformMusicSection(stringResource(R.string.ui_parity_appearance))
-    AppSurface(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppText(stringResource(R.string.ui_parity_theme), role = TextRole.Title)
-            AppThemePreview(
-                mode = mode,
-                onMode = onMode,
-                labels = listOf(
-                    stringResource(R.string.ui_parity_theme_system),
-                    stringResource(R.string.ui_parity_theme_light),
-                    stringResource(R.string.ui_parity_theme_dark),
-                ),
-            )
-            AppToggle(stringResource(R.string.ui_parity_wallpaper_colors), wallpaperColors ?: defaultWallpaperColors,
-                { onWallpaperColors(it) }, leading = { AppSettingIcon(UiSymbol.Settings, SettingTone.Accent) })
-            if (wallpaperColors != null) AppButton(stringResource(R.string.ui_parity_skin_default),{ onWallpaperColors(null) },kind = ButtonKind.Text)
+    AppListGroup {
+        AppContentRow(GroupPosition(0, 2)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppText(stringResource(R.string.ui_parity_theme), role = TextRole.RowTitle)
+                AppThemePreview(
+                    mode = mode,
+                    onMode = onMode,
+                    labels = listOf(
+                        stringResource(R.string.ui_parity_theme_system),
+                        stringResource(R.string.ui_parity_theme_light),
+                        stringResource(R.string.ui_parity_theme_dark),
+                    ),
+                )
+            }
         }
+        AppToggle(stringResource(R.string.ui_parity_wallpaper_colors), wallpaperColors ?: defaultWallpaperColors,
+            { onWallpaperColors(it) }, groupPosition = GroupPosition(1, 2), leading = { AppSettingIcon(UiSymbol.Palette, SettingTone.Accent) })
     }
+    if (wallpaperColors != null) AppButton(stringResource(R.string.ui_parity_skin_default), { onWallpaperColors(null) }, kind = ButtonKind.Text)
 }
 
 /** Android manages effects for this actual Media3 session; hide the control if there is no handler. */
