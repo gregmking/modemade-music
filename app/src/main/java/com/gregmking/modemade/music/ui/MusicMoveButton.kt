@@ -13,5 +13,5 @@ import com.gregmking.modemade.music.R
  */
 @Composable
 internal fun MusicMoveButton(up: Boolean, enabled: Boolean, onClick: () -> Unit) =
-    PlatformMusicIcon(UiSymbol.Down, stringResource(if (up) R.string.ui_music_move_up else R.string.ui_music_move_down),
+    MusicIconButton(UiSymbol.Down, stringResource(if (up) R.string.ui_music_move_up else R.string.ui_music_move_down),
         enabled = enabled, symbolModifier = if (up) Modifier.rotate(180f) else Modifier, onClick = onClick)

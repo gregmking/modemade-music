@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wave of the original app, Refrain, in this skin's colors. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/modemade_icon_mark"
+        android:pathData="M32.00,61.65 V49.50 A12.85,12.85 0 0 1 57.70,49.50 V58.50 H50.30 V49.50 A5.45,5.45 0 0 0 39.40,49.50 V61.65 Z" />
+    <path
+        android:fillColor="@color/modemade_icon_accent"
+        android:pathData="M76.00,46.35 V58.50 A12.85,12.85 0 0 1 50.30,58.50 V49.50 H57.70 V58.50 A5.45,5.45 0 0 0 68.60,58.50 V46.35 Z" />
+    <path
+        android:fillColor="@color/modemade_icon_overlap"
+        android:pathData="M50.30,49.50 H57.70 V58.50 H50.30 Z" />
+</vector>

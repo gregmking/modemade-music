@@ -20,7 +20,7 @@ import com.gregmking.modemade.music.lyrics.LyricsPresentation
 import com.gregmking.modemade.music.lyrics.LyricsRequest
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.ui.MusicActions
-import com.gregmking.modemade.music.ui.PlatformMusicIcon
+import com.gregmking.modemade.music.ui.MusicIconButton
 
 /** Only app-owned state and callbacks cross the two feature renderers, never an engine or repository. */
 internal data class MusicParityHost(

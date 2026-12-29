@@ -153,20 +153,20 @@ internal fun MusicScreen(
     onShortcutHandled: (String)->Unit = {},
     openPlayerIfPlaying: Boolean = false,
 ) {
-    val notices = remember { MusicNotices() }
+    val notices = remember { UiMessages() }
     val host = LocalMusicParity.current
     // Messages from outside the screen, such as a finished backup, join the same bar.
     LaunchedEffect(host?.message) {
         host?.message?.let { notices.show(it); host.dismissMessage() }
     }
-    MusicNoticeTimeout(notices)
+    UiMessageTimeout(notices)
     val resources = LocalResources.current
     val parity = remember(host, notices, resources) {
         host?.copy(onMessage = notices::show, actions = ConfirmingParityActions(host.actions) { next ->
             notices.show(resources.getString(if (next) R.string.ui_music_playing_next else R.string.ui_music_queued))
         })
     }
-    CompositionLocalProvider(LocalMusicNotices provides notices, LocalMusicParity provides parity) {
+    CompositionLocalProvider(LocalUiMessages provides notices, LocalMusicParity provides parity) {
         MusicScreenContent(library, playback, actions, onRequestPermission, onAppSettings, notificationOpenRequest,
             onNotificationOpenHandled, playbackPosition, searchState, externalOpenRequest, onExternalOpenHandled,
             shortcutRequest, onShortcutHandled, openPlayerIfPlaying, notices)
@@ -181,7 +181,7 @@ private fun MusicScreenContent(
     playbackPosition: () -> Long, searchState: MusicSearchUiState,
     externalOpenRequest: ExternalNavigationRequest?, onExternalOpenHandled: (Long, Boolean) -> Unit,
     shortcutRequest: String?, onShortcutHandled: (String) -> Unit,
-    openPlayerIfPlaying: Boolean, notices: MusicNotices,
+    openPlayerIfPlaying: Boolean, notices: UiMessages,
 ) {
     val navigation = rememberSaveable(saver = MusicNavigation.Saver) { MusicNavigation() }
     val parity = LocalMusicParity.current
@@ -191,7 +191,7 @@ private fun MusicScreenContent(
         override fun setLiked(id:Long,liked:Boolean) {
             if(!liked && (navigation.route in setOf(MusicRoute.Liked,MusicRoute.ArtistLiked,MusicRoute.Artist) ||
                 (navigation.route==MusicRoute.Playlist && latestParity?.state?.collections?.playlists?.any { it.id==navigation.id && it.smart==SmartList.Liked }==true))) notices.show(
-                MusicNotice(resources.getString(R.string.ui_parity_unliked),{ actions.setLiked(id,true) },unlikedId=id))
+                UiMessage(resources.getString(R.string.ui_parity_unliked),LabeledAction(resources.getString(R.string.ui_parity_undo),{ actions.setLiked(id,true) }),key=id))
             actions.setLiked(id,liked)
         }
         override fun enqueue(id: Long, next: Boolean) {
@@ -203,11 +203,11 @@ private fun MusicScreenContent(
     val permittedLibrary = library.permissionGranted && library.onboarded
     LaunchedEffect(navigation.playerOpen,permittedLibrary) {
         if(navigation.playerOpen || !permittedLibrary) navigation.searchOpenRequest=0L
-        if(!permittedLibrary && notices.current?.undo != null) notices.dismiss()
+        if(!permittedLibrary && notices.current?.action != null) notices.dismiss()
     }
     // Liked again some other way, there's nothing left to undo.
     LaunchedEffect(library.likedIds) {
-        val unliked = notices.current?.unlikedId
+        val unliked = notices.current?.key as? Long
         if (unliked != null && unliked in library.likedIds) notices.dismiss()
     }
     // Opening the app while music plays goes straight to the player, once per launch.
@@ -345,7 +345,7 @@ private fun MusicPermissionPage(onRequestPermission: () -> Unit, onAppSettings: 
                 AppButton(stringResource(R.string.ui_music_permission_settings), onAppSettings, Modifier.fillMaxWidth(), kind = ButtonKind.Text)
                 if (openExternalPlayer != null) AppButton(stringResource(R.string.ui_parity_open_external_player),openExternalPlayer,Modifier.fillMaxWidth(),kind = ButtonKind.Secondary)
             }
-            MusicNoticeBar(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp))
+            AppMessageBar(stringResource(R.string.ui_music_close), Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp))
         }
     }
 }
@@ -468,7 +468,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                 stringResource(R.string.ui_music_clear), onSearch = { keyboard?.hide() },
                 openRequest = nav.searchOpenRequest,
                 actions = {
-                    PlatformMusicIcon(UiSymbol.Settings, stringResource(if (parity != null) R.string.ui_parity_settings else R.string.ui_music_settings)) {
+                    MusicIconButton(UiSymbol.Settings, stringResource(if (parity != null) R.string.ui_parity_settings else R.string.ui_music_settings)) {
                         nav.open(if (parity != null) MusicRoute.Settings else MusicRoute.Folders)
                     }
                 },
@@ -476,20 +476,20 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                 val resultKeyboard=LocalSoftwareKeyboardController.current
                 Box(Modifier.fillMaxSize()) {
                     MusicSearchResults(searchState,library,playback,actions,nav,field.text.toString(),close,hideKeyboard={resultKeyboard?.hide()})
-                    MusicNoticeBar(Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding())
+                    AppMessageBar(stringResource(R.string.ui_music_close), Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding())
                 }
             }
             else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PlatformMusicIcon(UiSymbol.Back, stringResource(R.string.ui_music_back)) { nav.closeDetail() }
+                MusicIconButton(UiSymbol.Back, stringResource(R.string.ui_music_back)) { nav.closeDetail() }
                 Spacer(Modifier.weight(1f))
                 if (parity != null) when(route) {
                     MusicRoute.Album -> library.albums.firstOrNull { it.id == nav.id }?.let { album ->
-                        PlatformMusicIcon(UiSymbol.More,stringResource(R.string.ui_parity_more_options)) {
+                        MusicIconButton(UiSymbol.More,stringResource(R.string.ui_parity_more_options)) {
                             nav.groupMenu = albumGroup(album,library,actions,parity.actions,nav)
                         }
                     }
                     MusicRoute.Artist -> library.artists.firstOrNull { it.id == nav.id }?.let { artist ->
-                        PlatformMusicIcon(UiSymbol.More,stringResource(R.string.ui_parity_more_options)) {
+                        MusicIconButton(UiSymbol.More,stringResource(R.string.ui_parity_more_options)) {
                             nav.groupMenu = artistGroup(artist,library,actions,parity.actions)
                         }
                     }
@@ -498,7 +498,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
             }
         },
         accessory = { Column {
-            MusicNoticeBar()
+            AppMessageBar(stringResource(R.string.ui_music_close))
             if (current != null && playback.connected) {
                 val track = remember(library.tracks, current.id) { library.tracks.firstOrNull { it.id == current.id } }
                 AppArtworkTheme(track?.seedArgb?.let { Color(it) }) {
@@ -563,7 +563,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
         val track = library.tracks.firstOrNull { it.id == request.id }
         if (track != null) MusicTrackMenu(track, request.id in library.likedIds, playback, actions, request.context) { nav.trackMenu = null }
     }
-    PlayerSheet(
+    AppPlayerSheet(
         open = nav.playerOpen && current != null,
         onClose = nav::closePlayer,
         onBack = nav::back,
@@ -574,7 +574,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
         Box(sheet.fillMaxSize()) {
             AppArtworkTheme(track?.seedArgb?.let { Color(it) }) {
                 PlatformMusicPlayer(library, playback, actions, nav, playbackPosition)
-                MusicNoticeBar(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().widthIn(max = 560.dp))
+                AppMessageBar(stringResource(R.string.ui_music_close), Modifier.align(Alignment.BottomCenter).safeDrawingPadding().widthIn(max = 560.dp))
                 if (nav.playerOpen && nav.queueOpen && current?.isExternal == false) {
                     if (parity != null) MusicParityQueuePanel(playback,library,actions,parity.actions,parity.onMessage) { nav.queueOpen = false }
                     else MusicQueuePanel(playback,library,actions) { nav.queueOpen = false }

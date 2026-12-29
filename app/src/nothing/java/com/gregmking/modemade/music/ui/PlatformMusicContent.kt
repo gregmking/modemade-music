@@ -34,23 +34,6 @@ internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: Playba
 }
 
 @Composable
-internal fun PlatformMusicIcon(symbol: UiSymbol, label: String, enabled: Boolean = true, selected: Boolean? = null,
-    symbolModifier: Modifier = Modifier, onClick: () -> Unit) {
-    val colors = Modemade.tokens.colors
-    val haptic = rememberUiHaptics()
-    val feedback = { haptic(UiHaptic.Select); onClick() }
-    val modifier = if (selected != null)
-        Modifier.toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = { feedback() })
-    else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = feedback)
-    Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.38f).clip(CircleShape)
-        .background(if (selected == true) colors.raised else colors.surface)
-        .semantics { contentDescription = label }.then(modifier), contentAlignment = Alignment.Center) {
-        AppSymbol(symbol, modifier = symbolModifier.size(22.dp))
-        if (selected == true) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(6.dp).clip(CircleShape).background(colors.accent))
-    }
-}
-
-@Composable
 internal fun PlatformMusicHeading(title: String, count: String?, shuffle: LabeledAction? = null,
     sortLabels: List<String> = emptyList(), selectedSort: Int = -1, onSort: (Int) -> Unit = {}, grid: Boolean? = null, onGrid: (Boolean) -> Unit = {}) {
     var showSort by remember { mutableStateOf(false) }
@@ -67,7 +50,7 @@ internal fun PlatformMusicHeading(title: String, count: String?, shuffle: Labele
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val controls: @Composable () -> Unit = {
-                if (sortLabels.isNotEmpty()) PlatformMusicIcon(UiSymbol.Sort, stringResource(R.string.ui_music_sort)) { showSort = true }
+                if (sortLabels.isNotEmpty()) MusicIconButton(UiSymbol.Sort, stringResource(R.string.ui_music_sort)) { showSort = true }
                 if (grid != null) AppChoice(
                     listOf(Choice(stringResource(R.string.ui_music_grid), { AppSymbol(UiSymbol.Grid) }, iconOnly = true),
                         Choice(stringResource(R.string.ui_music_list), { AppSymbol(UiSymbol.List) }, iconOnly = true)),
@@ -179,7 +162,7 @@ internal fun PlatformMusicPanel(title: String, close: () -> Unit, body: @Composa
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 AppText(title, Modifier.weight(1f).semantics { heading() }, TextRole.Headline)
-                PlatformMusicIcon(UiSymbol.Close, stringResource(R.string.ui_music_close), onClick = close)
+                MusicIconButton(UiSymbol.Close, stringResource(R.string.ui_music_close), onClick = close)
             }
             body()
         }

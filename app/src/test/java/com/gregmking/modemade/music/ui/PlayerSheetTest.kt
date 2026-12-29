@@ -48,7 +48,7 @@ class PlayerSheetTest {
 
     private fun show(tall: Boolean = false) = rule.setContent {
         dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-        PlayerSheet(open, onClose = { open = false }, onBack = { backs++; if (preview) open = false },
+        AppPlayerSheet(open, onClose = { open = false }, onBack = { backs++; if (preview) open = false },
             previewBack = preview, onCovers = {}) { modifier ->
             Box(modifier.fillMaxSize().testTag("sheet")) {
                 if (tall) Column(Modifier.fillMaxSize().testTag("page").verticalScroll(rememberScrollState())) {

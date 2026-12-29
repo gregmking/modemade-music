@@ -45,15 +45,6 @@ internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: Playba
 }
 
 @Composable
-internal fun PlatformMusicIcon(symbol: UiSymbol, label: String, enabled: Boolean = true, selected: Boolean? = null,
-    symbolModifier: Modifier = Modifier, onClick: () -> Unit) {
-    if (selected == null) IconButton(onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-        AppSymbol(symbol, label, symbolModifier)
-    } else IconToggleButton(checked = selected, onCheckedChange = { onClick() }, enabled = enabled,
-        shapes = IconButtonDefaults.toggleableShapes()) { AppSymbol(symbol, label, symbolModifier) }
-}
-
-@Composable
 internal fun PlatformMusicHeading(title: String, count: String?, shuffle: LabeledAction? = null,
     sortLabels: List<String> = emptyList(), selectedSort: Int = -1, onSort: (Int) -> Unit = {}, grid: Boolean? = null, onGrid: (Boolean) -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
@@ -217,7 +208,7 @@ internal fun PlatformMusicPanel(title: String, close: () -> Unit, body: @Composa
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
-                PlatformMusicIcon(UiSymbol.Close, stringResource(R.string.ui_music_close), onClick = close)
+                MusicIconButton(UiSymbol.Close, stringResource(R.string.ui_music_close), onClick = close)
             }
             body()
         }

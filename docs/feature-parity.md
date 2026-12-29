@@ -14,6 +14,7 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [x] Swiped rows pull their neighbours and spring back or leave, as in Refrain; the mini player follows the finger. In Nothing, pages run behind one frosted dock.
 - [x] Search keeps its last results while the next load, folder setup shows what was found, and the playing-from label opens its page.
 - [ ] Actual physical-device playback/background, MediaStore/SD removal/replug, TalkBack and same-signer release upgrade/skin-switch storage compatibility before signed publication.
+- [x] Each look has its own app icon, themed too, and records its own startup profile.
 
 ## Follow-on parity candidate (source implementation; integrated and physical-device validation tracked separately)
 
