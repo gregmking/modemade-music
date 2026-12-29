@@ -4,24 +4,17 @@ import java.time.temporal.WeekFields
 import java.time.LocalTime
 import android.text.format.DateFormat
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.library.ListeningSummary
@@ -189,30 +182,15 @@ internal fun hourFormat(locale: Locale,is24Hour: Boolean): DateTimeFormatter =
 
 internal fun weekFrom(first: DayOfWeek): List<DayOfWeek> = List(7) { first.plus(it.toLong()) }
 
-/** Charts use the same real time buckets in both skins; palette, typography and surfaces belong to the skin. */
+/** Charts use the same real time buckets in both skins; Pixel draws full-pill bars and Nothing draws quantized dot columns. */
 @Composable
 private fun StatsBars(title: String,values: List<Long>,labels: List<String>,description: String?) {
-    val max = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
-    val c = Modemade.tokens.colors
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val max = values.maxOrNull() ?: 0L
+    val peak = values.indices.firstOrNull { values[it] == max && max > 0L }
     AppSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(title,role = TextRole.Title)
-            Canvas(Modifier.fillMaxWidth().height(110.dp).semantics { contentDescription = description ?: title }) {
-                val pitch = size.width / values.size.coerceAtLeast(1)
-                val width = pitch * .67f
-                val radius = minOf(width * .18f,4.dp.toPx())
-                values.forEachIndexed { i,value ->
-                    val h = ((value.toDouble() / max).coerceIn(0.0,1.0) * size.height).toFloat()
-                    val height = if (value > 0L) h.coerceAtLeast(2.dp.toPx()) else 1.dp.toPx()
-                    drawRoundRect(if (value == max && value > 0L) c.accent else c.outline,
-                        topLeft = Offset(chartBucketIndex(i,values.size,rtl)*pitch + (pitch-width)/2f,size.height-height),
-                        size = Size(width,height),cornerRadius = CornerRadius(radius))
-                }
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                labels.forEach { AppText(it,role = TextRole.Caption,tone = TextTone.Secondary,maxLines = 1) }
-            }
+            AppStatsChart(values, peak, labels, description ?: title, height = 110.dp)
             description?.let { AppText(it,role = TextRole.Supporting,tone = TextTone.Secondary) }
         }
     }

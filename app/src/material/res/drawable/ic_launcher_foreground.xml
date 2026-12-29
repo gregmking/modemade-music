@@ -1,15 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Two notes joined by the wave the player draws. Its colors are its own; the themed icon follows the wallpaper. -->
+<!-- Sculpted 12-lobe expressive disc with luminous coral-to-crimson gradient and centered play jewel. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:translateX="-1.6">
-        <group android:scaleX="0.8" android:scaleY="0.8" android:pivotX="54" android:pivotY="54">
-            <path android:strokeColor="#A83A12" android:strokeWidth="8.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45,73V39.5C50,33 55,32 60,35.5S70,38 76,31V66" />
-            <path android:fillColor="#FF8B57" android:pathData="M26,73a11.5,11.5 0,1 0,23 0a11.5,11.5 0,1 0,-23 0z" />
-            <path android:fillColor="#FF8B57" android:pathData="M57,66a11.5,11.5 0,1 0,23 0a11.5,11.5 0,1 0,-23 0z" />
-        </group>
+    <group android:scaleX="0.86" android:scaleY="0.86" android:pivotX="54" android:pivotY="54">
+        <path android:pathData="M54,20 C59,20 62,23.2 66.5,24.4 C71,25.6 75.5,24.2 79,27.7 C82.5,31.2 81.1,35.7 82.3,40.2 C83.5,44.7 88,49 88,54 C88,59 83.5,63.3 82.3,67.8 C81.1,72.3 82.5,76.8 79,80.3 C75.5,83.8 71,82.4 66.5,83.6 C62,84.8 59,88 54,88 C49,88 46,84.8 41.5,83.6 C37,82.4 32.5,83.8 29,80.3 C25.5,76.8 26.9,72.3 25.7,67.8 C24.5,63.3 20,59 20,54 C20,49 24.5,44.7 25.7,40.2 C26.9,35.7 25.5,31.2 29,27.7 C32.5,24.2 37,25.6 41.5,24.4 C46,23.2 49,20 54,20 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="20"
+                    android:startY="20"
+                    android:endX="88"
+                    android:endY="88">
+                    <item android:offset="0" android:color="#FFFF9A5C" />
+                    <item android:offset="0.52" android:color="#FFF25C38" />
+                    <item android:offset="1" android:color="#FFC82F22" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillAlpha="0.24" android:pathData="M54,33a21,21 0,1 0,0.01 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="33"
+                    android:startY="33"
+                    android:endX="75"
+                    android:endY="75">
+                    <item android:offset="0" android:color="#FFFFE0B5" />
+                    <item android:offset="1" android:color="#FFFF7F4D" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeAlpha="0.42"
+            android:strokeWidth="3.2"
+            android:strokeLineCap="round"
+            android:pathData="M35.5,46 A20.5,20.5 0,0 1,62 35.2" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M46.5,44.6 C46.5,42 49.3,40.4 51.6,41.7 L67.4,50.9 C69.7,52.2 69.7,55.6 67.4,56.9 L51.6,66.1 C49.3,67.4 46.5,65.8 46.5,63.2 Z" />
     </group>
 </vector>

@@ -154,4 +154,5 @@ internal fun PlatformMusicPanel(title: String, close: () -> Unit, body: @Composa
 
 /** The page says it all, so the tab's name isn't repeated over it. */
 @Composable
-internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, title: String, detail: String, action: LabeledAction) = AppEmptyPage(title, detail, action, Modifier.bleed(Modemade.tokens.spacing.page).padding(top = 72.dp), colorResource(R.color.app_mark))
+internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, title: String, detail: String, action: LabeledAction) =
+    AppEmptyPage(title, detail, action, Modifier.bleed(Modemade.tokens.spacing.page).padding(top = 56.dp), colorResource(R.color.app_mark), EmptyScene.Library)
