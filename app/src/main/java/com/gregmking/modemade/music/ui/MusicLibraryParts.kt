@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.gregmking.modemade.design.api.Modemade
@@ -22,7 +23,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /** What the top of a page about some music has to say. The skin chooses which of it to say, and how. */
 internal class MusicHero(
@@ -91,7 +91,7 @@ private fun playedWhen(playedAt: Long): String = when (val when_ = listenedWhen(
     ListenedWhen.Today -> stringResource(R.string.ui_music_played_today)
     ListenedWhen.LastNight -> stringResource(R.string.ui_music_played_last_night)
     ListenedWhen.Yesterday -> stringResource(R.string.ui_music_played_yesterday)
-    is ListenedWhen.Weekday -> stringResource(R.string.ui_music_played_on, when_.day.getDisplayName(TextStyle.FULL, Locale.getDefault()))
+    is ListenedWhen.Weekday -> stringResource(R.string.ui_music_played_on, when_.day.getDisplayName(TextStyle.FULL, LocalResources.current.configuration.locales[0]))
     ListenedWhen.Earlier -> stringResource(R.string.ui_music_played_earlier)
 }
 
