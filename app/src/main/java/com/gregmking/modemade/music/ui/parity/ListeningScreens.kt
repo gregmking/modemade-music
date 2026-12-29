@@ -49,12 +49,11 @@ internal fun MusicStatisticsScreen(
     val bySong = remember(library.tracks) { library.tracks.associateBy { it.id } }
     val artistIds = remember(library.artists) { library.artists.mapTo(HashSet()) { it.id } }
     val albumIds = remember(library.albums) { library.albums.mapTo(HashSet()) { it.id } }
+    val periods = listOf(R.string.ui_parity_week,R.string.ui_parity_month,R.string.ui_parity_year,R.string.ui_parity_all_time).map { stringResource(it) }
     LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") {
             PlatformMusicHeading(stringResource(R.string.ui_parity_listening),null)
-            AppChoice(listOf(Choice(stringResource(R.string.ui_parity_week)), Choice(stringResource(R.string.ui_parity_month)),
-                Choice(stringResource(R.string.ui_parity_year)), Choice(stringResource(R.string.ui_parity_all_time))),
-                state.period.ordinal,{ actions.selectStatsPeriod(StatsPeriod.entries[it]) })
+            AppChoice(periods.map { Choice(it) },state.period.ordinal,{ actions.selectStatsPeriod(StatsPeriod.entries[it]) })
         }
         // A finished year is news; otherwise the figures asked for come first.
         val ready = state.recapReadyYear != null
@@ -64,7 +63,7 @@ internal fun MusicStatisticsScreen(
             summary.isEmpty -> item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_no_listening),
                 detail = stringResource(R.string.ui_parity_listening_private)) }
             else -> {
-                item("totals") { ListeningTotals(summary) }
+                item("totals") { ListeningTotals(summary,periods[state.period.ordinal]) }
                 if (state.years.isNotEmpty() && !ready) item("recap") { RecapLinks(state,openRecap) }
                 if (summary.topSongs.isNotEmpty()) {
                     item("songs-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_top_songs)) }
@@ -122,9 +121,9 @@ private fun RecapLinks(state: MusicStatisticsUiState, openRecap: (Int)->Unit) {
 }
 
 @Composable
-private fun ListeningTotals(summary: ListeningSummary) {
+private fun ListeningTotals(summary: ListeningSummary,period: String) {
     val format = remember { NumberFormat.getIntegerInstance() }
-    PlatformMusicSection(stringResource(R.string.ui_parity_listening))
+    PlatformMusicSection(period)
     AppSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AppText(format.format(playedMinutes(summary.totals.ms)),role = TextRole.Display)
