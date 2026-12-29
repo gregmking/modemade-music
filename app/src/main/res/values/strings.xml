@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Modemade Music</string>
+    <!-- Under the icon, where the full name would be cut off. -->
+    <string name="launcher_name">Music</string>
 </resources>

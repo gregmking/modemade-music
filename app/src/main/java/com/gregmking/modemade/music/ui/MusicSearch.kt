@@ -63,7 +63,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
     val rows = SearchRows(library, playback, actions, nav, words, hideKeyboard, if (gallery) 0 else 1)
     fun go(route: MusicRoute, id: Long) { nav.fromSearch(); close(); nav.open(route, id) }
     val page = Modemade.tokens.spacing.page
-    MusicSwipeList(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = page, end = page, top = 16.dp,
+    MusicSwipeList(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = page, end = page, top = if (gallery) 16.dp else 0.dp,
         bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
         if (best != null) item("best") { BestMatch(best, playback, actions, hideKeyboard) }
         if (songs.isNotEmpty()) {

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gregmking.modemade.design.api.*
+import androidx.compose.ui.res.colorResource
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
@@ -153,4 +154,4 @@ internal fun PlatformMusicPanel(title: String, close: () -> Unit, body: @Composa
 
 /** The page says it all, so the tab's name isn't repeated over it. */
 @Composable
-internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, title: String, detail: String, action: LabeledAction) = AppEmptyPage(title, detail, action, Modifier.bleed(Modemade.tokens.spacing.page).padding(top = 72.dp))
+internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, title: String, detail: String, action: LabeledAction) = AppEmptyPage(title, detail, action, Modifier.bleed(Modemade.tokens.spacing.page).padding(top = 72.dp), colorResource(R.color.app_mark))

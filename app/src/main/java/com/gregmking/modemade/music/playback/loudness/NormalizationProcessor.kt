@@ -16,7 +16,7 @@ import androidx.media3.common.audio.AudioProcessorChain
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.DefaultAudioSink
-import com.gregmking.modemade.music.playback.LevelTap
+import com.gregmking.modemade.design.api.LevelTap
 import com.gregmking.modemade.music.playback.PlaybackExtras
 import com.gregmking.modemade.music.playback.SoundLevelStore
 import java.nio.ByteBuffer
