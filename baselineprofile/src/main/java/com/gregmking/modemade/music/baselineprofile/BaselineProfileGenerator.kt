@@ -145,14 +145,17 @@ class BaselineProfileGenerator {
         backToLibrary() // past the queue and Now Playing
     }
 
-    /** Goes back until the tabs show. One press at a time: a sheet still sliding away takes the next one too. */
+    /**
+     * Goes back until the tabs show. One press at a time: a sheet still sliding away takes the next one too.
+     * Only the tabs say Library: Your listening counts Artists as well.
+     */
     private fun MacrobenchmarkScope.backToLibrary() {
         repeat(4) {
-            if (device.wait(Until.hasObject(By.text("Artists")), 2_000)) return
+            if (device.wait(Until.hasObject(By.text("Library")), 2_000)) return
             device.pressBack()
             device.waitForIdle()
         }
-        expect(device.wait(Until.hasObject(By.text("Artists")), 5_000)) { "Back didn't return to the library" }
+        expect(device.wait(Until.hasObject(By.text("Library")), 5_000)) { "Back didn't return to the library" }
     }
 
     /** Library › Your listening, through each time range. The few seconds played may not count yet. */
