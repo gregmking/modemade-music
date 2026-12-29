@@ -39,7 +39,7 @@ internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: Playba
 
 /** The title with its buttons beside it. A second line only for pages that have no buttons to say it all. */
 @Composable
-internal fun PlatformMusicHeading(title: String, count: String?, number: Int? = null, shuffle: LabeledAction? = null, sort: MusicSortMenu? = null) {
+internal fun PlatformMusicHeading(title: String, count: String?, shuffle: LabeledAction? = null, sort: MusicSortMenu? = null) {
     val large = LocalDensity.current.fontScale >= 1.3f
     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = if (sort?.grid == true) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -95,6 +95,10 @@ internal fun PlatformMusicSection(title: String, count: Int? = null) {
 /** The list itself says enough. */
 @Composable
 internal fun PlatformMusicListFoot(count: Int, durationMs: Long) = Unit
+
+/** A few words on the page itself, under a title or a list. */
+@Composable
+internal fun PlatformMusicNote(text: String, modifier: Modifier = Modifier) = AppText(text, modifier, TextRole.Caption, TextTone.Secondary)
 
 /** The cover's light on the wall behind it, gone by the time the list starts. */
 @Composable
@@ -156,3 +160,19 @@ internal fun PlatformMusicPanel(title: String, close: () -> Unit, body: @Composa
 @Composable
 internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, title: String, detail: String, action: LabeledAction) =
     AppEmptyPage(title, detail, action, EmptyScene.Library, Modifier.bleed(Modemade.tokens.spacing.page).padding(top = 56.dp), colorResource(R.color.app_mark))
+
+internal val PlatformFolderSide = 16.dp
+
+@Composable
+internal fun PlatformFolderIntro(title: String, intro: String) = Column(Modifier.padding(bottom = 8.dp)) {
+    AppText(title, role = TextRole.Display, modifier = Modifier.semantics { heading() })
+    AppText(intro, Modifier.padding(top = 8.dp), TextRole.Body, TextTone.Secondary)
+}
+
+@Composable
+internal fun PlatformFolderRow(position: GroupPosition, label: String, on: Boolean, set: (Boolean) -> Unit, detail: String) =
+    AppSurface(Modifier.fillMaxWidth().padding(bottom = if (position.index < position.count - 1) 8.dp else 0.dp)) { AppToggle(label, on, set, detail = detail) }
+
+@Composable
+internal fun PlatformSleepStatus(status: String, on: Boolean, modifier: Modifier) =
+    AppText(status, modifier, TextRole.Numeric, if (on) TextTone.Accent else TextTone.Secondary)

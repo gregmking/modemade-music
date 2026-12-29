@@ -337,7 +337,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
         item("header") {
             PlatformMusicHeading(folder.name.ifBlank { stringResource(R.string.ui_parity_folders_browse) },
                 pluralStringResource(R.plurals.ui_music_song_count,count,count))
-            AppText(folder.path, role = TextRole.Caption, tone = TextTone.Secondary)
+            PlatformMusicNote(folder.path)
             AppActionPair(
                 LabeledAction(stringResource(R.string.ui_music_play),{ actions.playFolder(path) },playback.connected && count>0,{ AppSymbol(UiSymbol.Play) }),
                 LabeledAction(stringResource(R.string.ui_music_shuffle),{ actions.playFolder(path,true) },playback.connected && count>0,{ AppSymbol(UiSymbol.Shuffle) }),

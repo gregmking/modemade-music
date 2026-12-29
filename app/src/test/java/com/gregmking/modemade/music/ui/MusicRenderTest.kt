@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -314,6 +315,18 @@ class MusicRenderTest {
         rule.onNodeWithText("Continue").assertIsEnabled()
         rule.runOnIdle { folders = folders.map { it.copy(enabled = false) } }
         rule.onNodeWithText("Continue").assertIsNotEnabled()
+    }
+
+    @Test fun foldersStartBelowThePagesHeader() {
+        rule.setContent {
+            MusicTestTheme {
+                CompositionLocalProvider(com.gregmking.modemade.design.api.LocalPageTop provides 100.dp) {
+                    MusicFolderList(MusicLibraryUiState(foldersLoaded = true, folders = listOf(MusicFolderUi("Music/", true, 12))), FakeMusicActions(), setup = false)
+                }
+            }
+        }
+        val top = rule.onNodeWithText("Music folders").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top >= with(rule.density) { 100.dp.toPx() })
     }
 
     private fun sample(): Pair<MusicLibraryUiState, PlaybackState> {

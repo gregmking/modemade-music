@@ -1,39 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A record on its platter: one groove, a spindle and a red needle. -->
+<!-- A record, solid but for a glint and its label, with a red spindle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:strokeColor="#29FFFFFF"
-        android:strokeWidth="1.2"
-        android:pathData="M54,20a34,34 0,1 0,0.01 0z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="radial"
-                android:centerX="44"
-                android:centerY="38"
-                android:gradientRadius="48">
-                <item android:offset="0" android:color="#FF2D2D2D" />
-                <item android:offset="1" android:color="#FF141414" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path
-        android:strokeColor="#38FFFFFF"
-        android:strokeWidth="1.6"
-        android:pathData="M54,29.5a24.5,24.5 0,1 0,0.01 0z" />
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="4.4"
-        android:pathData="M67.5,44.5 A16.5,16.5 0,1 1,54 37.5" />
-    <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#FF000000"
         android:fillType="evenOdd"
-        android:pathData="M54,47.8a6.2,6.2 0,1 0,0.01 0z M54,51.8a2.2,2.2 0,1 0,0.01 0z" />
+        android:pathData="M32,54a22,22 0,1 1,44 0a22,22 0,1 1,-44 0z M45,54a9,9 0,1 1,18 0a9,9 0,1 1,-18 0z" />
     <path
-        android:fillColor="#E3262E"
-        android:pathData="M71.5,31.5a5,5 0,1 0,0.01 0z" />
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M54,38.5A15.5,15.5 0,0 1,69.5 54" />
+    <path
+        android:fillColor="#FFD71921"
+        android:fillType="evenOdd"
+        android:pathData="M49.5,54a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0z" />
 </vector>
