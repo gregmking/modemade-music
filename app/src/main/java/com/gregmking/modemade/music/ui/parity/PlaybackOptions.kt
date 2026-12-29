@@ -110,20 +110,25 @@ internal fun MusicPlaybackPreferences(
     var preview by remember { mutableStateOf<Float?>(null) }
     val value = crossfadeSeconds.coerceIn(0, 12)
     val shown = preview?.let { (it * 12f).roundToInt() } ?: value
+    val count = if (lyricsOnline != null) 3 else 2
     PlatformMusicSection(stringResource(R.string.ui_parity_playback))
     AppListGroup {
-        AppSurface(Modifier.fillMaxWidth()) {
-            AppToggle(stringResource(R.string.ui_parity_normalization), normalizationEnabled, setNormalization,
-                detail = stringResource(R.string.ui_parity_normalization_description))
-        }
-        AppSurface(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    AppText(stringResource(R.string.ui_parity_crossfade), Modifier.weight(1f), TextRole.Title)
-                    AppText(if (shown == 0) stringResource(R.string.ui_parity_off) else pluralStringResource(R.plurals.ui_parity_seconds, shown, shown),
-                        role = TextRole.Numeric, tone = TextTone.Accent)
+        AppToggle(stringResource(R.string.ui_parity_normalization), normalizationEnabled, setNormalization,
+            detail = stringResource(R.string.ui_parity_normalization_description), groupPosition = GroupPosition(0, count),
+            leading = { AppSettingIcon(UiSymbol.Volume, SettingTone.Warm) })
+        AppContentRow(GroupPosition(1, count)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Modemade.tokens.spacing.iconGap)) {
+                    AppSettingIcon(UiSymbol.Songs, SettingTone.Warm)
+                    Column(Modifier.weight(1f)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            AppText(stringResource(R.string.ui_parity_crossfade), Modifier.weight(1f), TextRole.RowTitle)
+                            AppText(if (shown == 0) stringResource(R.string.ui_parity_off) else pluralStringResource(R.plurals.ui_parity_seconds, shown, shown),
+                                role = TextRole.Numeric, tone = TextTone.Accent)
+                        }
+                        AppText(stringResource(R.string.ui_parity_crossfade_description), role = TextRole.Supporting, tone = TextTone.Secondary)
+                    }
                 }
-                AppText(stringResource(R.string.ui_parity_crossfade_description), role = TextRole.Supporting, tone = TextTone.Secondary)
                 // Commit-only setting interaction. Preview updates the display without launching
                 // a DataStore write per pixel; accessibility announces actual seconds, not percent.
                 AppSeekBar(position = { value / 12f }, label = stringResource(R.string.ui_parity_crossfade),
@@ -135,10 +140,9 @@ internal fun MusicPlaybackPreferences(
                     })
             }
         }
-        if (lyricsOnline != null) AppSurface(Modifier.fillMaxWidth()) {
-            AppToggle(stringResource(R.string.ui_parity_lyrics_online), lyricsOnline, setLyricsOnline,
-                detail = stringResource(R.string.ui_parity_lyrics_online_privacy))
-        }
+        if (lyricsOnline != null) AppToggle(stringResource(R.string.ui_parity_lyrics_online), lyricsOnline, setLyricsOnline,
+            detail = stringResource(R.string.ui_parity_lyrics_online_privacy), groupPosition = GroupPosition(2, count),
+            leading = { AppSettingIcon(UiSymbol.Lyrics, SettingTone.Warm) })
     }
     MusicEqualizerAction(audioSessionId)
 }
@@ -149,17 +153,25 @@ internal fun MusicThemePreferences(
     wallpaperColors: Boolean?, defaultWallpaperColors: Boolean, onWallpaperColors: (Boolean?) -> Unit,
 ) {
     PlatformMusicSection(stringResource(R.string.ui_parity_appearance))
-    AppSurface(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppText(stringResource(R.string.ui_parity_theme), role = TextRole.Title)
-            AppChoice(listOf(Choice(stringResource(R.string.ui_parity_theme_system)),
-                Choice(stringResource(R.string.ui_parity_theme_light)), Choice(stringResource(R.string.ui_parity_theme_dark))),
-                selectedIndex = mode.ordinal, onSelect = { onMode(ThemeMode.entries[it]) })
-            AppToggle(stringResource(R.string.ui_parity_wallpaper_colors),wallpaperColors ?: defaultWallpaperColors,
-                { onWallpaperColors(it) })
-            if (wallpaperColors != null) AppButton(stringResource(R.string.ui_parity_skin_default),{ onWallpaperColors(null) },kind = ButtonKind.Text)
+    AppListGroup {
+        AppContentRow(GroupPosition(0, 2)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppText(stringResource(R.string.ui_parity_theme), role = TextRole.RowTitle)
+                AppThemePreview(
+                    mode = mode,
+                    onMode = onMode,
+                    labels = listOf(
+                        stringResource(R.string.ui_parity_theme_system),
+                        stringResource(R.string.ui_parity_theme_light),
+                        stringResource(R.string.ui_parity_theme_dark),
+                    ),
+                )
+            }
         }
+        AppToggle(stringResource(R.string.ui_parity_wallpaper_colors), wallpaperColors ?: defaultWallpaperColors,
+            { onWallpaperColors(it) }, groupPosition = GroupPosition(1, 2), leading = { AppSettingIcon(UiSymbol.Palette, SettingTone.Accent) })
     }
+    if (wallpaperColors != null) AppButton(stringResource(R.string.ui_parity_skin_default), { onWallpaperColors(null) }, kind = ButtonKind.Text)
 }
 
 /** Android manages effects for this actual Media3 session; hide the control if there is no handler. */
@@ -176,7 +188,7 @@ internal fun MusicEqualizerAction(audioSessionId: Int) {
     val available = remember(context, audioSessionId) { audioSessionId > 0 && intent.resolveActivity(context.packageManager) != null }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     if (available) {
-        AppListRow(stringResource(R.string.ui_parity_equalizer), leading = { AppSymbol(UiSymbol.Equalizer) },
+        AppListRow(stringResource(R.string.ui_parity_equalizer), leading = { AppSettingIcon(UiSymbol.Equalizer, SettingTone.Warm) },
             trailing = { AppSymbol(UiSymbol.ChevronRight) }, onClick = {
                 failed = try { launcher.launch(intent); false } catch (_: ActivityNotFoundException) { true } catch (_: SecurityException) { true }
             })

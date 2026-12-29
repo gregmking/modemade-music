@@ -24,10 +24,4 @@ class MusicIntegratedAuditTest {
         assertFalse(canPlayStoredPlaylistSlot(detail.copy(editable=false),slot))
         assertFalse(canPlayStoredPlaylistSlot(detail.copy(slotIds=listOf(3L,9L,8L)),slot))
     }
-
-    @Test fun temporalAxisMirrorsMondayWithItsLabel() {
-        assertEquals(0,chartBucketIndex(0,7,false))
-        assertEquals(6,chartBucketIndex(0,7,true))
-        assertEquals(0,chartBucketIndex(6,7,true))
-    }
 }

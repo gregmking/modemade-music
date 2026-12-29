@@ -12,6 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
@@ -47,6 +49,19 @@ internal fun MusicSettingsScreen(
     }
     LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") { PlatformMusicHeading(stringResource(R.string.ui_parity_settings),null) }
+        item("brand") {
+            val summary = settings.libraryStats?.let {
+                librarySummaryMessage(resources, it.songs, it.albums, it.artists, mediaTime(it.durationMs))
+            }
+            AppAboutCard(
+                name = stringResource(R.string.app_name),
+                version = BuildConfig.VERSION_NAME,
+                mark = { AppIconMark(painterResource(R.drawable.ic_launcher_foreground), colorResource(R.color.icon_background)) },
+                modifier = Modifier.padding(bottom = 8.dp),
+                summary = summary,
+                tag = stringResource(R.string.ui_parity_about_tag),
+            )
+        }
         item("appearance") {
             MusicThemePreferences(com.gregmking.modemade.design.api.ThemeMode.valueOf(settings.themeMode.name),
                 { actions.setThemeMode(ThemeMode.valueOf(it.name)) },settings.wallpaperColors,
@@ -60,43 +75,40 @@ internal fun MusicSettingsScreen(
         item("library") {
             PlatformMusicSection(stringResource(R.string.ui_music_library))
             AppListGroup {
-                AppListRow(stringResource(R.string.ui_music_folders),leading = { AppSymbol(UiSymbol.Folder) },
+                AppListRow(stringResource(R.string.ui_music_folders),leading = { AppSettingIcon(UiSymbol.Folder, SettingTone.Green) },
                     trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(0,2),onClick = openFolders)
                 AppListRow(stringResource(R.string.ui_music_rescan),
+                    leading = { AppSettingIcon(UiSymbol.Refresh, SettingTone.Green) },
                     subtitle = settings.lastSyncedAt?.let { stringResource(R.string.ui_parity_last_synced,
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(Date(it))) },
                     groupPosition = GroupPosition(1,2),onClick = basic::rescan)
             }
-            settings.libraryStats?.let {
-                AppText(librarySummaryMessage(resources,it.songs,it.albums,it.artists,mediaTime(it.durationMs)),
-                    Modifier.padding(12.dp),TextRole.Supporting,TextTone.Secondary)
-            }
         }
         item("backup") {
             PlatformMusicSection(stringResource(R.string.ui_parity_backup))
-            AppText(stringResource(R.string.ui_parity_backup_description),Modifier.padding(8.dp),TextRole.Supporting,TextTone.Secondary)
+            AppText(stringResource(R.string.ui_parity_backup_description),Modifier.padding(horizontal = Modemade.tokens.spacing.textInset,vertical = 8.dp),TextRole.Supporting,TextTone.Secondary)
             state.backupActivity?.let { active ->
                 AppStatus(StatusKind.Loading,stringResource(if (active == BackupActivity.BackingUp) R.string.ui_parity_backing_up else R.string.ui_parity_restoring))
             }
             AppListGroup {
-                AppListRow(stringResource(R.string.ui_parity_backup_file),leading = { AppSymbol(UiSymbol.Download) },
+                AppListRow(stringResource(R.string.ui_parity_backup_file),leading = { AppSettingIcon(UiSymbol.Download, SettingTone.Cool) },
                     groupPosition = GroupPosition(0,2),enabled = state.backupActivity == null,onClick = {
                         try { writer.launch("Modemade Music backup.json") }
                         catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_backup_failed)) }
                     })
-                AppListRow(stringResource(R.string.ui_parity_restore_file),leading = { AppSymbol(UiSymbol.Folder) },
+                AppListRow(stringResource(R.string.ui_parity_restore_file),leading = { AppSettingIcon(UiSymbol.Undo, SettingTone.Cool) },
                     groupPosition = GroupPosition(1,2),enabled = state.backupActivity == null,onClick = { restoreConfirm = true })
             }
         }
         item("about") {
             PlatformMusicSection(stringResource(R.string.ui_parity_about))
             AppListGroup {
-                AppListRow(stringResource(R.string.app_name),subtitle = BuildConfig.VERSION_NAME,
-                    groupPosition = GroupPosition(0,4),leading = { AppSymbol(UiSymbol.Info) })
-                AppListRow(stringResource(R.string.ui_parity_licenses),leading = { AppSymbol(UiSymbol.Info) },
-                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(1,4),onClick = openNotices)
-                AppListRow(stringResource(R.string.ui_parity_feedback),groupPosition=GroupPosition(2,4),onClick={openLink("https://github.com/gregmking/modemade-music/issues")})
-                AppListRow(stringResource(R.string.ui_parity_privacy),groupPosition=GroupPosition(3,4),onClick={openLink("https://github.com/gregmking/modemade-music/blob/main/PRIVACY.md")})
+                AppListRow(stringResource(R.string.ui_parity_licenses),leading = { AppSettingIcon(UiSymbol.Info, SettingTone.Neutral) },
+                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(0,3),onClick = openNotices)
+                AppListRow(stringResource(R.string.ui_parity_feedback),leading = { AppSettingIcon(UiSymbol.Edit, SettingTone.Neutral) },
+                    trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(1,3),onClick={openLink("https://github.com/gregmking/modemade-music/issues")})
+                AppListRow(stringResource(R.string.ui_parity_privacy),leading = { AppSettingIcon(UiSymbol.Shield, SettingTone.Neutral) },
+                    trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(2,3),onClick={openLink("https://github.com/gregmking/modemade-music/blob/main/PRIVACY.md")})
             }
         }
     }
