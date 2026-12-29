@@ -11,6 +11,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
@@ -167,8 +168,7 @@ class BaselineProfileGenerator {
         // down behind the mini player. Scroll until Folders, two rows further, shows: the row is
         // then clear of the mini player, and a tap can't open Now Playing instead.
         try {
-            device.findObject(By.scrollable(true))
-                ?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Folders")))
+            list()?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Folders")))
         } catch (_: StaleObjectException) {
             // Redrawn while scrolling: the tap below still finds the row if it's on screen.
         }
@@ -199,7 +199,7 @@ class BaselineProfileGenerator {
             tap(By.text("Library"))
             device.waitForIdle()
             try {
-                device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Settings")))
+                list()?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Settings")))
             } catch (_: StaleObjectException) {
                 // Redrawn while scrolling: the tap below still finds the row if it's on screen.
             }
@@ -217,12 +217,16 @@ class BaselineProfileGenerator {
         Thread.sleep(600)
     }
 
+    /** The page's list. It runs behind the mini player, and a swipe up that starts there opens Now Playing: stay clear. */
+    private fun MacrobenchmarkScope.list(): UiObject2? = device.findObject(By.scrollable(true))?.apply {
+        val side = device.displayWidth / 5
+        setGestureMargins(side, side, side, device.displayHeight / 4)
+    }
+
     private fun MacrobenchmarkScope.flingList() {
         for (direction in listOf(Direction.DOWN, Direction.UP)) {
             try {
-                val list = device.findObject(By.scrollable(true)) ?: return
-                list.setGestureMargin(device.displayWidth / 5)
-                list.fling(direction)
+                (list() ?: return).fling(direction)
             } catch (_: StaleObjectException) {
                 // The list was redrawn while being found; carry on with the next fling.
             }
