@@ -1,5 +1,8 @@
 package com.gregmking.modemade.music.ui
 
+import com.gregmking.modemade.music.playback.PlayContext
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
@@ -61,8 +64,12 @@ internal fun MusicPlayerTop(library: MusicLibraryUiState, playback: PlaybackStat
             PlatformMusicIcon(UiSymbol.Lyrics,stringResource(R.string.ui_parity_lyrics),selected = nav.lyricsOpen) {
                 nav.lyricsOpen = !nav.lyricsOpen
             }
-            PlatformMusicIcon(UiSymbol.Timer,stringResource(if (playback.sleepTimer.on) R.string.ui_parity_timer_active else R.string.ui_parity_sleep_timer)) {
-                nav.timerOpen = true
+            Box {
+                PlatformMusicIcon(UiSymbol.Timer,stringResource(if (playback.sleepTimer.on) R.string.ui_parity_timer_active else R.string.ui_parity_sleep_timer)) {
+                    nav.timerOpen = true
+                }
+                if (playback.sleepTimer.on) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(8.dp)
+                    .background(Modemade.tokens.colors.accent,CircleShape))
             }
         }
         if (!external) {
@@ -91,7 +98,10 @@ internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: Playbac
     })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         playback.contextLabel?.takeUnless { it.isBlank() }?.let {
-            AppText(it, role = TextRole.Caption, tone = TextTone.Secondary, maxLines = 1)
+            val open = if (parity == null) null else contextRoute(playback.context,library)
+            AppText(it, if (open == null) Modifier else Modifier.heightIn(min = 48.dp).clickable(role = Role.Button,
+                onClickLabel = stringResource(R.string.ui_music_open_source)) { nav.closePlayer(); nav.open(open.first,open.second) }.wrapContentHeight(),
+                role = TextRole.Caption, tone = TextTone.Secondary, maxLines = 1)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -237,4 +247,14 @@ internal fun MusicModalPanel(title: String, onDismiss: () -> Unit, body: @Compos
         MusicNoticeBar()
         body()
     }
+}
+
+/** The page the queue was started from, if it's still in the library. */
+private fun contextRoute(context: PlayContext?, library: MusicLibraryUiState): Pair<MusicRoute,Long>? = when (context) {
+    is PlayContext.Album -> (MusicRoute.Album to context.id).takeIf { library.albums.any { it.id == context.id } }
+    is PlayContext.Artist -> (MusicRoute.Artist to context.id).takeIf { library.artists.any { it.id == context.id } }
+    is PlayContext.LikedByArtist -> (MusicRoute.ArtistLiked to context.artistId).takeIf { library.artists.any { it.id == context.artistId } }
+    is PlayContext.Playlist -> MusicRoute.Playlist to context.id
+    is PlayContext.Genre -> MusicRoute.Genre to context.id
+    else -> null
 }

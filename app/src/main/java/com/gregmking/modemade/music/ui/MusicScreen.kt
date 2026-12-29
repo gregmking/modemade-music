@@ -83,6 +83,10 @@ internal class MusicNavigation {
         searchOpenRequest = 0L
         this.route = route; this.id = id; this.path = path
     }
+    /** Picking from the list beside a page swaps that page, so Back doesn't step through each one looked at. */
+    fun replace(route: MusicRoute, id: Long) { history.clear(); this.route = null; open(route, id) }
+    var besideList by mutableStateOf(false)
+    fun pick(route: MusicRoute, id: Long) = if (besideList) replace(route, id) else open(route, id)
     fun closeDetail() {
         val previous = history.removeLastOrNull()
         route = previous?.route; id = previous?.id ?: 0L; path = previous?.path.orEmpty()
@@ -377,7 +381,8 @@ private fun scanLabel(scan: MusicScanUi): String? = when (scan) {
 
 @Composable
 internal fun MusicFolderList(library: MusicLibraryUiState, actions: MusicActions, setup: Boolean) {
-    Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+    // The buttons stay above the dock, so the list ends there too.
+    Column(Modifier.padding(bottom = LocalDockPadding.current).widthIn(max = 720.dp).fillMaxSize()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item("title") {
@@ -396,15 +401,23 @@ internal fun MusicFolderList(library: MusicLibraryUiState, actions: MusicActions
                     action = LabeledAction(stringResource(R.string.ui_music_refresh), actions::refresh))
             } else itemsIndexed(library.folders, key = { _, folder -> folder.path }) { _, folder ->
                 AppSurface(Modifier.fillMaxWidth()) {
-                    AppToggle(folder.path, folder.enabled, { actions.setFolderEnabled(folder.path, it) },
-                        detail = pluralStringResource(R.plurals.ui_music_track_count, folder.audioCount, folder.audioCount))
+                    val path = folder.path.trim('/')
+                    val name = path.substringAfterLast('/')
+                    val count = pluralStringResource(R.plurals.ui_music_track_count, folder.audioCount, folder.audioCount)
+                    AppToggle(name.ifEmpty { folder.path }, folder.enabled, { actions.setFolderEnabled(folder.path, it) },
+                        detail = if (name == path) count else stringResource(R.string.ui_music_two_parts, path, count))
                 }
             }
         }
         if (library.foldersLoaded) Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val chosen = library.folders.filter { it.enabled }.sumOf { it.audioCount }
+            // With no music on the phone at all, setup can still finish; more can be added later.
+            val nothingChosen = setup && library.folders.isNotEmpty() && chosen == 0
+            if (setup && library.folders.isNotEmpty()) AppText(if (nothingChosen) stringResource(R.string.ui_music_folders_choose_one)
+                else pluralStringResource(R.plurals.ui_music_songs_chosen, chosen, chosen), role = TextRole.Supporting, tone = TextTone.Secondary)
             AppButton(stringResource(if (setup) R.string.ui_music_continue else R.string.ui_music_rescan),
                 if (setup) actions::finishFolderSetup else actions::rescan, Modifier.fillMaxWidth(),
-                enabled = library.scan == MusicScanUi.Idle)
+                enabled = library.scan == MusicScanUi.Idle && !nothingChosen)
             AppButton(stringResource(R.string.ui_music_refresh), actions::refresh, Modifier.fillMaxWidth(), kind = ButtonKind.Text,
                 enabled = library.scan == MusicScanUi.Idle)
         }
@@ -502,6 +515,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                 }
             }
         } },
+        contentBehindDock = true,
     ) {
         Column(Modifier.fillMaxSize()) {
             scanLabel(library.scan)?.let {
@@ -526,6 +540,8 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 if (route != null) {
                     val pane = libraryPaneWidth(maxWidth, maxHeight, LocalDensity.current.fontScale)
+                    val beside = pane != null && splitDetails && route in splitRoutes
+                    DisposableEffect(beside) { nav.besideList = beside; onDispose { nav.besideList = false } }
                     // Keep the detail at a stable composition site across fold and resize.
                     Row(Modifier.fillMaxSize()) {
                         if (pane != null && splitDetails && route in splitRoutes) {
@@ -614,7 +630,7 @@ private fun MusicBrowse(library: MusicLibraryUiState, playback: PlaybackState,
             grid = if (grid) library.albumsAsGrid else null, onGrid = actions::albumsAsGrid)
     }
     when (nav.tab) {
-        MusicTab.Artists -> { val list = rememberLazyListState(); MusicFastScroll(artists.map { artistScrollSection(it.name,library.artistSort) }, { (list.firstVisibleItemIndex-1).coerceAtLeast(0) }, { list.scrollToItem(it+1) }) { LazyColumn(state=list,contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        MusicTab.Artists -> { val list = rememberLazyListState(); MusicFastScroll(remember(artists,library.artistSort) { artists.map { artistScrollSection(it.name,library.artistSort) } }, { (list.firstVisibleItemIndex-1).coerceAtLeast(0) }, { list.scrollToItem(it+1) }) { LazyColumn(state=list,contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             item("header") { heading(stringResource(R.string.ui_music_artists),
                 pluralStringResource(R.plurals.ui_music_artist_count, artists.size, artists.size), true, true, false) }
             artistRows(artists, nav,library,actions)
@@ -624,21 +640,21 @@ private fun MusicBrowse(library: MusicLibraryUiState, playback: PlaybackState,
             // Use skin-specific artwork tile styling, real lazy grid with stable album IDs.
             val columns = if (maxWidth < 306.dp || LocalDensity.current.fontScale >= 1.5f) 1 else ((maxWidth - 32.dp) / 160.dp).toInt().coerceIn(2, 6)
             val gridState=rememberLazyGridState()
-            MusicFastScroll(albums.map { albumScrollSection(it,library.albumSort) },{ (gridState.firstVisibleItemIndex-1).coerceAtLeast(0) },{ gridState.scrollToItem(it+1) }) { LazyVerticalGrid(GridCells.Fixed(columns), state=gridState, contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp),
+            MusicFastScroll(remember(albums,library.albumSort) { albums.map { albumScrollSection(it,library.albumSort) } },{ (gridState.firstVisibleItemIndex-1).coerceAtLeast(0) },{ gridState.scrollToItem(it+1) }) { LazyVerticalGrid(GridCells.Fixed(columns), state=gridState, contentPadding = musicPagePadding(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(span = { GridItemSpan(maxLineSpan) }) { heading(stringResource(R.string.ui_music_albums),
                     pluralStringResource(R.plurals.ui_music_album_count, albums.size, albums.size), true, true, true) }
                 items(albums, key = { it.id }) { album ->
                     AppMediaTile(album.title, artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize()) },
-                        onClick = { nav.open(MusicRoute.Album, album.id) }, subtitle = album.artist,
+                        onClick = { nav.pick(MusicRoute.Album, album.id) }, subtitle = album.artist,
                         onLongClick = if (parity != null) ({ nav.groupMenu = albumGroup(album,library,actions,parity.actions,nav) }) else null)
                 }
                 if (albums.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { MusicEmptyLibrary(library, actions) }
             } }
-        } else { val list=rememberLazyListState(); MusicFastScroll(albums.map { albumScrollSection(it,library.albumSort) },{ (list.firstVisibleItemIndex-1).coerceAtLeast(0) },{ list.scrollToItem(it+1) }) { LazyColumn(state=list,contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+        } else { val list=rememberLazyListState(); MusicFastScroll(remember(albums,library.albumSort) { albums.map { albumScrollSection(it,library.albumSort) } },{ (list.firstVisibleItemIndex-1).coerceAtLeast(0) },{ list.scrollToItem(it+1) }) { MusicSwipeList(state=list,contentPadding = musicPagePadding()) {
             item("header") { heading(stringResource(R.string.ui_music_albums),
                 pluralStringResource(R.plurals.ui_music_album_count, albums.size, albums.size), true, true, true) }
-            albumRows(albums, nav,library,actions)
+            albumRows(albums, nav,library,actions) { nav.pick(MusicRoute.Album, it) }
             if (albums.isEmpty()) item("empty") { MusicEmptyLibrary(library, actions) }
         } } }
         MusicTab.Songs -> {
@@ -659,8 +675,8 @@ private fun MusicBrowse(library: MusicLibraryUiState, playback: PlaybackState,
                     rows.forEach { row -> add(index++ to songScrollSection(row,library.songSort)) }
                 } }
             }
-            MusicFastScroll(indexed.map {it.second},{ (indexed.binarySearchBy(list.firstVisibleItemIndex) { it.first }.let { if(it>=0)it else -it-2 }).coerceAtLeast(0) },{ list.scrollToItem(indexed[it].first) }) {
-            LazyColumn(state=list,contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+            MusicFastScroll(remember(indexed) { indexed.map { it.second } },{ (indexed.binarySearchBy(list.firstVisibleItemIndex) { it.first }.let { if(it>=0)it else -it-2 }).coerceAtLeast(0) },{ list.scrollToItem(indexed[it].first) }) {
+            MusicSwipeList(state=list,contentPadding = musicPagePadding()) {
                 item("header") { heading(stringResource(R.string.ui_music_songs),
                     pluralStringResource(R.plurals.ui_music_track_count, tracks.size, tracks.size), true, true, false) }
                 groups.forEachIndexed { index, (label, rows) ->
@@ -670,7 +686,7 @@ private fun MusicBrowse(library: MusicLibraryUiState, playback: PlaybackState,
                 if (tracks.isEmpty()) item("empty") { MusicEmptyLibrary(library, actions) }
             } }
         }
-        MusicTab.Library -> LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+        MusicTab.Library -> MusicSwipeList(contentPadding = musicPagePadding()) {
             item("header") { heading(stringResource(R.string.ui_music_library), null, false, false, false) }
             item("collections") {
                 AppListGroup {
@@ -704,17 +720,18 @@ private fun LazyListScope.artistRows(artists: List<MusicArtistUi>, nav: MusicNav
                 pluralStringResource(R.plurals.ui_music_album_count, artist.albumCount, artist.albumCount),
                 pluralStringResource(R.plurals.ui_music_track_count, artist.trackCount, artist.trackCount)),
             artwork = { MusicArtwork(artist.artworkPath, Modifier.fillMaxSize(), UiSymbol.Artists) }, artworkShape = ArtworkShape.Circle,
-            groupPosition = GroupPosition(i, artists.size), onClick = { nav.open(MusicRoute.Artist, artist.id) },
+            groupPosition = GroupPosition(i, artists.size), onClick = { nav.pick(MusicRoute.Artist, artist.id) },
             onLongClick = if (parity != null) ({ nav.groupMenu = artistGroup(artist,library,actions,parity.actions) }) else null)
         PlatformMusicRowGap(i, artists.size)
     }
 }
 
-private fun LazyListScope.albumRows(albums: List<MusicAlbumUi>, nav: MusicNavigation,library: MusicLibraryUiState,actions: MusicActions,extraRow:Boolean=false) {
+private fun LazyListScope.albumRows(albums: List<MusicAlbumUi>, nav: MusicNavigation,library: MusicLibraryUiState,actions: MusicActions,extraRow:Boolean=false,
+    open: (Long) -> Unit = { nav.open(MusicRoute.Album, it) }) {
     itemsIndexed(albums, key = { _, a -> "album-${a.id}" }) { i, album ->
         val parity = LocalMusicParity.current
         AppListRow(album.title, subtitle = album.artist, artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize()) },
-            groupPosition = GroupPosition(i, albums.size + if(extraRow)1 else 0), onClick = { nav.open(MusicRoute.Album, album.id) },
+            groupPosition = GroupPosition(i, albums.size + if(extraRow)1 else 0), onClick = { open(album.id) },
             onLongClick = if (parity != null) ({ nav.groupMenu = albumGroup(album,library,actions,parity.actions,nav) }) else null)
         PlatformMusicRowGap(i, albums.size + if(extraRow)1 else 0)
     }
@@ -766,7 +783,7 @@ private fun MusicDetail(library: MusicLibraryUiState, playback: PlaybackState, a
         MusicRoute.Recap -> if (parity != null) MusicRecapScreen(parity.routeStatistics(),nav.id.toInt(),library,playback,actions,parity.actions,parity.onMessage,openAlbum={nav.open(MusicRoute.Album,it)},openArtist={nav.open(MusicRoute.Artist,it)})
         MusicRoute.Settings -> if (parity != null) MusicSettingsScreen(parity.state,playback,parity.actions,actions,
             openFolders = { nav.open(MusicRoute.Folders) },openNotices = { nav.open(MusicRoute.Notices) },onMessage = parity.onMessage)
-        MusicRoute.Notices -> LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(16.dp)) {
+        MusicRoute.Notices -> LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding(16.dp, 16.dp)) {
             item("title") { PlatformMusicHeading(stringResource(R.string.ui_parity_licenses),null) }
             item("licenses") { MusicNoticesContent() }
         }
@@ -783,7 +800,7 @@ private fun MusicDetail(library: MusicLibraryUiState, playback: PlaybackState, a
             val album = remember(library.albums, nav.id) { library.albums.firstOrNull { it.id == nav.id } }
             val tracks = library.albumTracks[nav.id].orEmpty()
             if (album == null) AppStatus(StatusKind.Empty, stringResource(R.string.ui_music_empty_detail))
-            else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+            else MusicSwipeList(Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
                 item("album-hero") {
                     PlatformMusicDetailHero(album.title, album.artist, album.artworkPath,
                         listOfNotNull(album.year?.toString(),pluralStringResource(R.plurals.ui_music_track_count, tracks.size, tracks.size),mediaTime(album.durationMs)).joinToString(" · "),
@@ -809,7 +826,7 @@ private fun MusicDetail(library: MusicLibraryUiState, playback: PlaybackState, a
                 likedFlow.collectAsStateWithLifecycle(initialValue=emptyList()).value
             } else emptyList()
             if (artist == null) AppStatus(StatusKind.Empty, stringResource(R.string.ui_music_empty_detail))
-            else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+            else MusicSwipeList(Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
                 item("artist-hero") {
                     PlatformMusicDetailHero(artist.name, pluralStringResource(R.plurals.ui_music_album_count, albums.size, albums.size),
                         artist.artworkPath, pluralStringResource(R.plurals.ui_music_track_count, tracks.size, tracks.size),
@@ -854,7 +871,7 @@ private fun MusicDetail(library: MusicLibraryUiState, playback: PlaybackState, a
             val albums = remember(library.albums,nav.id,order) { library.albums.filter { it.artistId == nav.id }.orderedArtistAlbums(order) }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val columns = if (maxWidth < 306.dp || LocalDensity.current.fontScale >= 1.5f) 1 else ((maxWidth-32.dp)/160.dp).toInt().coerceIn(2,6)
-                LazyVerticalGrid(GridCells.Fixed(columns),contentPadding = PaddingValues(16.dp),horizontalArrangement = Arrangement.spacedBy(12.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyVerticalGrid(GridCells.Fixed(columns),contentPadding = musicPagePadding(16.dp, 16.dp),horizontalArrangement = Arrangement.spacedBy(12.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item(span={ GridItemSpan(maxLineSpan) }) { PlatformMusicHeading(artist?.name ?: stringResource(R.string.ui_music_albums),
                         pluralStringResource(R.plurals.ui_music_album_count,albums.size,albums.size),sortLabels=listOf(stringResource(R.string.ui_parity_newest),stringResource(R.string.ui_parity_oldest),stringResource(R.string.ui_music_sort_title)),selectedSort=order.ordinal,onSort={order=ArtistAlbumOrder.entries[it]}) }
                     items(albums,key={it.id}) { album -> AppMediaTile(album.title,artwork={MusicArtwork(album.artworkPath,Modifier.fillMaxSize())},onClick={nav.open(MusicRoute.Album,album.id)},subtitle=album.year?.toString() ?: album.artist,
@@ -864,7 +881,7 @@ private fun MusicDetail(library: MusicLibraryUiState, playback: PlaybackState, a
         }
         MusicRoute.Liked -> {
             val rows = library.likedTracks
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
+            MusicSwipeList(Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
                 item("liked-header") { PlatformMusicHeading(stringResource(R.string.ui_music_liked_tracks),
                     pluralStringResource(R.plurals.ui_music_track_count, rows.size, rows.size)) }
                 trackRows(rows, library, playback, actions, nav, MusicTrackContext.Liked)
@@ -876,29 +893,34 @@ private fun MusicDetail(library: MusicLibraryUiState, playback: PlaybackState, a
 }
 
 @Composable
-internal fun MusicSearchResults(search: MusicSearchUiState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions,
+internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions,
     nav: MusicNavigation, raw: String, close: () -> Unit, hideKeyboard:()->Unit) {
     val query = raw.trim()
-    if (query.isEmpty()) return
-    if (search.query != query || search.loading) {
+    // The last results stay up until the next ones are ready, rather than flashing at each letter.
+    val shown = remember { arrayOfNulls<MusicSearchUiState>(1) }
+    if (query.isEmpty()) { shown[0] = null; return }
+    val ready = latest.query == query && !latest.loading
+    if (ready) shown[0] = latest
+    val search = if (ready) latest else shown[0]?.takeUnless { it.isEmpty }
+    if (search == null) {
         AppStatus(StatusKind.Loading, stringResource(R.string.ui_music_search_loading))
         return
     }
-    val words=remember(query) { TagNormalizer.searchWords(query) }
+    val words=remember(search.query) { TagNormalizer.searchWords(search.query) }
     val albums = search.albums
     val artists = search.artists
     val tracks = search.tracks
     val parity = LocalMusicParity.current
     val genres = if (parity != null) search.genres else emptyList()
     val playlists = if (parity != null) search.playlists else emptyList()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+    MusicSwipeList(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
         if (artists.isNotEmpty()) {
             item("artists-heading") { PlatformMusicSection(stringResource(R.string.ui_music_artists)) }
             itemsIndexed(artists, key = { _, x -> "search-artist-${x.id}" }) { i, a ->
                 AppListRow(a.name,titleMatchRanges=remember(a.name,words){searchMatchRanges(a.name,words)}, artwork = { MusicArtwork(a.artworkPath, Modifier.fillMaxSize(), UiSymbol.Artists) },
                     artworkShape = ArtworkShape.Circle, groupPosition = GroupPosition(i, artists.size),
                     onClick = { nav.fromSearch(); close(); nav.open(MusicRoute.Artist, a.id) },
-                    onLongClick = if(parity!=null) ({close();nav.groupMenu=artistGroup(a,library,actions,parity.actions)}) else null)
+                    onLongClick = if(parity!=null) ({hideKeyboard();nav.groupMenu=artistGroup(a,library,actions,parity.actions)}) else null)
                 PlatformMusicRowGap(i, artists.size)
             }
         }
@@ -907,7 +929,7 @@ internal fun MusicSearchResults(search: MusicSearchUiState, library: MusicLibrar
             itemsIndexed(albums, key = { _, x -> "search-album-${x.id}" }) { i, a ->
                 AppListRow(a.title, subtitle = a.artist,titleMatchRanges=remember(a.title,words){searchMatchRanges(a.title,words)},subtitleMatchRanges=remember(a.artist,words){searchMatchRanges(a.artist,words)}, artwork = { MusicArtwork(a.artworkPath, Modifier.fillMaxSize()) },
                     groupPosition = GroupPosition(i, albums.size), onClick = { nav.fromSearch(); close(); nav.open(MusicRoute.Album, a.id) },
-                    onLongClick = if(parity!=null) ({close();nav.groupMenu=albumGroup(a,library,actions,parity.actions,nav)}) else null)
+                    onLongClick = if(parity!=null) ({hideKeyboard();nav.groupMenu=albumGroup(a,library,actions,parity.actions,nav)}) else null)
                 PlatformMusicRowGap(i, albums.size)
             }
         }
@@ -922,7 +944,7 @@ internal fun MusicSearchResults(search: MusicSearchUiState, library: MusicLibrar
                     groupPosition = GroupPosition(i, tracks.size), current = current, liked = liked,
                     playing = current && playback.playing, interactionKey = t.id,
                     onClick = if (playback.connected) ({ hideKeyboard(); actions.playTrack(t.id, t.albumId) }) else null,
-                    onLongClick = { close(); nav.trackMenu = MusicTrackMenuRequest(t.id, MusicTrackContext.Album(t.albumId)) },
+                    onLongClick = { hideKeyboard(); nav.trackMenu = MusicTrackMenuRequest(t.id, MusicTrackContext.Album(t.albumId)) },
                     swipeStart = LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
                         { actions.setLiked(t.id, !liked) }, icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }),
                     swipeEnd = if (playback.connected && !playback.externalPlaying)

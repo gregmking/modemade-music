@@ -81,6 +81,7 @@
     <plurals name="ui_parity_genre_count"><item quantity="one">%d genre</item><item quantity="other">%d genres</item></plurals>
     <plurals name="ui_parity_add_selected"><item quantity="one">Add %d song</item><item quantity="other">Add %d songs</item></plurals>
     <plurals name="ui_parity_added_tracks"><item quantity="one">Added %d song</item><item quantity="other">Added %d songs</item></plurals>
+    <string name="ui_parity_already_in">Already in %1$s</string>
     <string name="ui_parity_settings">Settings</string>
     <string name="ui_parity_last_synced">Last scanned %1$s</string>
     <string name="ui_parity_library_summary">%1$s · %2$s · %3$s · %4$s</string>
@@ -150,7 +151,7 @@
     <string name="ui_parity_new_artists">New artists</string>
     <string name="ui_parity_busiest_day">Busiest day: %1$s · %2$d min</string>
     <string name="ui_parity_by_hour">By hour</string>
-    <string name="ui_parity_peak_hour">Most listening starts at %1$02d:00 · %2$d min</string>
+    <string name="ui_parity_peak_hour">Most listening starts around %1$s · %2$d min</string>
     <string name="ui_parity_by_day">By weekday</string>
     <string name="ui_parity_peak_day">Most listening on %1$s · %2$d min</string>
     <string name="ui_parity_by_month">By month</string>

@@ -54,6 +54,8 @@ private class MagneticHaptics(private val feedback: HapticFeedback,private val v
             UiHaptic.Select -> feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
             UiHaptic.ScrubTick -> feedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
             UiHaptic.Threshold -> feedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            UiHaptic.Press -> feedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+            UiHaptic.Reject -> feedback.performHapticFeedback(HapticFeedbackType.Reject)
             UiHaptic.Confirm -> feedback.performHapticFeedback(HapticFeedbackType.Confirm)
         }
     }

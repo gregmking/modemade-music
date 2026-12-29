@@ -1,5 +1,9 @@
 package com.gregmking.modemade.music.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import android.app.Application
@@ -91,7 +95,7 @@ class MusicRenderTest {
         rule.onNodeWithText("Play").performClick()
         settle()
         assertTrue(actions.commands.contains("album:10:false"))
-        rule.onNodeWithContentDescription("Open Now Playing for Morning Light").performClick()
+        rule.onNodeWithClickLabel("Open Now Playing for Morning Light").performClick()
         settle()
         rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
         capture("player-playing-light")
@@ -124,7 +128,7 @@ class MusicRenderTest {
         settle()
         rule.onNodeWithText("Still Water").assertIsDisplayed()
         capture("album-detail-expanded-dark")
-        rule.onNodeWithContentDescription("Open Now Playing for Morning Light").performClick()
+        rule.onNodeWithClickLabel("Open Now Playing for Morning Light").performClick()
         settle()
         rule.onNodeWithContentDescription("Seek through track").assertIsDisplayed()
         capture("player-expanded-dark")
@@ -141,7 +145,7 @@ class MusicRenderTest {
             }
         }
         settle()
-        rule.onNodeWithContentDescription("Open Now Playing for Morning Light").performClick()
+        rule.onNodeWithClickLabel("Open Now Playing for Morning Light").performClick()
         settle()
         val elapsed = rule.onNodeWithText("1:18").fetchSemanticsNode().boundsInRoot
         val remaining = rule.onNodeWithText("\u22122:54").fetchSemanticsNode().boundsInRoot
@@ -161,7 +165,7 @@ class MusicRenderTest {
         }
         settle()
         capture("albums-large-text")
-        rule.onNodeWithContentDescription("Open Now Playing for Morning Light").performClick()
+        rule.onNodeWithClickLabel("Open Now Playing for Morning Light").performClick()
         settle()
         capture("player-large-text")
         rule.onNodeWithContentDescription("Seek through track").performScrollTo()
@@ -239,7 +243,7 @@ class MusicRenderTest {
         rule.onNodeWithContentDescription("Play").assertIsDisplayed()
         rule.onNodeWithContentDescription("Close Now Playing").performClick()
         settle()
-        rule.onNodeWithContentDescription("Open Now Playing for Restored").assertIsDisplayed()
+        rule.onNodeWithClickLabel("Open Now Playing for Restored").assertIsDisplayed()
     }
 
     @Test fun endedPlaybackShowsPlayInMiniAndPlayer() {
@@ -256,7 +260,7 @@ class MusicRenderTest {
             }
         }
         rule.onNodeWithContentDescription("Play").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Open Now Playing for Terminal track").performClick()
+        rule.onNodeWithClickLabel("Open Now Playing for Terminal track").performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
         rule.onNodeWithContentDescription("Play").assertIsDisplayed()
@@ -275,7 +279,7 @@ class MusicRenderTest {
             }
         }
         rule.onNodeWithContentDescription("Pause").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Open Now Playing for Buffering track").performClick()
+        rule.onNodeWithClickLabel("Open Now Playing for Buffering track").performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Close Now Playing").assertIsDisplayed()
         rule.onNodeWithContentDescription("Pause").assertIsDisplayed()
@@ -292,6 +296,19 @@ class MusicRenderTest {
         capture("permission-light")
         rule.onNodeWithText("Allow audio access").performClick()
         rule.runOnIdle { assertTrue(requested) }
+    }
+
+    @Test fun setupNeedsAFolderWithSongs() {
+        var folders by mutableStateOf(listOf(MusicFolderUi("Music/Albums/", true, 12), MusicFolderUi("Podcasts/", false, 3)))
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                MusicFolderList(MusicLibraryUiState(foldersLoaded = true,folders = folders),FakeMusicActions(),setup = true)
+            }
+        }
+        rule.onNodeWithText("Albums",useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Continue").assertIsEnabled()
+        rule.runOnIdle { folders = folders.map { it.copy(enabled = false) } }
+        rule.onNodeWithText("Continue").assertIsNotEnabled()
     }
 
     private fun sample(): Pair<MusicLibraryUiState, PlaybackState> {

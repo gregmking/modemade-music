@@ -35,7 +35,7 @@ internal fun MusicFastScroll(labels: List<String>, current: ()->Int, scroll: sus
     val section=labels[index]
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxHeight()){content()}
-        BoxWithConstraints(Modifier.width(48.dp).fillMaxHeight().padding(vertical=12.dp),contentAlignment=Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.width(48.dp).fillMaxHeight().padding(top=12.dp,bottom=12.dp+LocalDockPadding.current),contentAlignment=Alignment.TopCenter) {
             val thumbHeight=48.dp
             val offset=(maxHeight-thumbHeight).coerceAtLeast(0.dp)*(index.toFloat()/labels.lastIndex)
             val label=stringResource(R.string.ui_parity_fast_scroll)

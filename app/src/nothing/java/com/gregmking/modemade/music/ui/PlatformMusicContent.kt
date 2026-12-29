@@ -20,8 +20,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
@@ -177,18 +175,13 @@ internal fun PlatformMusicPlayer(library: MusicLibraryUiState, playback: Playbac
 
 @Composable
 internal fun PlatformMusicPanel(title: String, close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-            val panelHeight = maxHeight
-            AppSurface(Modifier.widthIn(max = 540.dp).fillMaxWidth().heightIn(max = minOf(panelHeight, 640.dp))) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        AppText(title, Modifier.weight(1f).semantics { heading() }, TextRole.Headline)
-                        PlatformMusicIcon(UiSymbol.Close, stringResource(R.string.ui_music_close), onClick = close)
-                    }
-                    body()
-                }
+    AppPanel(close, stringResource(R.string.ui_music_close), 540.dp) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                AppText(title, Modifier.weight(1f).semantics { heading() }, TextRole.Headline)
+                PlatformMusicIcon(UiSymbol.Close, stringResource(R.string.ui_music_close), onClick = close)
             }
+            body()
         }
     }
 }

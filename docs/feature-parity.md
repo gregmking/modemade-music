@@ -11,6 +11,8 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [x] One message at a time, drawn once by whatever is in front, and announced; Undo stays long enough to use.
 - [x] Now Playing opens over the library, which keeps its scroll and open pages: drag down or flick to close, predictive back, and Up next and the sleep timer stay open through rotation. Synced lyrics keep the current line a third of the way down.
 - [x] Source regression tests for scanning, identity, queue, search bounds, terminal playback controls and both-skin host rendering; CI runs both debug test suites and release lint/build.
+- [x] Swiped rows pull their neighbours and spring back or leave, as in Refrain; the mini player follows the finger. In Nothing, pages run behind one frosted dock.
+- [x] Search keeps its last results while the next load, folder setup shows what was found, and the playing-from label opens its page.
 - [ ] Actual physical-device playback/background, MediaStore/SD removal/replug, TalkBack and same-signer release upgrade/skin-switch storage compatibility before signed publication.
 
 ## Follow-on parity candidate (source implementation; integrated and physical-device validation tracked separately)

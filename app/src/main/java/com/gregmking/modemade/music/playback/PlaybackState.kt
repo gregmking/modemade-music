@@ -31,6 +31,8 @@ data class PlaybackState(
     val canPrevious: Boolean = false,
     val canNext: Boolean = false,
     val contextLabel: String? = null,
+    /** What the queue was started from, when it is something with a page of its own. */
+    val context: PlayContext? = null,
     val error: String? = null,
     /** Identity of the active media occurrence; never changes on position ticks. */
     val interactionRevision: Long = 0L,

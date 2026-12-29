@@ -5,7 +5,6 @@ package com.gregmking.modemade.music.ui.parity
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
@@ -114,7 +113,7 @@ internal fun MusicParityQueuePanel(
             current = true,playing = playback.playing,
             stateDescription = stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused))
         if (rows.isEmpty()) AppStatus(StatusKind.Empty,stringResource(R.string.ui_music_queue_empty))
-        else LazyColumn(state = listState,modifier = Modifier.weight(1f,fill = false),verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        else MusicSwipeList(state = listState,modifier = Modifier.weight(1f,fill = false),verticalArrangement = Arrangement.spacedBy(2.dp)) {
             itemsIndexed(rows,key = { _,row -> key(row) }) { index,row ->
                 val entry = playback.queue.getOrNull(row.canonicalIndex) ?: return@itemsIndexed
                 val actionEnabled = playback.connected && !busy && !dragging
@@ -122,7 +121,7 @@ internal fun MusicParityQueuePanel(
                 // it, the drag included. So a drag leaves both in place, and they do nothing.
                 val remove = if (playback.connected) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
                     { if (!busy && !dragging) actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },
-                    icon = { AppSymbol(UiSymbol.Close) }) else null
+                    icon = { AppSymbol(UiSymbol.QueueRemove) }, removes = true) else null
                 ReorderableItem(reorder,key = key(row)) { isLifted ->
                     AppListRow(entry.title,subtitle = entry.artist,
                         artwork = { MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri),Modifier.fillMaxSize()) },

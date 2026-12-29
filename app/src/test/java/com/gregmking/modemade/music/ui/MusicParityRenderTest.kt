@@ -96,7 +96,7 @@ class MusicParityRenderTest {
             }
         }
         settle()
-        val mini = rule.onNodeWithContentDescription("Open Now Playing for Morning Light")
+        val mini = rule.onNodeWithClickLabel("Open Now Playing for Morning Light")
         if (scene == "fold") {
             rule.onNodeWithText("Northline").performClick()
             settle()

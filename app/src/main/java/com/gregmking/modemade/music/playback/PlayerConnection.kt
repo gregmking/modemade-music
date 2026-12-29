@@ -196,8 +196,23 @@ class PlayerConnection @Inject constructor(
         }
     }
 
-    private fun publish(found: MediaController) {
-        val queue = (0 until found.mediaItemCount).map { i ->
+    private var shownTimeline: androidx.media3.common.Timeline? = null
+    private var shownQueue: List<PlaybackTrack> = emptyList()
+
+    /** Most events leave the queue alone, and it can hold thousands of songs: read it only when it changes. */
+    private fun queue(found: MediaController): List<PlaybackTrack> {
+        val timeline = found.currentTimeline
+        if (timeline !== shownTimeline) {
+            val read = readQueue(found)
+            // An equal list keeps its identity, so nothing that shows it is redrawn.
+            if (read != shownQueue) shownQueue = read
+            shownTimeline = timeline
+        }
+        return shownQueue
+    }
+
+    private fun readQueue(found: MediaController): List<PlaybackTrack> =
+        (0 until found.mediaItemCount).map { i ->
             val item = found.getMediaItemAt(i)
             val meta = item.mediaMetadata
             PlaybackTrack(
@@ -211,6 +226,9 @@ class PlayerConnection @Inject constructor(
                 isExternal = item.mediaId.startsWith(PlaybackService.EXTERNAL_PREFIX),
             )
         }
+
+    private fun publish(found: MediaController) {
+        val queue = queue(found)
         val index = found.currentMediaItemIndex.takeIf { it in queue.indices } ?: -1
         externalKnownPlaying = queue.getOrNull(index)?.isExternal == true
         if (externalKnownPlaying) externalPending = false
@@ -234,6 +252,8 @@ class PlayerConnection @Inject constructor(
             canPrevious = found.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS) && index >= 0,
             canNext = found.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT) && found.hasNextMediaItem(),
             contextLabel = label,
+            context = found.playlistMetadata.extras?.let {
+                PlayContext.of(it.getString(PlaybackExtras.CONTEXT_KIND), it.getLong(PlaybackExtras.CONTEXT_ID)) },
             sleepTimer = SessionExtras.sleepTimer(found.sessionExtras),
             audioSessionId = SessionExtras.audioSession(found.sessionExtras),
             normalizationEnabled = found.sessionExtras.getBoolean(PlaybackService.NORMALIZATION_EXTRA),

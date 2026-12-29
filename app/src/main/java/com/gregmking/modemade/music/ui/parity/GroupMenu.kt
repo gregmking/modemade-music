@@ -41,6 +41,7 @@ internal fun MusicGroupMenu(target: MusicGroupTarget, state: MusicParityState, p
                     AppListRow(list.name,groupPosition=GroupPosition(i,lists.size),onClick={
                         actions.addPlaylistTracks(list.id,target.ids) { count ->
                             onMessage(if(count==null) resources.getString(R.string.ui_parity_operation_failed)
+                                else if (count == 0) resources.getString(R.string.ui_parity_already_in,list.name)
                                 else resources.getQuantityString(R.plurals.ui_parity_added_tracks,count,count))
                         }
                         close()
