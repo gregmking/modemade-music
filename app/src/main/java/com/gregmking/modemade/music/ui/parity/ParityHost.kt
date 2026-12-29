@@ -47,16 +47,18 @@ internal fun MusicParityHost.routeStatistics(): MusicStatisticsUiState {
     return stats
 }
 
-@Composable
-internal fun MusicNoticeBanner() {
-    val parity = LocalMusicParity.current ?: return
-    val message = parity.message ?: return
-    AppSurface(Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 4.dp), SurfaceTone.Raised) {
-        Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment = Alignment.CenterVertically) {
-            AppText(message,Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, TextRole.Supporting)
-            PlatformMusicIcon(UiSymbol.Close,stringResource(R.string.ui_music_close),onClick = parity.dismissMessage)
-        }
-    }
+/** Says so when something is queued: a swipe or a menu tap otherwise leaves no trace. */
+internal class ConfirmingParityActions(private val actions: MusicParityActions, private val queued: (next: Boolean) -> Unit) :
+    MusicParityActions by actions {
+    // The same actions under a new host are the same to effects that restart when they change.
+    override fun equals(other: Any?) = other is ConfirmingParityActions && other.actions == actions
+    override fun hashCode() = actions.hashCode()
+    override fun enqueuePlaylist(id: Long, next: Boolean) { actions.enqueuePlaylist(id, next); queued(next) }
+    override fun enqueueGenre(id: Long, next: Boolean) { actions.enqueueGenre(id, next); queued(next) }
+    override fun enqueueFolder(path: String, next: Boolean) { actions.enqueueFolder(path, next); queued(next) }
+    override fun enqueueAlbum(id: Long, next: Boolean) { actions.enqueueAlbum(id, next); queued(next) }
+    override fun enqueueArtist(id: Long, next: Boolean) { actions.enqueueArtist(id, next); queued(next) }
+    override fun enqueueArtistLiked(id: Long, next: Boolean) { actions.enqueueArtistLiked(id, next); queued(next) }
 }
 
 @Composable

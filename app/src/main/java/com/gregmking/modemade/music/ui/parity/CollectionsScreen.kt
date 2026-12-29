@@ -138,8 +138,6 @@ internal fun MusicCollectionsScreen(
 }
 
 /** The actual user playlist, including slot positions that survive missing/unavailable files. */
-private data class PlaylistUndo(val position: Int, val songId: Long, val expectedSlots: List<Long>)
-
 @Composable
 internal fun MusicPlaylistDetailScreen(
     id: Long, state: MusicParityState, library: MusicLibraryUiState, playback: PlaybackState,
@@ -165,7 +163,7 @@ internal fun MusicPlaylistDetailScreen(
     var deleting by rememberSaveable(id) { mutableStateOf(false) }
     var picking by rememberSaveable(id) { mutableStateOf(false) }
     var busy by remember(id) { mutableStateOf(false) }
-    var undo by remember(id) { mutableStateOf<PlaylistUndo?>(null) }
+    val notices = LocalMusicNotices.current
     val locked = busy || detail.editing
     val listState = rememberLazyListState()
     val haptics = rememberUiHaptics()
@@ -215,7 +213,14 @@ internal fun MusicPlaylistDetailScreen(
             busy = false; rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)); return
         }
         actions.removePlaylistTrack(id,position,snapshot) { songId ->
-            if (songId != null && songId == entry.track.id) undo = PlaylistUndo(position,songId,snapshot.toMutableList().apply { removeAt(position) })
+            if (songId != null && songId == entry.track.id) {
+                val expected = snapshot.toMutableList().apply { removeAt(position) }
+                notices?.show(MusicNotice(resources.getString(R.string.ui_parity_removed_playlist),undo = {
+                    actions.undoRemove(id,position,songId,expected) { ok ->
+                        if (!ok) onMessage(resources.getString(R.string.ui_parity_operation_failed))
+                    }
+                }))
+            }
             else { busy = false; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
         }
     }
@@ -244,19 +249,6 @@ internal fun MusicPlaylistDetailScreen(
                 }
             }
         }
-        undo?.let { removed -> item("removed") {
-            AppSurface(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppText(stringResource(R.string.ui_parity_removed_playlist), Modifier.weight(1f), TextRole.Supporting)
-                    AppButton(stringResource(R.string.ui_parity_undo), {
-                        undo = null
-                        actions.undoRemove(id,removed.position,removed.songId,removed.expectedSlots) { ok ->
-                            if (!ok) onMessage(resources.getString(R.string.ui_parity_operation_failed))
-                        }
-                    }, enabled = !locked, kind = ButtonKind.Text)
-                }
-            }
-        } }
         if (rows.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_empty_playlist)) }
         itemsIndexed(rows,key = { _, entry -> entry.position }) { index, entry ->
             val row = entry.track

@@ -124,6 +124,8 @@ data class MusicLibraryUiState(
     val likedTracks: List<MusicTrackUi> = emptyList(),
     val artistTracks: Map<Long, List<MusicTrackUi>> = emptyMap(),
     val albumTracks: Map<Long, List<MusicTrackUi>> = emptyMap(),
+    /** False until the saved state is read, so the first frame can wait for it. */
+    val restored: Boolean = false,
 )
 
 /** The two skins receive identical immutable library and playback state, with ID-based actions. */
@@ -212,6 +214,7 @@ class MusicViewModel @Inject constructor(
                 likedTracks = if (setup.granted) liked.orderedIds.mapNotNull(byTrack::get) else emptyList(),
                 artistTracks = if (setup.granted) content?.artistTracks.orEmpty() else emptyMap(),
                 albumTracks = if (setup.granted) content?.albumTracks.orEmpty() else emptyMap(),
+                restored = true,
             )
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, MusicLibraryUiState())
 
@@ -502,7 +505,7 @@ class MusicViewModel @Inject constructor(
     val settingsState: StateFlow<MusicSettingsUiState> =
         combine(combine(settings.themeMode, settings.lyricsOnline, settings.normalizeVolume, settings.crossfadeSeconds, settings.wallpaperColors, ::PlaybackSettings),
             settings.lastSyncedAt, library.stats) { prefs, synced, stats ->
-            MusicSettingsUiState(prefs.theme, prefs.lyrics, prefs.normalize, prefs.crossfade, synced, stats, prefs.wallpaperColors)
+            MusicSettingsUiState(prefs.theme, prefs.lyrics, prefs.normalize, prefs.crossfade, synced, stats, prefs.wallpaperColors, restored = true)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicSettingsUiState())
 
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { settings.setThemeMode(mode) } }

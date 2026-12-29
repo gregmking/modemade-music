@@ -90,7 +90,6 @@ internal fun MusicPlayerControls(library: MusicLibraryUiState, playback: Playbac
         RepeatMode.One -> R.string.ui_music_repeat_one
     })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MusicNoticeBanner()
         playback.contextLabel?.takeUnless { it.isBlank() }?.let {
             AppText(it, role = TextRole.Caption, tone = TextTone.Secondary, maxLines = 1)
         }
@@ -234,5 +233,8 @@ internal fun MusicTrackMenu(track: MusicTrackUi, liked: Boolean, playback: Playb
 /** Used by the Nothing renderer; the Material renderer may wrap this in a native sheet. */
 @Composable
 internal fun MusicModalPanel(title: String, onDismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
-    PlatformMusicPanel(title, onDismiss, body)
+    PlatformMusicPanel(title, onDismiss) {
+        MusicNoticeBar()
+        body()
+    }
 }

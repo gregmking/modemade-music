@@ -53,6 +53,8 @@ data class MusicSettingsUiState(
     val lastSyncedAt: Long? = null,
     val libraryStats: LibraryStats? = null,
     val wallpaperColors: Boolean? = null,
+    /** False until the saved choices are read. */
+    val restored: Boolean = false,
 )
 
 /** Validated request was dispatched; compare the service state before confirming actual playback. */

@@ -8,6 +8,7 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [x] Establish library data model, persistence and observable state; browse songs/artists/albums and select a playable track.
 - [x] Media3 playback session, active track/queue and track selection, play/pause, seeking, queue transitions, audio focus and media notification; preserve paused restoration.
 - [x] Library and Now Playing (including shared mini-player and controls) in both design flavors; shared actions, not duplicate state.
+- [x] One message at a time, drawn once by whatever is in front, and announced; Undo stays long enough to use.
 - [x] Now Playing opens over the library, which keeps its scroll and open pages: drag down or flick to close, predictive back, and Up next and the sleep timer stay open through rotation. Synced lyrics keep the current line a third of the way down.
 - [x] Source regression tests for scanning, identity, queue, search bounds, terminal playback controls and both-skin host rendering; CI runs both debug test suites and release lint/build.
 - [ ] Actual physical-device playback/background, MediaStore/SD removal/replug, TalkBack and same-signer release upgrade/skin-switch storage compatibility before signed publication.
