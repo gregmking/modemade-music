@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What this look says in its own way. -->
+<resources>
+    <string name="ui_music_empty_title">No music yet</string>
+    <string name="ui_music_empty_detail_library">Songs you copy to this phone appear here</string>
+    <string name="ui_music_permission_title">Play the music on your phone</string>
+    <string name="ui_music_permission_detail">To find your songs, Music needs access to audio on this device.</string>
+    <string name="ui_music_folders_intro">Choose the folders to include in your library</string>
+    <string name="ui_music_folders_empty_detail">Copy music to this phone, then refresh</string>
+    <string name="ui_music_folders_choose_one">Choose at least one folder with songs</string>
+    <string name="music_widget_description">See what’s playing and control playback</string>
+    <string name="ui_parity_sleep_description">Music stops when the timer ends</string>
+    <string name="ui_parity_no_playlists">Playlists you create appear here</string>
+    <string name="ui_parity_no_listening">No listening yet</string>
+    <string name="ui_parity_listening_private">Your top songs appear here after you play music. Your history stays on this phone.</string>
+    <string name="ui_parity_listening_empty">Your top songs appear here after you play music. Your history stays on this phone.</string>
+    <string name="ui_parity_estimated_history">Some older listening times are estimates</string>
+    <string name="ui_parity_delete_track_confirm">“%1$s” will be permanently deleted from this phone. Android will ask you to confirm.</string>
+    <string name="ui_recap_song">Your most played song</string>
+    <string name="ui_recap_album">Your most played album: %1$s</string>
+    <string name="ui_recap_hour">You listened most around</string>
+    <string name="ui_recap_busiest">You listened most on %1$s</string>
+    <string name="ui_recap_busiest_hours">You listened most on %1$s, for %2$s hours</string>
+    <string name="ui_recap_together">%1$s %2$s listened</string>
+    <string name="ui_recap_together_alone">%1$s</string>
+    <string name="ui_recap_together_second">%1$s. Next was %2$s.</string>
+    <string name="ui_recap_hours_minutes_short">%1$d hr %2$d min</string>
+    <string name="ui_recap_days_in_a_row">%1$s Your longest streak was %2$d days.</string>
+</resources>

@@ -360,14 +360,21 @@ private fun PlayerRows(library: MusicLibraryUiState, playback: PlaybackState, na
 private fun MusicPermissionPage(onRequestPermission: () -> Unit, onAppSettings: () -> Unit, openExternalPlayer: (() -> Unit)? = null) {
     AppSurface(Modifier.fillMaxSize(), SurfaceTone.Page) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                AppSymbol(UiSymbol.Songs, modifier = Modifier.size(56.dp))
-                AppText(stringResource(R.string.ui_music_permission_title), Modifier.semantics { heading() }, TextRole.Display)
-                AppText(stringResource(R.string.ui_music_permission_detail), role = TextRole.Body, tone = TextTone.Secondary)
-                AppButton(stringResource(R.string.ui_music_permission_allow), onRequestPermission, Modifier.fillMaxWidth())
-                AppButton(stringResource(R.string.ui_music_permission_settings), onAppSettings, Modifier.fillMaxWidth(), kind = ButtonKind.Text)
-                if (openExternalPlayer != null) AppButton(stringResource(R.string.ui_parity_open_external_player),openExternalPlayer,Modifier.fillMaxWidth(),kind = ButtonKind.Secondary)
+            val title = stringResource(R.string.ui_music_permission_title)
+            val detail = stringResource(R.string.ui_music_permission_detail)
+            val allow = LabeledAction(stringResource(R.string.ui_music_permission_allow), onRequestPermission)
+            val settings = LabeledAction(stringResource(R.string.ui_music_permission_settings), onAppSettings)
+            val external = openExternalPlayer?.let { LabeledAction(stringResource(R.string.ui_parity_open_external_player), it) }
+            AppWelcomePage(UiSymbol.Songs, title, detail, listOfNotNull(allow, external, settings)) {
+                Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    AppSymbol(UiSymbol.Songs, modifier = Modifier.size(56.dp))
+                    AppText(title, Modifier.semantics { heading() }, TextRole.Display)
+                    AppText(detail, role = TextRole.Body, tone = TextTone.Secondary)
+                    AppButton(allow.label, allow.onClick, Modifier.fillMaxWidth())
+                    AppButton(settings.label, settings.onClick, Modifier.fillMaxWidth(), kind = ButtonKind.Text)
+                    if (external != null) AppButton(external.label, external.onClick, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
+                }
             }
             AppMessageBar(stringResource(R.string.ui_music_close), Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp))
         }
@@ -605,20 +612,24 @@ private fun MusicDetailPage(page: MusicPage, library: MusicLibraryUiState, playb
             if (album != null) Box { PlatformMusicPageBackdrop(album.largeArtworkPath ?: album.artworkPath) {
                 if (list.firstVisibleItemIndex > 0) null else list.firstVisibleItemScrollOffset
             } }
+            val named = Modemade.decisions.titleInBar
+            val bar = remember { MusicPageBar() }
             AppPageTop(Modifier.fillMaxSize(), fade = !pictured || scrolled, header = {
                 Column {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = Modemade.tokens.spacing.page).padding(top = 4.dp, bottom = 8.dp), Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = if (named) 4.dp else Modemade.tokens.spacing.page).padding(top = 4.dp, bottom = 8.dp),
+                        Arrangement.SpaceBetween, if (named) Alignment.CenterVertically else Alignment.Top) {
                         AppIconButton(UiSymbol.Back, stringResource(R.string.ui_music_back), { nav.closeDetail() }, filled = true)
                         val more = when (page.route) {
                             MusicRoute.Album -> album?.let { albumGroup(it, library, actions, parity.actions, nav) }
                             MusicRoute.Artist -> library.artists.firstOrNull { it.id == page.id }?.let { artistGroup(it, library, actions, parity.actions) }
                             else -> null
                         }
+                        if (named) bar.Title(Modifier.weight(1f).padding(horizontal = 4.dp))
                         if (more != null) AppIconButton(UiSymbol.More, stringResource(R.string.ui_parity_more_options), { nav.groupMenu = more }, filled = true)
                     }
                     MusicProblems(library, playback, actions)
                 }
-            }) { MusicDetail(page, list, library, playback, actions, nav) }
+            }) { CompositionLocalProvider(LocalMusicPageBar provides bar) { MusicDetail(page, list, library, playback, actions, nav) } }
         }
     }
 }
