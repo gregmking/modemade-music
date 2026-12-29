@@ -26,6 +26,7 @@ import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.selectedSkinNotices
 import com.gregmking.modemade.music.ui.MusicModalPanel
 import com.gregmking.modemade.music.ui.PlatformMusicSection
+import com.gregmking.modemade.music.ui.PlatformSleepStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -70,9 +71,9 @@ internal fun MusicSleepTimerPanel(
     MusicModalPanel(stringResource(R.string.ui_parity_sleep_timer), onDismiss) {
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item("status") {
-                AppText(status, modifier = Modifier.clearAndSetSemantics {
+                PlatformSleepStatus(status, timerOn, Modifier.clearAndSetSemantics {
                     liveRegion = LiveRegionMode.Polite; contentDescription = announcement
-                }, role = TextRole.Numeric, tone = if (timerOn) TextTone.Accent else TextTone.Secondary)
+                })
             }
             if (endsAt > 0L) item("extend") {
                 AppActionPair(

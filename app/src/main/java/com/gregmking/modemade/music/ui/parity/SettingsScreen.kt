@@ -49,17 +49,17 @@ internal fun MusicSettingsScreen(
     }
     LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") { PlatformMusicHeading(stringResource(R.string.ui_parity_settings),null) }
-        item("brand") {
-            val summary = settings.libraryStats?.let {
-                librarySummaryMessage(resources, it.songs, it.albums, it.artists, mediaTime(it.durationMs))
-            }
+        val summary = settings.libraryStats?.let {
+            librarySummaryMessage(resources, it.songs, it.albums, it.artists, mediaTime(it.durationMs))
+        }
+        val aboutCard = SelectedSkin.decisions.aboutCard
+        if (aboutCard) item("brand") {
             AppAboutCard(
                 name = stringResource(R.string.app_name),
                 version = BuildConfig.VERSION_NAME,
                 mark = { AppIconMark(painterResource(R.drawable.ic_launcher_foreground), colorResource(R.color.icon_background)) },
                 modifier = Modifier.padding(bottom = 8.dp),
                 summary = summary,
-                tag = stringResource(R.string.ui_parity_about_tag),
             )
         }
         item("appearance") {
@@ -102,13 +102,16 @@ internal fun MusicSettingsScreen(
         }
         item("about") {
             PlatformMusicSection(stringResource(R.string.ui_parity_about))
+            val first = if (aboutCard) 0 else 1
             AppListGroup {
+                if (!aboutCard) AppListRow(stringResource(R.string.app_name),subtitle = summary,trailingText = BuildConfig.VERSION_NAME,
+                    groupPosition = GroupPosition(0,4))
                 AppListRow(stringResource(R.string.ui_parity_licenses),leading = { AppSettingIcon(UiSymbol.Info, SettingTone.Neutral) },
-                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(0,3),onClick = openNotices)
+                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(first,first+3),onClick = openNotices)
                 AppListRow(stringResource(R.string.ui_parity_feedback),leading = { AppSettingIcon(UiSymbol.Edit, SettingTone.Neutral) },
-                    trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(1,3),onClick={openLink("https://github.com/gregmking/modemade-music/issues")})
+                    trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(first+1,first+3),onClick={openLink("https://github.com/gregmking/modemade-music/issues")})
                 AppListRow(stringResource(R.string.ui_parity_privacy),leading = { AppSettingIcon(UiSymbol.Shield, SettingTone.Neutral) },
-                    trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(2,3),onClick={openLink("https://github.com/gregmking/modemade-music/blob/main/PRIVACY.md")})
+                    trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(first+2,first+3),onClick={openLink("https://github.com/gregmking/modemade-music/blob/main/PRIVACY.md")})
             }
         }
     }

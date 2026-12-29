@@ -100,7 +100,6 @@
     <plurals name="ui_parity_listen_count"><item quantity="one">%d listen</item><item quantity="other">%d listens</item></plurals>
     <string name="ui_parity_restore_done">Restored %1$s, %2$s and %3$s</string>
     <string name="ui_parity_about">About</string>
-    <string name="ui_parity_about_tag" translatable="false">MODEMADE // AUDIO</string>
     <string name="ui_parity_licenses">Open-source licenses</string>
     <string name="ui_parity_song_info">Song info</string>
     <string name="ui_parity_add_to_playlist">Add to playlist</string>
@@ -136,6 +135,7 @@
     <string name="ui_parity_recap_year">%1$d Recap</string>
     <string name="ui_parity_no_listening">Nothing here yet</string>
     <string name="ui_parity_listening_private">Play some music and your top songs will show up here. Your history stays on this phone.</string>
+    <string name="ui_parity_listening_empty">Play some music and your top songs will show up here. Your history stays on this phone.</string>
     <string name="ui_parity_top_songs">Top songs</string>
     <string name="ui_parity_top_artists">Top artists</string>
     <string name="ui_parity_top_albums">Top albums</string>

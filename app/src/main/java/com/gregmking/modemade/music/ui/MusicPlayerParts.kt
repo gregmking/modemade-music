@@ -75,7 +75,7 @@ internal fun rememberSongLevels(playback: PlaybackState, position: () -> Long): 
 }
 
 /** What there is to say about a song besides its name. Anything the file doesn't tell is null. */
-internal data class SongFacts(val number: Int?, val count: Int?, val length: String?, val format: String?, val quality: String?, val year: String?)
+internal data class SongFacts(val number: Int?, val count: Int?, val format: String?, val quality: String?, val year: String?)
 
 /** A cover on its own, so the last song's can leave while the next arrives. [order] is its place in the play order. */
 internal data class SongCover(val id: Long, val order: Int, val path: String?, val title: String)
@@ -165,7 +165,7 @@ internal class MusicPlayerParts(
         onCommit = { if (duration > 0L) actions.seekTo((it * duration).roundToLong().coerceIn(0L, duration)) },
         modifier = modifier, enabled = playback.connected && duration > 0L,
         positionLabel = { mediaTime((it * duration).roundToLong()) }, playing = playback.playing,
-        interactionKey = playback.interactionKey(), onPreviewChange = onPreview, levels = levels, durationMs = duration,
+        interactionKey = playback.interactionKey(), onPreviewChange = onPreview, levels = levels,
     )
 
     val toggleLabel @Composable get() = stringResource(if (playback.showPause) R.string.ui_music_pause else R.string.ui_music_play)
@@ -265,7 +265,7 @@ private fun rememberSongFacts(track: PlaybackTrack, known: MusicTrackUi?, librar
     val album = remember(library.albums, known?.albumId) { library.albums.firstOrNull { it.id == known?.albumId } }
     val info = metadata?.takeIf { it.track.id == known?.id }
     return SongFacts(known?.trackNo, album?.trackCount?.takeIf { count -> (known?.trackNo ?: 0) <= count },
-        track.durationMs.takeIf { it > 0L }?.let(::mediaTime), info?.let { audioFormatName(it.mime, it.fileName, it.bitsPerSample) },
+        info?.let { audioFormatName(it.mime, it.fileName, it.bitsPerSample) },
         info?.let { audioQuality(it.bitsPerSample, it.sampleRateHz, it.bitrate) }, (info?.year ?: album?.year)?.takeIf { it > 0 }?.toString())
 }
 

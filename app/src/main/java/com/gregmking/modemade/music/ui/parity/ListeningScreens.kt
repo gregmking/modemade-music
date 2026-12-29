@@ -53,7 +53,7 @@ internal fun MusicStatisticsScreen(
         when {
             summary == null -> item("loading") { AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_loading)) }
             summary.isEmpty -> item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_no_listening),
-                detail = stringResource(R.string.ui_parity_listening_private)) }
+                detail = stringResource(R.string.ui_parity_listening_empty)) }
             else -> {
                 item("totals") {
                     // Right under the time ranges the totals need no heading; under a Recap they do.
@@ -99,7 +99,7 @@ internal fun MusicStatisticsScreen(
             }
         }
         item("privacy") {
-            AppText(stringResource(R.string.ui_parity_listening_private),Modifier.padding(vertical = 16.dp),TextRole.Caption,TextTone.Secondary)
+            PlatformMusicNote(stringResource(R.string.ui_parity_listening_private),Modifier.padding(vertical = 16.dp))
         }
     }
 }

@@ -80,7 +80,6 @@
     <string name="ui_music_sort_letters">%1$s, A to Z</string>
     <string name="ui_music_sort_newest">%1$s, newest first</string>
     <string name="ui_music_sort_and_view">Sort and view</string>
-    <string name="ui_music_shuffle_what">Shuffle %1$s</string>
     <string name="ui_music_list_two">%1$s, %2$s</string>
     <string name="ui_music_hours_and">%1$s %2$s</string>
     <string name="ui_music_played_today">Played today</string>
@@ -122,8 +121,4 @@
     <string name="ui_music_output">Play on another device</string>
     <!-- %1$s: where the sound comes out now, such as "This phone" -->
     <string name="ui_music_output_on">Play on another device, now on %1$s</string>
-    <!-- Beside the cover: the song's number on its album, over "03 of 12" -->
-    <string name="ui_music_fact_track">Track</string>
-    <string name="ui_music_fact_of">of %1$s</string>
-    <string name="ui_music_fact_length">Length</string>
 </resources>

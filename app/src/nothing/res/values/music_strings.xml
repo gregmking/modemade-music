@@ -1,11 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- This skin says it once, plainly. -->
+<!-- Written the way the phone's own apps write: short, plain, one thing at a time. -->
 <resources>
-    <string name="ui_music_empty_title">No music on this phone.</string>
-    <string name="ui_music_empty_detail_library"></string>
-    <!-- An album's own page counts tracks, like the back of a sleeve. -->
-    <plurals name="ui_music_track_count">
-        <item quantity="one">%d track</item>
-        <item quantity="other">%d tracks</item>
-    </plurals>
+    <string name="ui_music_empty_title">No music on this phone</string>
+    <string name="ui_music_empty_detail_library">Add music files to your phone to see them here</string>
+    <string name="ui_music_permission_title">Allow access to music</string>
+    <string name="ui_music_permission_detail">Music needs access to the audio files on your phone. Your files stay where they are.</string>
+    <string name="ui_music_folders_intro">Choose which folders to include in your library</string>
+    <string name="ui_music_folders_empty_detail">Add music files to your phone, then refresh</string>
+    <string name="ui_music_folders_choose_one">Choose at least one folder that contains songs</string>
+    <string name="ui_music_loading">Scanning for music…</string>
+    <string name="ui_music_scan_failed_detail">Check that Music has access to audio and that your phone has free storage, then try again</string>
+    <string name="ui_music_playback_unavailable">Connecting…</string>
+    <string name="music_playback_not_connected">Connecting…</string>
+    <string name="music_playback_permission">Allow access to audio to play music</string>
+    <string name="music_playback_unavailable">This song is no longer in your library</string>
+    <string name="music_playback_failed">Playback stopped. Try again or choose another song.</string>
+    <string name="music_playback_skipped">Skipped a song that can’t be played</string>
+    <string name="music_car_no_match">Not found in your library</string>
+    <string name="music_widget_description">Control playback from your home screen</string>
+    <string name="music_widget_empty_subtitle">Open Music to choose a song</string>
+    <!-- Under the artist in the player: the song's place on its album. -->
+    <string name="ui_music_fact_track">Track %1$d of %2$d</string>
+
+    <string name="ui_parity_sleep_description">Stop music after a set time</string>
+    <string name="ui_parity_normalization_description">Play all songs at a similar volume</string>
+    <string name="ui_parity_crossfade_description">Overlap the end of one song with the start of the next</string>
+    <string name="ui_parity_lyrics_online_privacy">Searching for lyrics sends the song’s title, artist, album and length to LRCLIB. Other songs are never sent.</string>
+    <string name="ui_parity_lyrics_enable_detail">This song’s title, artist, album and length will be sent to LRCLIB. Other songs are only sent when you search for their lyrics. You can turn this off in Settings.</string>
+    <string name="ui_parity_lyrics_lookup_disclosure">Search LRCLIB for lyrics? The song’s title, artist, album and length will be sent.</string>
+    <string name="ui_parity_lyrics_allow_lookup">Search for lyrics</string>
+    <string name="ui_parity_lyrics_failed">Couldn’t search for lyrics</string>
+    <string name="ui_parity_lyrics_untagged">Song info is missing from this file, so lyrics can’t be searched</string>
+    <string name="ui_parity_import_no_match">No songs from %1$s are in your library</string>
+    <string name="ui_parity_no_playlists">No playlists yet</string>
+    <string name="ui_parity_all_songs_added">All songs are already in this playlist</string>
+    <string name="ui_parity_backup_description">Back up your likes, playlists, listening history, folders and settings. Songs aren’t included.</string>
+    <string name="ui_parity_restore_confirm">Likes, playlists, history and settings from the backup will be added to this phone. Your songs won’t change.</string>
+    <string name="ui_parity_delete_track_confirm">“%1$s” will be permanently deleted from this phone. Android will ask you to confirm.</string>
+
+    <string name="ui_parity_no_listening">No listening history yet</string>
+    <string name="ui_parity_listening_empty">Play music to see your top songs, artists and albums</string>
+    <string name="ui_parity_listening_private">Your listening history stays on this phone</string>
+    <string name="ui_parity_estimated_history">Some older listening times are estimated</string>
+    <string name="ui_parity_peak_hour">Most active around %1$s · %2$d min</string>
+    <string name="ui_parity_peak_day">Most active on %1$s · %2$d min</string>
+    <string name="ui_parity_peak_month">Most active in %1$s · %2$d min</string>
+    <string name="ui_recap_days_in_a_row">%1$s Your longest streak was %2$d days.</string>
+    <string name="ui_recap_hours_short">%1$d hr</string>
+    <string name="ui_recap_hours_minutes_short">%1$d hr %2$d min</string>
 </resources>
