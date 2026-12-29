@@ -98,7 +98,7 @@ internal fun MusicCollectionsScreen(
             AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_track_count, list.trackCount, list.trackCount),
                 artwork = { MusicArtwork(list.artworkPath, Modifier.fillMaxSize(), symbol) },
                 groupPosition = GroupPosition(index, smart.size), onClick = { openPlaylist(list.id) })
-            PlatformMusicRowGap(index, smart.size)
+            MusicRowGap(index, smart.size)
         }
         item("browse-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_browse)) }
         item("browse") {
@@ -137,7 +137,7 @@ internal fun MusicCollectionsScreen(
             AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_track_count,list.trackCount,list.trackCount),
                 artwork = { MusicArtwork(list.artworkPath,Modifier.fillMaxSize(),UiSymbol.Playlists,list.name) },
                 groupPosition = GroupPosition(i,own.size), onClick = { openPlaylist(list.id) })
-            PlatformMusicRowGap(i,own.size)
+            MusicRowGap(i,own.size)
         }
     }
     if (naming) MusicNameDialog(stringResource(R.string.ui_parity_new_playlist), "",
@@ -238,8 +238,7 @@ internal fun MusicPlaylistDetailScreen(
     }
     MusicSwipeList(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
         item("hero") {
-            PlatformMusicDetailHero(detail.name, pluralStringResource(R.plurals.ui_music_track_count,rows.size,rows.size),
-                rows.firstOrNull()?.track?.artworkPath, mediaTime(rows.sumOf { it.track.durationMs }),
+            PlatformMusicDetailHero(MusicHero(detail.name, null, rows.firstOrNull()?.track?.run { largeArtworkPath ?: artworkPath }, rows.size, rows.sumOf { it.track.durationMs }),
                 LabeledAction(stringResource(R.string.ui_music_play), { actions.playPlaylist(id) }, playback.connected && rows.isNotEmpty(), { AppSymbol(UiSymbol.Play) }),
                 LabeledAction(stringResource(R.string.ui_music_shuffle), { actions.playPlaylist(id,true) }, playback.connected && rows.isNotEmpty(), { AppSymbol(UiSymbol.Shuffle) }))
         }
@@ -294,7 +293,7 @@ internal fun MusicPlaylistDetailScreen(
                         }, ready = !lifted && !dragging && !locked)
                 }
             } else CollectionTrackRow(row,library,playback,basic,index,rows.size,play,{ onMoreTrack(row,play) },entry.position to row.id,enableSwipes=id<0)
-            PlatformMusicRowGap(index,rows.size)
+            MusicRowGap(index,rows.size)
         }
     }
     if (naming) MusicNameDialog(stringResource(R.string.ui_parity_rename),detail.name,stringResource(R.string.ui_parity_save),{ naming = false }) {
@@ -328,7 +327,7 @@ internal fun MusicGenresScreen(state: MusicCollectionsUiState, openGenre: (Long)
             AppListRow(genre.name,subtitle = pluralStringResource(R.plurals.ui_music_track_count,genre.trackCount,genre.trackCount),
                 artwork = { MusicArtwork(genre.artworkPath,Modifier.fillMaxSize(),UiSymbol.Equalizer,genre.name) },
                 groupPosition = GroupPosition(i,state.genres.size), onClick = { openGenre(genre.id) })
-            PlatformMusicRowGap(i,state.genres.size)
+            MusicRowGap(i,state.genres.size)
         }
     }
 }
@@ -368,7 +367,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
                 AppListRow(entry.name,subtitle = pluralStringResource(R.plurals.ui_music_track_count,entry.trackCount,entry.trackCount),
                     artwork = { MusicArtwork(entry.artworkPath,Modifier.fillMaxSize(),UiSymbol.Folder) },
                     groupPosition = GroupPosition(i,folder.folders.size),onClick = { openFolder(entry.path) })
-                PlatformMusicRowGap(i,folder.folders.size)
+                MusicRowGap(i,folder.folders.size)
             }
         }
         if (folder.tracks.isNotEmpty()) {
@@ -384,8 +383,7 @@ internal fun CollectionDetail(title: String, tracks: List<MusicTrackUi>, library
     basic: MusicActions, playAll: (Boolean)->Unit, queueAll: ()->Unit, playTrack: (MusicTrackUi)->Unit, onMoreTrack: (MusicTrackUi, ()->Unit)->Unit) {
     MusicSwipeList(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("hero") {
-            PlatformMusicDetailHero(title,pluralStringResource(R.plurals.ui_music_track_count,tracks.size,tracks.size),
-                tracks.firstOrNull()?.artworkPath,mediaTime(tracks.sumOf { it.durationMs }),
+            PlatformMusicDetailHero(MusicHero(title, null, tracks.firstOrNull()?.run { largeArtworkPath ?: artworkPath }, tracks.size, tracks.sumOf { it.durationMs }),
                 LabeledAction(stringResource(R.string.ui_music_play),{ playAll(false) },playback.connected&&tracks.isNotEmpty(),{ AppSymbol(UiSymbol.Play) }),
                 LabeledAction(stringResource(R.string.ui_music_shuffle),{ playAll(true) },playback.connected&&tracks.isNotEmpty(),{ AppSymbol(UiSymbol.Shuffle) }))
             if (canEnqueueCollection(playback) && tracks.isNotEmpty())
@@ -400,7 +398,7 @@ private fun LazyListScope.collectionRows(tracks: List<MusicTrackUi>, library: Mu
     basic: MusicActions, play: (MusicTrackUi)->Unit,onMore: (MusicTrackUi, ()->Unit)->Unit) {
     itemsIndexed(tracks,key = { _, track -> track.id }) { i, track ->
         CollectionTrackRow(track,library,playback,basic,i,tracks.size,{ play(track) },{ onMore(track) { play(track) } },track.id)
-        PlatformMusicRowGap(i,tracks.size)
+        MusicRowGap(i,tracks.size)
     }
 }
 
@@ -496,7 +494,7 @@ internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, c
                     selected = checked,groupPosition = GroupPosition(i,rows.size),
                     trailing = if (checked) ({ AppSymbol(UiSymbol.Check) }) else null,
                     onClick = { if (checked) selected.remove(track.id) else selected.add(track.id) })
-                PlatformMusicRowGap(i,rows.size)
+                MusicRowGap(i,rows.size)
             }
         }
         AppButton(pluralStringResource(R.plurals.ui_parity_add_selected,selected.size,selected.size),

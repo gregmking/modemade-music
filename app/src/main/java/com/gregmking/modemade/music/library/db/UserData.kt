@@ -110,6 +110,9 @@ data class PlaylistSummary(
     val firstAlbumId: Long?,
 )
 
+/** An album and when it was last played. */
+data class RecentAlbum(val albumId: Long, val playedAt: Long)
+
 /** A song at its place in a playlist; the same song can be in a playlist twice. */
 data class PlaylistTrack(
     @Embedded val song: SongEntity,
@@ -167,6 +170,12 @@ interface UserDataDao {
            ORDER BY p.lastPlayed DESC LIMIT :limit""",
     )
     fun observeRecentlyPlayed(limit: Int): Flow<List<SongEntity>>
+
+    @Query(
+        """SELECT song.albumId AS albumId, MAX(play.playedAt) AS playedAt FROM play JOIN song ON song.id = play.songId
+           GROUP BY song.albumId ORDER BY playedAt DESC LIMIT :limit""",
+    )
+    fun observeRecentAlbums(limit: Int): Flow<List<RecentAlbum>>
 
     @Query("SELECT COUNT(DISTINCT play.songId) FROM play JOIN song ON song.id = play.songId")
     fun observeRecentlyPlayedCount(): Flow<Int>

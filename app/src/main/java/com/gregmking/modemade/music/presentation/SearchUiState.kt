@@ -16,5 +16,6 @@ data class MusicSearchUiState(
     val genres: List<MusicGenreUi> = emptyList(),
     val playlists: List<MusicPlaylistSummaryUi> = emptyList(),
 ) {
+    val count get() = artists.size + albums.size + tracks.size + genres.size + playlists.size
     val isEmpty get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty() && genres.isEmpty() && playlists.isEmpty()
 }

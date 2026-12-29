@@ -6,6 +6,7 @@ import com.gregmking.modemade.music.library.db.PlayEntity
 import com.gregmking.modemade.music.library.db.PlaylistEntity
 import com.gregmking.modemade.music.library.db.PlaylistSongEntity
 import com.gregmking.modemade.music.library.db.PlaylistSummary
+import com.gregmking.modemade.music.library.db.RecentAlbum
 import com.gregmking.modemade.music.library.db.PlaylistTrack
 import com.gregmking.modemade.music.library.db.MusicDatabase
 import com.gregmking.modemade.music.library.db.SongEntity
@@ -53,6 +54,9 @@ class UserDataRepository @Inject constructor(private val db: MusicDatabase) {
 
     /** The listen in [row] has now played for [playedMs]. */
     suspend fun extendPlay(row: Long, playedMs: Long) = dao.extendPlay(row, playedMs)
+
+    /** The albums played last, newest first. */
+    fun recentAlbums(limit: Int): Flow<List<RecentAlbum>> = dao.observeRecentAlbums(limit)
 
     /** A smart list's songs, in its order. */
     fun songs(list: SmartList): Flow<List<SongEntity>> = when (list) {
