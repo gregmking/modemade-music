@@ -16,7 +16,9 @@ import androidx.media3.common.audio.AudioProcessorChain
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.gregmking.modemade.music.playback.LevelTap
 import com.gregmking.modemade.music.playback.PlaybackExtras
+import com.gregmking.modemade.music.playback.SoundLevelStore
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -29,8 +31,11 @@ import java.nio.ByteOrder
  * including gapless transitions, so the gain changes exactly at the boundary. A song's gain is
  * settled when it starts and never changes partway: a song not yet measured plays as it is.
  * Only turning the setting on or off acts mid-song, gliding rather than jumping.
+ *
+ * It already reads every sample, so it also notes how loud each moment is for the player to draw.
  */
-class NormalizationProcessor(private val store: LoudnessStore) : BaseAudioProcessor() {
+class NormalizationProcessor(private val store: LoudnessStore, private val levels: SoundLevelStore? = null) : BaseAudioProcessor() {
+    private val tap = LevelTap()
     /** The current song's normalizing gain, fixed when it starts. */
     private var songGain = 1f
     private var gain = 1f
@@ -48,6 +53,7 @@ class NormalizationProcessor(private val store: LoudnessStore) : BaseAudioProces
             extras?.getLong(PlaybackExtras.FILE_SIZE)?.takeIf { it > 0 },
             extras?.getLong(PlaybackExtras.ALBUM_ID)?.takeIf { it != 0L },
         )
+        tap.start(item?.mediaId?.let { levels?.of(it) }, metadata.positionOffsetUs, inputAudioFormat.sampleRate)
         gain = target() // a new song or a seek: no glide
     }
 
@@ -67,10 +73,13 @@ class NormalizationProcessor(private val store: LoudnessStore) : BaseAudioProces
                 g += stepPerFrame
                 if ((stepPerFrame > 0 && g > target) || (stepPerFrame < 0 && g < target)) g = target
             }
+            var square = 0f
             repeat(channels) {
                 val x = if (sixteen) input.short / 32768f else input.float
+                square += x * x
                 output.putFloat(x * g)
             }
+            tap.frame(square / channels)
         }
         gain = if (stepPerFrame == 0f) gain else g
         output.flip()

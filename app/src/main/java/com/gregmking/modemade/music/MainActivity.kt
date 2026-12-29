@@ -36,14 +36,18 @@ import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.music.lyrics.LyricsViewModel
 import com.gregmking.modemade.music.presentation.MusicViewModel
 import com.gregmking.modemade.music.presentation.MusicStatisticsUiState
+import com.gregmking.modemade.music.playback.SoundLevelStore
+import com.gregmking.modemade.music.ui.LocalSongLevels
 import com.gregmking.modemade.music.ui.MusicScreen
 import com.gregmking.modemade.music.ui.ViewModelMusicActions
 import com.gregmking.modemade.music.ui.parity.*
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.flow.collect
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var levels: SoundLevelStore
     private val model: MusicViewModel by viewModels()
     private val lyricsModel: LyricsViewModel by viewModels()
     private val externalNavigation: ExternalNavigationState by viewModels()
@@ -163,6 +167,7 @@ class MainActivity : ComponentActivity() {
                 derivedStateOf(structuralEqualityPolicy()) { playbackValue.value.copy(positionMs = 0L) }
             }
             val playbackPosition = remember(playbackValue) { { playbackValue.value.positionMs } }
+            val songLevels = remember(levels) { { id: Long -> levels.of(id.toString()) } }
             val actions = remember(model) { ViewModelMusicActions(model) }
             val parityActions = remember(model) { ViewModelParityActions(model) }
             val parityState = MusicParityState(collections,playlist,genre,folder,stats,settings,fileBusy,backupActivity)
@@ -176,7 +181,7 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = settings.wallpaperColors ?: SelectedSkin.defaultDynamicColor) {
                 PlatformMusicHaptics {
                     FoldAwareWindow {
-                        CompositionLocalProvider(LocalMusicParity provides parity) {
+                        CompositionLocalProvider(LocalMusicParity provides parity, LocalSongLevels provides songLevels) {
                             MusicScreen(
                                 library = library,
                                 searchState = search,

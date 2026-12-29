@@ -1,22 +1,13 @@
 package com.gregmking.modemade.music.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -25,8 +16,6 @@ import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicSearchUiState
-import com.gregmking.modemade.music.ui.parity.LocalMusicParity
-import com.gregmking.modemade.music.ui.parity.MusicLyricsStage
 
 @Composable
 internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long, searchState: MusicSearchUiState) {
@@ -105,54 +94,6 @@ internal fun PlatformMusicDetailHero(title: String, subtitle: String, artwork: S
             }
         }
         AppActionPair(play, shuffle)
-    }
-}
-
-@Composable
-internal fun PlatformMusicMode(symbol: UiSymbol, active: Boolean) {
-    Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-        AppSymbol(symbol)
-        if (active) Box(Modifier.align(Alignment.TopEnd).size(6.dp).clip(CircleShape).background(Modemade.tokens.colors.accent))
-    }
-}
-
-@Composable
-internal fun PlatformMusicPlayer(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long) {
-    val parity = LocalMusicParity.current
-    AppSurface(Modifier.fillMaxSize(), SurfaceTone.Page) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-            val width = maxWidth
-            val height = maxHeight
-            val wide = width >= 600.dp && width > height
-            val compact = height < (if (parity != null) 760.dp else 650.dp) || LocalDensity.current.fontScale >= 1.3f
-            val shape = Modemade.tokens.shapes.artwork
-            val art: @Composable (Modifier) -> Unit = { m -> MusicPlayerArtwork(library, playback, m.clip(shape)) }
-            if (wide) Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    MusicPlayerTop(library,playback,nav)
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                        if (nav.lyricsOpen && parity != null) MusicLyricsStage(playback,playbackPosition,actions,Modifier.fillMaxSize())
-                        else art(Modifier.size(minOf(maxWidth,maxHeight,440.dp)))
-                    }
-                }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(8.dp)) { MusicPlayerControls(library, playback, actions, nav, playbackPosition) }
-            } else if (compact) Column(Modifier.widthIn(max = 540.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MusicPlayerTop(library,playback,nav)
-                if (nav.lyricsOpen && parity != null) MusicLyricsStage(playback,playbackPosition,actions,Modifier.fillMaxWidth().height(300.dp))
-                else art(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(1f))
-                MusicPlayerControls(library, playback, actions, nav, playbackPosition)
-            } else Column(Modifier.widthIn(max = 540.dp).fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MusicPlayerTop(library,playback,nav)
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                    if (nav.lyricsOpen && parity != null) MusicLyricsStage(playback,playbackPosition,actions,Modifier.fillMaxSize())
-                    else art(Modifier.size(minOf(maxWidth,maxHeight,440.dp)))
-                }
-                MusicPlayerControls(library, playback, actions, nav, playbackPosition)
-            }
-        }
     }
 }
 
