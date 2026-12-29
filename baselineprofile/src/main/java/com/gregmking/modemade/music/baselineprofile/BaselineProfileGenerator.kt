@@ -120,11 +120,12 @@ class BaselineProfileGenerator {
 
     private fun MacrobenchmarkScope.browseLibrary() {
         for (tab in listOf("Albums", "Songs", "Library", "Artists")) {
-            tap(By.text(tab))
-            device.waitForIdle()
+            expect(tap(By.text(tab))) { "The $tab tab isn't there" }
+            settle()
             flingList()
         }
-        tap(By.text("Albums"))
+        expect(tap(By.text("Albums"))) { "The Albums tab isn't there" }
+        settle()
         // Named under its cover, or only described by it, depending on the skin.
         expect(tap(By.text("Album1"), timeout = 2_000) || tap(By.descStartsWith("Album1"))) { "The album didn't open" }
         expect(tap(By.textStartsWith("Track11"))) { "The album's first song isn't listed" }
@@ -210,6 +211,12 @@ class BaselineProfileGenerator {
         device.waitForIdle()
     }
 
+    /** Lets a tab or a sheet finish moving, so what's found next is where it will be tapped. */
+    private fun MacrobenchmarkScope.settle() {
+        device.waitForIdle()
+        Thread.sleep(600)
+    }
+
     private fun MacrobenchmarkScope.flingList() {
         for (direction in listOf(Direction.DOWN, Direction.UP)) {
             try {
@@ -228,13 +235,13 @@ class BaselineProfileGenerator {
      * (the progress bar), which can replace a found element before it's tapped: find it again.
      */
     private fun MacrobenchmarkScope.tap(selector: BySelector, timeout: Long = 5_000): Boolean {
-        repeat(3) {
+        repeat(5) {
             val found = device.wait(Until.findObject(selector), timeout) ?: return false
             try {
                 found.click()
                 return true
             } catch (_: StaleObjectException) {
-                // Redrawn between finding and tapping: try again.
+                Thread.sleep(200) // redrawn between finding and tapping: try again
             }
         }
         return false
