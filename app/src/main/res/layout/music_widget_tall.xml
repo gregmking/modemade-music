@@ -7,14 +7,6 @@
     android:background="@drawable/music_widget_background"
     android:clipToOutline="true">
 
-    <ImageView
-        android:id="@+id/music_widget_backdrop"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="@null"
-        android:scaleType="centerCrop"
-        android:visibility="gone" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -27,7 +19,7 @@
             android:layout_height="0dp"
             android:layout_marginBottom="14dp"
             android:layout_weight="1"
-            android:background="@drawable/music_widget_art_bg"
+            android:background="@drawable/music_widget_large_art"
             android:clipToOutline="true">
 
             <ImageView
@@ -47,13 +39,6 @@
                 android:scaleType="centerCrop"
                 android:visibility="gone" />
 
-            <ImageView
-                android:id="@+id/music_widget_art_border"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@null"
-                android:src="@drawable/music_widget_art_border"
-                android:visibility="gone" />
         </FrameLayout>
 
         <LinearLayout
@@ -76,6 +61,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                android:fontFamily="@font/modemade_widget_text"
                     android:maxLines="1"
                     android:textColor="@color/music_widget_secondary_text"
                     android:textSize="11.5sp"
@@ -86,12 +72,11 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="@font/modemade_widget_title"
                     android:maxLines="1"
                     android:text="@string/music_widget_empty_title"
                     android:textColor="@color/music_widget_title"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:textSize="18sp" />
 
                 <TextView
                     android:id="@+id/music_widget_subtitle"
@@ -99,6 +84,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:ellipsize="end"
+                android:fontFamily="@font/modemade_widget_text"
                     android:maxLines="1"
                     android:text="@string/music_widget_empty_subtitle"
                     android:textColor="@color/music_widget_subtitle"

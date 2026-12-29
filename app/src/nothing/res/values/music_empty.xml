@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This skin says it once, plainly. -->
+<resources>
+    <string name="ui_music_empty_title">No music on this phone.</string>
+    <string name="ui_music_empty_detail_library"></string>
+</resources>

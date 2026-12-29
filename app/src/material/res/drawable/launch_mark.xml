@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The note draws itself, and its wave runs across to the second one. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <group android:translateX="-1.6">
+                <group android:scaleX="1" android:scaleY="1" android:pivotX="54" android:pivotY="54">
+                    <path android:name="note" android:strokeColor="@color/launch_mark_main" android:strokeWidth="8.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:trimPathEnd="0" android:strokeAlpha="0" android:pathData="M45,73V39.5C50,33 55,32 60,35.5S70,38 76,31V66" />
+                    <group android:name="first" android:pivotX="37.5" android:pivotY="73" android:scaleX="0" android:scaleY="0">
+                        <path android:fillColor="#FF8B57" android:pathData="M26,73a11.5,11.5 0,1 0,23 0a11.5,11.5 0,1 0,-23 0z" />
+                    </group>
+                    <group android:name="second" android:pivotX="68.5" android:pivotY="66" android:scaleX="0" android:scaleY="0">
+                        <path android:fillColor="#FF8B57" android:pathData="M57,66a11.5,11.5 0,1 0,23 0a11.5,11.5 0,1 0,-23 0z" />
+                    </group>
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="note">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="1" android:startOffset="60" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="440" android:startOffset="60" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="first">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="240" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="240" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="second">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="240" android:startOffset="440" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="240" android:startOffset="440" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

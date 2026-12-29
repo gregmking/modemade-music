@@ -10,6 +10,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.PowerManager
 import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -111,11 +112,14 @@ class PlaybackService : MediaLibraryService() {
     private var destroying = false
     private var likedIds: Set<Long> = emptySet()
     private var lastWidget: WidgetState? = null
+    private var widgetTime: Job? = null
+    private val powerManager by lazy { getSystemService(PowerManager::class.java) }
     private val normalizationReady = CompletableDeferred<Unit>()
     private val crossfadeReady = CompletableDeferred<Unit>()
 
     override fun onCreate() {
         super.onCreate()
+        MusicWidget.levels = levels::of
         player = newPlayer(main = true)
         player.addListener(listener)
         crossfader = Crossfader(
@@ -569,12 +573,24 @@ class PlaybackService : MediaLibraryService() {
         return WidgetState(meta.title?.toString(), meta.artist?.toString(), meta.albumTitle?.toString(),
             meta.artworkUri?.takeIf { it.scheme == "file" }?.path, playing, id in likedIds, true,
             player.shuffleModeEnabled, player.repeatMode,
-            player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS), player.hasNextMediaItem())
+            player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS), player.hasNextMediaItem(),
+            player.currentPosition, meta.durationMs ?: player.duration.coerceAtLeast(0L), SystemClock.elapsedRealtime(), item.mediaId)
     }
 
-    private fun updateWidget(playing: Boolean = shouldShowPause(player.playWhenReady, player.playbackState, player.mediaItemCount > 0)) {
+    /** Moves the widget's progress along while there's one to see. Its clock runs by itself. */
+    private fun keepWidgetTime(playing: Boolean) {
+        widgetTime?.cancel()
+        widgetTime = if (!playing) null else scope.launch {
+            while (true) {
+                delay(WIDGET_STEP_MS)
+                if (powerManager.isInteractive && MusicWidget.isPinned(this@PlaybackService)) updateWidget(moved = true)
+            }
+        }
+    }
+
+    private fun updateWidget(playing: Boolean = shouldShowPause(player.playWhenReady, player.playbackState, player.mediaItemCount > 0), moved: Boolean = false) {
         val next = widgetSnapshot(playing)
-        if (next == lastWidget) return
+        if (!moved && next?.still() == lastWidget?.still()) return
         lastWidget = next
         if (next == null) MusicWidget.clear(this) else MusicWidget.updateAll(this, next)
     }
@@ -765,10 +781,12 @@ class PlaybackService : MediaLibraryService() {
             if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
                     Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
                     Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) { updateWidget(); refreshButtons() }
+            if (events.contains(Player.EVENT_POSITION_DISCONTINUITY)) updateWidget(moved = true)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             whileListening(isPlaying)
+            keepWidgetTime(isPlaying)
             positionSaving?.cancel()
             if (isPlaying) {
                 // Preparing/briefly starting a broken file must not reset the circuit breaker.
@@ -1073,6 +1091,7 @@ class PlaybackService : MediaLibraryService() {
         const val CROSSFADE_EXTRA = "musicCrossfadeSeconds"
         const val QUEUE_REVISION_EXTRA = "musicQueueRevision"
         private const val FADE_MS = 4_000L
+        private const val WIDGET_STEP_MS = 8_000L
         private const val FADE_STEPS = 30
         private val MUSIC = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()

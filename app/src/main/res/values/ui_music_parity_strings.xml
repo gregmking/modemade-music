@@ -156,13 +156,32 @@
     <string name="ui_parity_by_month">By month</string>
     <string name="ui_parity_peak_month">Most listening in %1$s · %2$d min</string>
     <string name="ui_parity_recap_page">Card %1$d of %2$d</string>
-    <string name="ui_parity_recap_card_title">My %1$d music Recap</string>
-    <string name="ui_parity_top_song">Your top song</string>
-    <string name="ui_parity_top_album">Your top album</string>
-    <string name="ui_parity_top_artist">Your top artist</string>
-    <string name="ui_parity_your_year">Your year in music</string>
     <string name="ui_parity_play_top_song">Play top song</string>
-    <string name="ui_parity_share_recap">Share this Recap card</string>
+    <string name="ui_parity_share_recap">Share</string>
+    <string name="ui_recap_share_title">My %1$d in music</string>
+    <string name="ui_recap_share_days">%1$d days</string>
+    <string name="ui_recap_time_this_year">%1$s of music this year</string>
+    <string name="ui_recap_time_that_year">%1$s of music in %2$d</string>
+    <string name="ui_recap_busiest">You listened the most on %1$s.</string>
+    <string name="ui_recap_busiest_hours">You listened the most on %1$s. That was a %2$s hour day.</string>
+    <string name="ui_recap_days_picture">One dot for each day of the year, larger for more listening.</string>
+    <string name="ui_recap_days_picture_busiest">One dot for each day of the year, larger for more listening. %1$s is the largest and is red.</string>
+    <string name="ui_recap_figure">%1$s %2$s</string>
+    <string name="ui_recap_together">%1$s %2$s together.</string>
+    <string name="ui_recap_together_alone">%1$s Nobody else came close.</string>
+    <string name="ui_recap_together_second">%1$s %2$s wasn’t far behind.</string>
+    <string name="ui_recap_album">You kept coming back to %1$s</string>
+    <string name="ui_recap_song">One song stayed with you</string>
+    <string name="ui_recap_hour">You pressed play the most around</string>
+    <string name="ui_recap_busiest_hour">Busiest hour</string>
+    <string name="ui_recap_hours_picture">Listening by hour of the day. The most was around %1$s.</string>
+    <plurals name="ui_recap_days"><item quantity="one">You listened on %1$d day.</item><item quantity="other">You listened on %1$d days.</item></plurals>
+    <string name="ui_recap_days_in_a_row">%1$s %2$d of them came one after another.</string>
+    <string name="ui_recap_hours_short">%1$d h</string>
+    <string name="ui_recap_hours_minutes_short">%1$d h %2$d min</string>
+    <plurals name="ui_recap_unit_hours"><item quantity="one">hour</item><item quantity="other">hours</item></plurals>
+    <plurals name="ui_recap_unit_minutes"><item quantity="one">minute</item><item quantity="other">minutes</item></plurals>
+    <plurals name="ui_recap_unit_plays"><item quantity="one">play</item><item quantity="other">plays</item></plurals>
     <string name="ui_parity_previous_card">Previous</string>
     <string name="ui_parity_next_card">Next</string>
     <string name="ui_parity_lyrics_unavailable">Lyrics are unavailable</string>
