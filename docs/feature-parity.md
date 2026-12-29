@@ -24,10 +24,11 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 
 - [x] Library search, genres/folders, sort options, permission/onboarding and storage edge-case handling.
 - [x] Likes, playlists, multi-select search, queue insertion/reorder, saving the queue as a playlist, Recent tracks, swipes and volume-aware M3U import/export; reject ambiguous or nonmatching paths.
-- [x] Listening history, stats, yearly Recap and explicit share; no off-device telemetry. Recap intentionally presents the source data categories in six skin-aware cards rather than duplicating every original story step.
+- [x] Listening history, stats, yearly Recap and explicit share; no off-device telemetry. Recap is a full-screen story told in up to six pages: the year, top artist, album, song and hour, and a picture to share. Each look draws the pages its own way from the same story.
 - [x] Portable backup/restore (songs missing, moved, duplicated, changed duration, unresolved references, idempotent re-import) and database migration tests; never wipe user-owned data for a schema change.
 - [x] Album artwork and optional online lyrics lookup (embedded preference, conservative identity matching and verified cache behavior); explicit privacy controls.
 - [x] Gapless playback, optional crossfade/ReplayGain, sleep timer, external audio intents and session resume.
+- [x] The home screen widget has six sizes. The look draws the cover, progress and time; what it shows and what its buttons do is shared. Its progress moves every few seconds while the screen is on.
 - [x] Android Auto, Bluetooth/lock screen controls, widget and adaptive tablet/foldable/landscape layouts.
 - [x] Light/dark, optional dynamic color where the skin supports it, themed icon, gestures, translations and accessibility.
 - [ ] Physical-device feature verification, including equalizer/ReplayGain/audio focus/crossfade, Bluetooth/headset, Android Auto/Assistant, external file grants, widget/shortcut, SAF imports and sharing, storage removal, adaptive layouts, TalkBack, system haptics and same-signer flavor upgrade. An unsigned CI build, host render and emulator smoke do not establish those outcomes.

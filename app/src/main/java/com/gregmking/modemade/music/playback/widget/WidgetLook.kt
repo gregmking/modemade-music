@@ -1,253 +1,63 @@
-// Adapted from Refrain (MIT), v1.9.3 commit 711d7d3b56832b8f6f97a116242ef65b163a1960.
-// Source: playback/widget/WidgetLook.kt
 package com.gregmking.modemade.music.playback.widget
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
 import android.util.LruCache
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
-import com.gregmking.modemade.music.library.scan.ArtworkSeed
+import android.view.View
+import com.gregmking.modemade.design.api.WidgetCover
+import com.gregmking.modemade.design.api.WidgetPalette
+import com.gregmking.modemade.music.SelectedSkin
 import java.io.File
+import kotlin.math.roundToInt
 
-/** Per-track Material content colors or fixed Nothing roles; platform functions are flavor-specific. */
-internal data class WidgetPalette(
-    val title: Int,
-    val artist: Int,
-    val secondary: Int,
-    val playBg: Int,
-    val playFg: Int,
-    val skipBg: Int,
-    val skipFg: Int,
-    val modeOnBg: Int,
-    val modeOnFg: Int,
-    val modeOffFg: Int,
-    val likedFg: Int,
-    val unlikedFg: Int,
-    /** Over the full-bleed square cover + dark bottom scrim, always dark-backed for legibility. */
-    val squareTitle: Int,
-    val squareArtist: Int,
-    val squarePlayBg: Int,
-    val squarePlayFg: Int,
-    val squareLikeBg: Int,
-    val squareLikedFg: Int,
-    val squareUnlikedFg: Int,
-)
-
-/**
- * Sized RGB_565 cover art, a tiny (~4.6 KB) blurred atmospheric backdrop, and the matching
- * [WidgetPalette] for one song in light or dark mode. Kept lightweight so all 5 responsive
- * layouts fit comfortably inside a single RemoteViews Binder transaction.
- */
-internal class WidgetLook(
-    val compactArt: Bitmap,
-    val mediumArt: Bitmap,
-    val largeArt: Bitmap,
-    val backdrop: Bitmap,
-    val palette: WidgetPalette,
-)
+/** A cover as the widgets show it, with the colors the skin takes from it, if it takes any. */
+internal class WidgetLook(val whole: Bitmap, val row: Bitmap, val large: Bitmap, val light: WidgetPalette?, val dark: WidgetPalette?)
 
 internal object WidgetLooks {
-    private const val COMPACT_ART_PX = 144
-    private const val MEDIUM_ART_PX = 192
-    private const val LARGE_ART_PX = 224
-    private const val SAMPLE_PX = 32
-    private const val BACKDROP_PX = 48
-    private const val BLUR_RADIUS = 4
-    private const val BLUR_PASSES = 3
+    private const val WHOLE_DP = 200
+    private const val ROW_DP = 88
+    private const val LARGE_PX = 480
 
     private val cache = LruCache<String, WidgetLook>(2)
 
-    fun load(path: String, dark: Boolean): WidgetLook? {
+    fun load(context: Context, path: String): WidgetLook? {
         val file = File(path)
-        if (!file.exists()) return null
-        val key = "$path|${file.lastModified()}|$dark"
+        if (!file.isFile) return null
+        val density = context.resources.displayMetrics.density
+        val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val key = "$path|${file.lastModified()}|$density|$rtl"
         cache.get(key)?.let { return it }
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
-        val longest = maxOf(bounds.outWidth, bounds.outHeight)
-        if (longest <= 0) return null
-
+        val shortest = minOf(bounds.outWidth, bounds.outHeight)
+        if (shortest <= 0) return null
         var sample = 1
-        while (longest / (sample * 2) >= LARGE_ART_PX) sample *= 2
-        val decoded = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
-            ?: return null
-
-        return try {
-            val largeArt = centerCropSquare(decoded, LARGE_ART_PX)
-            val mediumArt = scaleRgb565(largeArt, MEDIUM_ART_PX)
-            val compactArt = scaleRgb565(mediumArt, COMPACT_ART_PX)
-
-            val samplePixels = sampleSquarePixels(largeArt, SAMPLE_PX)
-            val edges = ArtEdges.fromPixels(samplePixels, SAMPLE_PX)
-            val seed = ArtworkSeed.seed(largeArt) ?: edges.average.toArgb()
-            val scheme = platformWidgetRoles(seed, dark)
-            val palette = widgetPalette(seed, dark)
-            val backdrop = if (platformWidgetUsesArtworkBackdrop) buildBackdrop(samplePixels, SAMPLE_PX, scheme.surfaceDim, edges.cardToning(dark))
-                else Bitmap.createBitmap(intArrayOf(scheme.surfaceDim.toArgb()), 1, 1, Bitmap.Config.RGB_565)
-
-            WidgetLook(compactArt, mediumArt, largeArt, backdrop, palette).also {
-                cache.put(key, it)
-            }
-        } catch (_: Exception) {
-            null
-        } finally {
-            decoded.recycle()
-        }
-    }
-
-    internal fun widgetPalette(seed: Int, dark: Boolean): WidgetPalette {
-        val scheme = platformWidgetRoles(seed, dark)
-        val darkScheme = if (dark) scheme else platformWidgetRoles(seed, true)
-        val palette = paletteFromSchemes(scheme, darkScheme, dark)
-        if (platformWidgetUsesArtworkBackdrop) return palette
-        // Nothing uses a monochrome high-contrast transport with red status accents, not
-        // artwork-derived Material palettes, and preserves colored artwork itself.
-        return palette.copy(playBg = scheme.onSurface.toArgb(), playFg = scheme.surfaceDim.toArgb(),
-            squarePlayBg = 0xFFF8F8F8.toInt(), squarePlayFg = 0xFF171717.toInt())
-    }
-
-    internal fun paletteFromSchemes(scheme: WidgetRoles, darkScheme: WidgetRoles, dark: Boolean): WidgetPalette = WidgetPalette(
-        title = scheme.onSurface.toArgb(),
-        artist = scheme.primary.toArgb(),
-        secondary = scheme.onSurfaceVariant.toArgb(),
-        playBg = scheme.primary.toArgb(),
-        playFg = scheme.onPrimary.toArgb(),
-        skipBg = scheme.onSurface.copy(alpha = if (dark) 0.15f else 0.11f).toArgb(),
-        skipFg = scheme.onSurface.toArgb(),
-        modeOnBg = scheme.primary.copy(alpha = if (dark) 0.26f else 0.19f).toArgb(),
-        modeOnFg = (if (dark) scheme.primary else scheme.onSurface).toArgb(),
-        modeOffFg = scheme.onSurfaceVariant.toArgb(),
-        likedFg = scheme.primary.toArgb(),
-        unlikedFg = scheme.onSurfaceVariant.toArgb(),
-        squareTitle = 0xFFFFFFFF.toInt(),
-        squareArtist = darkScheme.primary.toArgb(),
-        squarePlayBg = darkScheme.primary.toArgb(),
-        squarePlayFg = darkScheme.onPrimary.toArgb(),
-        squareLikeBg = 0x66000000,
-        squareLikedFg = darkScheme.primary.toArgb(),
-        squareUnlikedFg = 0xE6FFFFFF.toInt(),
-    )
-
-    /**
-     * Generates a saturated, Gaussian-like blurred, contrast-toned backdrop matching
-     * Now Playing's `CardBackdrop` (`ArtEdges.CARD_SATURATION_FACTOR` + `surfaceDim` toning +
-     * subtle lower gradient for controls).
-     */
-    internal fun buildBackdrop(samplePixels: IntArray, size: Int, surfaceDim: Color, toning: Float): Bitmap {
-        val blurred = blurPixels(samplePixels, size, BLUR_RADIUS, BLUR_PASSES)
-        val toned = IntArray(blurred.size)
-        for (y in 0 until size) {
-            val yFrac = y.toFloat() / (size - 1).coerceAtLeast(1)
-            // Mirrors Now Playing's gentle bottom ramp behind the transport row.
-            val extra = ((yFrac - 0.45f) / 0.55f).coerceIn(0f, 1f) * 0.24f
-            for (x in 0 until size) {
-                val p = blurred[y * size + x]
-                val raw = Color(
-                    red = ((p shr 16) and 0xff) / 255f,
-                    green = ((p shr 8) and 0xff) / 255f,
-                    blue = (p and 0xff) / 255f,
-                )
-                val saturated = ArtColor.saturate(raw, ArtEdges.CARD_SATURATION_FACTOR)
-                val base = ArtColor.mix(saturated, surfaceDim, toning)
-                val finalColor = ArtColor.mix(base, surfaceDim, extra)
-                toned[y * size + x] = finalColor.toArgb()
-            }
-        }
-        val small = Bitmap.createBitmap(toned, size, size, Bitmap.Config.ARGB_8888)
-        return try {
-            scaleRgb565(small, BACKDROP_PX)
-        } finally {
-            small.recycle()
-        }
-    }
-
-    /** Multi-pass separable box blur on a square ARGB buffer; 3 passes closely approximate Gaussian blur. */
-    internal fun blurPixels(source: IntArray, size: Int, radius: Int, passes: Int): IntArray {
-        if (size <= 1 || radius <= 0 || passes <= 0) return source.copyOf()
-        var current = source.copyOf()
-        var temp = IntArray(source.size)
-        val window = radius * 2 + 1
-        repeat(passes) {
-            // Horizontal pass.
-            for (y in 0 until size) {
-                val row = y * size
-                for (x in 0 until size) {
-                    var r = 0; var g = 0; var b = 0
-                    for (dx in -radius..radius) {
-                        val sx = (x + dx).coerceIn(0, size - 1)
-                        val p = current[row + sx]
-                        r += (p shr 16) and 0xff
-                        g += (p shr 8) and 0xff
-                        b += p and 0xff
-                    }
-                    temp[row + x] = (0xff shl 24) or ((r / window) shl 16) or ((g / window) shl 8) or (b / window)
-                }
-            }
-            // Vertical pass.
-            for (x in 0 until size) {
-                for (y in 0 until size) {
-                    var r = 0; var g = 0; var b = 0
-                    for (dy in -radius..radius) {
-                        val sy = (y + dy).coerceIn(0, size - 1)
-                        val p = temp[sy * size + x]
-                        r += (p shr 16) and 0xff
-                        g += (p shr 8) and 0xff
-                        b += p and 0xff
-                    }
-                    current[y * size + x] = (0xff shl 24) or ((r / window) shl 16) or ((g / window) shl 8) or (b / window)
-                }
-            }
-        }
-        return current
-    }
-
-    private fun centerCropSquare(src: Bitmap, targetPx: Int): Bitmap {
-        val out = createBitmap(targetPx, targetPx, Bitmap.Config.RGB_565)
-        val canvas = Canvas(out)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-        val side = minOf(src.width, src.height)
-        val left = (src.width - side) / 2
-        val top = (src.height - side) / 2
-        canvas.drawBitmap(src, Rect(left, top, left + side, top + side), Rect(0, 0, targetPx, targetPx), paint)
-        return out
-    }
-
-    private fun scaleRgb565(src: Bitmap, targetPx: Int): Bitmap {
-        val out = createBitmap(targetPx, targetPx, Bitmap.Config.RGB_565)
-        val canvas = Canvas(out)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-        canvas.drawBitmap(src, null, Rect(0, 0, targetPx, targetPx), paint)
-        return out
-    }
-
-    private fun sampleSquarePixels(src: Bitmap, size: Int): IntArray {
-        val scaled = src.scale(size, size)
-        return try {
-            IntArray(size * size).also { scaled.getPixels(it, 0, size, 0, 0, size, size) }
-        } finally {
-            if (scaled !== src) scaled.recycle()
-        }
+        while (shortest / (sample * 2) >= LARGE_PX) sample *= 2
+        val cover = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        return WidgetLook(
+            whole = SelectedSkin.widgetCover(cover, (WHOLE_DP * density).roundToInt(), WidgetCover.Song, density, rtl),
+            row = SelectedSkin.widgetCover(cover, (ROW_DP * density).roundToInt(), WidgetCover.Row, density, rtl),
+            large = cover,
+            light = SelectedSkin.widgetPalette(cover, dark = false),
+            dark = SelectedSkin.widgetPalette(cover, dark = true),
+        ).also { cache.put(key, it) }
     }
 }
 
-/** Breakpoints (dp) for Android's responsive `RemoteViews(Map<SizeF, RemoteViews>)` mapping. */
+/** The widget's layouts, from the size (dp) each needs. A skin may lay out any of them its own way. */
 internal enum class WidgetTier(val minWidthDp: Float, val minHeightDp: Float) {
-    /** 2×2 / narrow 3×2 full-bleed cover card. */
-    Square(110f, 110f),
-    /** 3×1 / 4×1 / 5×1 mini-player strip. */
+    /** One low row. */
     Compact(170f, 56f),
-    /** Default 4×2 split media card. */
-    Standard(240f, 110f),
-    /** 5×2 / tablet wide card with Shuffle & Repeat. */
-    Wide(330f, 110f),
-    /** 3×3 / 4×3 / 4×4 Now Playing showcase card. */
+    /** The cover, or the time, on its own. */
+    Square(110f, 110f),
+    /** One row with the progress in it. The size it starts at. */
+    Strip(290f, 84f),
+    /** Cover beside the controls. */
+    Standard(240f, 118f),
+    /** The same with shuffle and repeat. */
+    Wide(330f, 118f),
+    /** Cover above the controls. */
     Tall(210f, 210f),
 }
-

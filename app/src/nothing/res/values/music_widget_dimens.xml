@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="music_widget_square_progress">128dp</dimen>
+    <dimen name="music_widget_strip_progress">160dp</dimen>
+    <dimen name="music_widget_progress_height">38dp</dimen>
+</resources>

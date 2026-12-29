@@ -12,5 +12,7 @@
     <color name="music_widget_icon">@color/modemade_widget_icon</color>
     <color name="music_widget_art_bg">@color/modemade_widget_art_bg</color>
     <color name="music_widget_art_stroke">@color/modemade_widget_art_stroke</color>
-    <color name="music_widget_liked">@color/modemade_widget_accent</color>
+    <color name="music_widget_rest">@color/modemade_widget_rest</color>
+    <color name="music_widget_now">@color/modemade_widget_accent</color>
+    <color name="music_widget_liked">@color/modemade_widget_play_bg</color>
 </resources>

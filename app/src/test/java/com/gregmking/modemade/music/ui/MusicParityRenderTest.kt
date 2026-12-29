@@ -448,7 +448,7 @@ class MusicParityRenderTest {
         capture("parity-listening-light")
         rule.onNodeWithText("2026 Recap").performClick()
         settle()
-        rule.onNodeWithText("My 2026 music Recap").assertIsDisplayed()
+        rule.onNodeWithText("December 20",substring=true,useUnmergedTree=true).assertExists()
         capture("parity-recap-light")
     }
 

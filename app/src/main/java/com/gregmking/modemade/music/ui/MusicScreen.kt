@@ -497,7 +497,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
         onNavigate = { nav.selectTab(MusicTab.entries[it]) },
         accessory = { Column {
             AppMessageBar(stringResource(R.string.ui_music_close))
-            if (current != null && playback.connected) {
+            if (current != null && playback.connected && route != MusicRoute.Recap) {
                 val track = remember(library.tracks, current.id) { library.tracks.firstOrNull { it.id == current.id } }
                 val levels = rememberSongLevels(playback, playbackPosition)
                 AppArtworkTheme(track?.seedArgb?.let { Color(it) }) {
@@ -614,6 +614,8 @@ private fun MusicTabs(library: MusicLibraryUiState, playback: PlaybackState, act
 /** A page opened from the library, with Back over it. An album's page wears the colors of its cover. */
 @Composable
 private fun MusicDetailPage(page: MusicPage, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation) {
+    // A story fills the screen and brings its own way out.
+    if (page.route == MusicRoute.Recap) return MusicDetail(page, rememberLazyListState(), library, playback, actions, nav)
     val parity = LocalMusicParity.current
     val album = if (page.route == MusicRoute.Album) remember(library.albums, page.id) { library.albums.firstOrNull { it.id == page.id } } else null
     val list = rememberLazyListState()
@@ -710,6 +712,7 @@ private fun MusicBrowse(tab: MusicTab, library: MusicLibraryUiState, playback: P
         PlatformMusicHeading(title, count, number, LabeledAction(stringResource(R.string.ui_music_shuffle), actions::shuffleAll, playback.connected && tracks.isNotEmpty()),
             MusicSortMenu(labels, selectedSort, onSort, sortLine.orEmpty(), if (tab == MusicTab.Albums) library.albumsAsGrid else null, actions::albumsAsGrid))
     }
+    if (tracks.isEmpty()) return MusicEmptyLibrary(tab, library, actions) { nav.open(MusicRoute.Folders) }
     val fastScroll = stringResource(R.string.ui_parity_fast_scroll)
     val page = Modemade.tokens.spacing.page
     when (tab) {
@@ -721,7 +724,6 @@ private fun MusicBrowse(tab: MusicTab, library: MusicLibraryUiState, playback: P
                     item("header") { heading(stringResource(R.string.ui_music_artists), artists.size,
                         pluralStringResource(R.plurals.ui_music_artist_count, artists.size, artists.size)) }
                     artistRows(artists, nav, library, actions)
-                    if (artists.isEmpty()) item("empty") { MusicEmptyLibrary(library, actions) }
                 }
             }
         }
@@ -739,7 +741,6 @@ private fun MusicBrowse(tab: MusicTab, library: MusicLibraryUiState, playback: P
                         if (recent.isNotEmpty()) item("recent", { GridItemSpan(maxLineSpan) }) { AppCoverStrip(recent, Modifier.bleed(covers.edge)) }
                         item("header", { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(covers.edge).padding(horizontal = page)) { heading(stringResource(R.string.ui_music_albums), albums.size, count) } }
                         items(albums, key = { it.id }) { album -> MusicAlbumTile(album, album.artist, library, actions, nav) { nav.pick(MusicRoute.Album, album.id) } }
-                        if (albums.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { MusicEmptyLibrary(library, actions) }
                     }
                 }
             } else {
@@ -749,7 +750,6 @@ private fun MusicBrowse(tab: MusicTab, library: MusicLibraryUiState, playback: P
                         if (recent.isNotEmpty()) item("recent") { AppCoverStrip(recent, Modifier.bleed(page).padding(bottom = 16.dp)) }
                         item("header") { heading(stringResource(R.string.ui_music_albums), albums.size, count) }
                         albumRows(albums, nav, library, actions) { nav.pick(MusicRoute.Album, it) }
-                        if (albums.isEmpty()) item("empty") { MusicEmptyLibrary(library, actions) }
                     }
                 }
             }
@@ -780,7 +780,6 @@ private fun MusicBrowse(tab: MusicTab, library: MusicLibraryUiState, playback: P
                     if (label.isNotBlank()) item("section-$index") { PlatformMusicSection(label) }
                     trackRows(rows, library, playback, actions, nav)
                 }
-                if (tracks.isEmpty()) item("empty") { MusicEmptyLibrary(library, actions) }
             } }
         }
         MusicTab.Library -> MusicSwipeList(contentPadding = musicPagePadding()) {
@@ -800,13 +799,24 @@ private fun MusicBrowse(tab: MusicTab, library: MusicLibraryUiState, playback: P
     }
 }
 
+/** Nothing to browse: still looking, couldn't look, or no music on the phone. */
 @Composable
-private fun MusicEmptyLibrary(library: MusicLibraryUiState, actions: MusicActions) {
-    if (library.loading || library.scan != MusicScanUi.Idle)
-        AppStatus(StatusKind.Loading, scanLabel(library.scan) ?: stringResource(R.string.ui_music_loading))
-    else if (library.scanFailed)
-        AppStatus(StatusKind.Error, stringResource(R.string.ui_music_scan_failed), action = LabeledAction(stringResource(R.string.ui_music_retry), actions::rescan))
-    else AppStatus(StatusKind.Empty, stringResource(R.string.ui_music_no_tracks), action = LabeledAction(stringResource(R.string.ui_music_rescan), actions::rescan))
+private fun MusicEmptyLibrary(tab: MusicTab, library: MusicLibraryUiState, actions: MusicActions, chooseFolder: () -> Unit) {
+    val name = stringResource(when (tab) {
+        MusicTab.Artists -> R.string.ui_music_artists
+        MusicTab.Albums -> R.string.ui_music_albums
+        else -> R.string.ui_music_songs
+    })
+    LazyColumn(contentPadding = musicPagePadding()) {
+        item {
+            if (library.loading || library.scan != MusicScanUi.Idle)
+                AppStatus(StatusKind.Loading, scanLabel(library.scan) ?: stringResource(R.string.ui_music_loading))
+            else if (library.scanFailed)
+                AppStatus(StatusKind.Error, stringResource(R.string.ui_music_scan_failed), action = LabeledAction(stringResource(R.string.ui_music_retry), actions::rescan))
+            else PlatformMusicEmpty(name, stringResource(R.string.ui_music_empty_title), stringResource(R.string.ui_music_empty_detail_library),
+                LabeledAction(stringResource(R.string.ui_music_empty_action), chooseFolder))
+        }
+    }
 }
 
 internal fun albumCoverKey(id: Long) = "album-$id"
@@ -885,7 +895,7 @@ private fun MusicDetail(page: MusicPage, list: LazyListState, library: MusicLibr
         MusicRoute.Stats -> if (parity != null) MusicStatisticsScreen(parity.routeStatistics(),library,playback,actions,parity.actions,
             openAlbum = { nav.open(MusicRoute.Album,it) },openArtist = { nav.open(MusicRoute.Artist,it) },
             openRecap = { nav.open(MusicRoute.Recap,it.toLong()) })
-        MusicRoute.Recap -> if (parity != null) MusicRecapScreen(parity.routeStatistics(),page.id.toInt(),library,playback,actions,parity.actions,parity.onMessage,openAlbum={nav.open(MusicRoute.Album,it)},openArtist={nav.open(MusicRoute.Artist,it)})
+        MusicRoute.Recap -> if (parity != null) MusicRecapScreen(parity.routeStatistics(),page.id.toInt(),library,playback,actions,parity.actions,parity.onMessage,openAlbum={nav.open(MusicRoute.Album,it)},openArtist={nav.open(MusicRoute.Artist,it)},close={ nav.closeDetail() })
         MusicRoute.Settings -> if (parity != null) MusicSettingsScreen(parity.state,playback,parity.actions,actions,
             openFolders = { nav.open(MusicRoute.Folders) },openNotices = { nav.open(MusicRoute.Notices) },onMessage = parity.onMessage)
         MusicRoute.Notices -> LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding(16.dp, 16.dp)) {

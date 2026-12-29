@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
+import com.gregmking.modemade.design.api.handOverLaunch
 import com.gregmking.modemade.music.lyrics.LyricsViewModel
 import com.gregmking.modemade.music.presentation.MusicViewModel
 import com.gregmking.modemade.music.presentation.MusicStatisticsUiState
@@ -115,6 +116,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handOverLaunch(SelectedSkin)
         if (savedInstanceState == null) handlePlayerIntent(intent)
         else {
             pendingNotificationOpen = savedInstanceState.getLong(PLAYER_REQUEST)

@@ -150,7 +150,8 @@ class PlayerSheetTest {
             dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
                 MusicScreen(MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false,
-                    foldersLoaded = true, albums = albums), playback, MusicRenderTest.FakeMusicActions(), {}, {})
+                    foldersLoaded = true, albums = albums,
+                    tracks = albums.map { MusicTrackUi(it.id, it.title, "Artist", it.title, it.id, 1L, 60000L, "content://test/${it.id}", null, null, 1, 1) }), playback, MusicRenderTest.FakeMusicActions(), {}, {})
             }
         }
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(40)

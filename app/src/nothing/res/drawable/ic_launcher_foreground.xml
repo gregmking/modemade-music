@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The same mark as in the Pixel build, in dots. -->
+<!-- The same two notes, in flat white with one red part. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="@color/modemade_icon_mark"
-        android:pathData="M36.95,39.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM41.95,39.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM46.95,39.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM31.95,44.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM51.95,44.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM31.95,49.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM51.95,49.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM71.95,49.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM31.95,54.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM71.95,54.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM31.95,59.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM51.95,59.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM71.95,59.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM51.95,64.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM71.95,64.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM56.95,69.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM61.95,69.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0zM66.95,69.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0z" />
-    <path
-        android:fillColor="@color/modemade_icon_accent"
-        android:pathData="M51.95,54.00a2.05,2.05 0,1 0,4.10 0a2.05,2.05 0,1 0,-4.10 0z" />
+    <group android:translateX="-1.6">
+        <group android:scaleX="0.8" android:scaleY="0.8" android:pivotX="54" android:pivotY="54">
+            <path android:fillColor="#FFFFFF" android:pathData="M44,32L76,26V66H69V40L51,43.4V73H44z" />
+            <path android:fillColor="#FFFFFF" android:pathData="M31,73a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
+            <path android:fillColor="#E3262E" android:pathData="M56,66.5a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
+        </group>
+    </group>
 </vector>
