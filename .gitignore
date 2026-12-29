@@ -11,3 +11,6 @@
 *.jks
 keystore.properties
 .kotlin/
+
+# Nothing's kit: closed source, not to be passed on. See modemade-ui/docs/glyph-matrix.md
+app/libs/glyph-matrix-sdk*.aar

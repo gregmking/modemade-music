@@ -29,6 +29,8 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [x] Album artwork and optional online lyrics lookup (embedded preference, conservative identity matching and verified cache behavior); explicit privacy controls.
 - [x] Gapless playback, optional crossfade/ReplayGain, sleep timer, external audio intents and session resume.
 - [x] The home screen widget has six sizes. The look draws the cover, progress and time; what it shows and what its buttons do is shared. Its progress moves every few seconds while the screen is on.
+- [x] The launcher says Music. The full name stays in the app's settings and notices.
+- [ ] Glyph Matrix on a Nothing Phone (3): written and compiled against a stand-in, off until the owner adds Nothing's kit, not tried on a phone. See `modemade-ui/docs/glyph-matrix.md`.
 - [x] Android Auto, Bluetooth/lock screen controls, widget and adaptive tablet/foldable/landscape layouts.
 - [x] Light/dark, optional dynamic color where the skin supports it, themed icon, gestures, translations and accessibility.
 - [ ] Physical-device feature verification, including equalizer/ReplayGain/audio focus/crossfade, Bluetooth/headset, Android Auto/Assistant, external file grants, widget/shortcut, SAF imports and sharing, storage removal, adaptive layouts, TalkBack, system haptics and same-signer flavor upgrade. An unsigned CI build, host render and emulator smoke do not establish those outcomes.

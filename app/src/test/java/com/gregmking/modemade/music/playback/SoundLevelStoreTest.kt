@@ -1,5 +1,6 @@
 package com.gregmking.modemade.music.playback
 
+import com.gregmking.modemade.design.api.LevelTap
 import com.gregmking.modemade.music.ui.audioFormatName
 import com.gregmking.modemade.music.ui.audioQuality
 import org.junit.Assert.assertEquals
