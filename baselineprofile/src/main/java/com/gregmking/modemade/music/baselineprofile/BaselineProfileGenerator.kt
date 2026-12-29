@@ -99,11 +99,8 @@ class BaselineProfileGenerator {
      * folder and continue, then wait for the library to be built.
      */
     private fun MacrobenchmarkScope.finishFirstRun() {
-        device.wait(Until.hasObject(By.text(Pattern.compile("Get started|Continue|Artists"))), 10_000)
-        if (!device.hasObject(By.text(Pattern.compile("Get started|Continue")))) return
-        if (tap(By.text("Get started"), timeout = 0)) {
-            expect(device.wait(Until.hasObject(By.text("Continue")), 15_000)) { "The folder step didn't open" }
-        }
+        device.wait(Until.hasObject(By.text(Pattern.compile("Continue|Artists"))), 10_000)
+        if (!device.hasObject(By.text("Continue"))) return
         expect(device.wait(Until.hasObject(By.checkable(true)), 15_000)) { "No music folders were found" }
         // Include every folder (a bounded number of taps, in case a row doesn't toggle).
         repeat(20) { if (tap(By.checkable(true).checked(false), timeout = 0)) device.waitForIdle() }
@@ -145,10 +142,20 @@ class BaselineProfileGenerator {
         Thread.sleep(1_500) // a few seek bar and time updates
         tap(By.desc("Up next"))
         device.waitForIdle()
-        device.pressBack() // the queue
-        device.waitForIdle()
-        device.pressBack() // Now Playing
-        device.wait(Until.hasObject(By.text("Artists")), 5_000)
+        backToLibrary() // past the queue and Now Playing
+    }
+
+    /**
+     * Goes back until the tabs show. One press at a time: a sheet still sliding away takes the next one too.
+     * Only the tabs say Library: Your listening counts Artists as well.
+     */
+    private fun MacrobenchmarkScope.backToLibrary() {
+        repeat(4) {
+            if (device.wait(Until.hasObject(By.text("Library")), 2_000)) return
+            device.pressBack()
+            device.waitForIdle()
+        }
+        expect(device.wait(Until.hasObject(By.text("Library")), 5_000)) { "Back didn't return to the library" }
     }
 
     /** Library › Your listening, through each time range. The few seconds played may not count yet. */
@@ -173,12 +180,12 @@ class BaselineProfileGenerator {
             device.waitForIdle()
         }
         flingList()
-        device.pressBack()
-        expect(device.wait(Until.hasObject(By.text("Artists")), 5_000)) { "Back didn't return to the library" }
+        backToLibrary()
     }
 
     private fun MacrobenchmarkScope.search() {
-        if (!tap(By.text("Search music"))) return
+        // A field with these words, or an icon that goes by them, depending on the skin.
+        expect(tap(By.text("Search your music"), timeout = 2_000) || tap(By.desc("Search your music"))) { "Search didn't open" }
         device.wait(Until.findObject(By.focused(true)), 5_000)?.text = "Track"
         device.wait(Until.hasObject(By.textStartsWith("Track11")), 5_000)
         device.waitForIdle()
@@ -188,7 +195,17 @@ class BaselineProfileGenerator {
     }
 
     private fun MacrobenchmarkScope.openSettings() {
-        if (!tap(By.desc("Settings"))) return
+        // Beside the search field, or the last row of the Library tab.
+        if (!tap(By.desc("Settings"), timeout = 2_000)) {
+            tap(By.text("Library"))
+            device.waitForIdle()
+            try {
+                device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.text("Settings")))
+            } catch (_: StaleObjectException) {
+                // Redrawn while scrolling: the tap below still finds the row if it's on screen.
+            }
+            expect(tap(By.text("Settings"))) { "Settings didn't open" }
+        }
         device.wait(Until.hasObject(By.text("Library")), 5_000)
         flingList()
         device.pressBack()

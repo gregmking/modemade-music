@@ -358,7 +358,7 @@ class MusicRenderTest {
     private fun capture(name: String) {
         val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
         assertTrue(bitmap.width > 0 && bitmap.height > 0)
-        val output = File("build/music-renders/${BuildConfig.FLAVOR}-$name.png")
+        val output = File("build/music-renders/${BuildConfig.FLAVOR}/$name.png")
         output.parentFile?.mkdirs()
         output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100,it)) }
     }
