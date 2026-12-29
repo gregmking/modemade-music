@@ -142,10 +142,17 @@ class BaselineProfileGenerator {
         Thread.sleep(1_500) // a few seek bar and time updates
         tap(By.desc("Up next"))
         device.waitForIdle()
-        device.pressBack() // the queue
-        device.waitForIdle()
-        device.pressBack() // Now Playing
-        device.wait(Until.hasObject(By.text("Artists")), 5_000)
+        backToLibrary() // past the queue and Now Playing
+    }
+
+    /** Goes back until the tabs show. One press at a time: a sheet still sliding away takes the next one too. */
+    private fun MacrobenchmarkScope.backToLibrary() {
+        repeat(4) {
+            if (device.wait(Until.hasObject(By.text("Artists")), 2_000)) return
+            device.pressBack()
+            device.waitForIdle()
+        }
+        expect(device.wait(Until.hasObject(By.text("Artists")), 5_000)) { "Back didn't return to the library" }
     }
 
     /** Library › Your listening, through each time range. The few seconds played may not count yet. */
@@ -170,8 +177,7 @@ class BaselineProfileGenerator {
             device.waitForIdle()
         }
         flingList()
-        device.pressBack()
-        expect(device.wait(Until.hasObject(By.text("Artists")), 5_000)) { "Back didn't return to the library" }
+        backToLibrary()
     }
 
     private fun MacrobenchmarkScope.search() {
