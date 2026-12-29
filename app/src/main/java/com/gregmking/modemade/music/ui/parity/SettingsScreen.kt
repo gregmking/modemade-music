@@ -1,5 +1,6 @@
 package com.gregmking.modemade.music.ui.parity
 
+import com.gregmking.modemade.music.ui.durationWords
 import com.gregmking.modemade.music.ui.musicPagePadding
 import android.content.ActivityNotFoundException
 import android.content.res.Resources
@@ -47,12 +48,13 @@ internal fun MusicSettingsScreen(
     val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !actions.restore(uri)) onMessage(resources.getString(R.string.ui_parity_backup_busy))
     }
+    val aboutCard = SelectedSkin.decisions.aboutCard
+    val total = settings.libraryStats?.let { if (aboutCard) durationWords(it.durationMs) else mediaTime(it.durationMs) }.orEmpty()
     LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") { PlatformMusicHeading(stringResource(R.string.ui_parity_settings),null) }
         val summary = settings.libraryStats?.let {
-            librarySummaryMessage(resources, it.songs, it.albums, it.artists, mediaTime(it.durationMs))
+            librarySummaryMessage(resources, it.songs, it.albums, it.artists, total)
         }
-        val aboutCard = SelectedSkin.decisions.aboutCard
         if (aboutCard) item("brand") {
             AppAboutCard(
                 name = stringResource(R.string.app_name),

@@ -120,25 +120,28 @@ private fun RecapLinks(state: MusicStatisticsUiState, openRecap: (Int)->Unit) {
 @Composable
 private fun ListeningTotals(summary: ListeningSummary) {
     val format = remember { NumberFormat.getIntegerInstance() }
-    AppSurface(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Where a page has its name in the bar, this card is what stands out on it.
+    val lit = Modemade.decisions.titleInBar
+    val quiet = if (lit) TextTone.Content else TextTone.Secondary
+    AppSurface(Modifier.fillMaxWidth(),if (lit) SurfaceTone.Selected else SurfaceTone.Surface) {
+        Column(Modifier.padding(if (lit) 24.dp else 16.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AppText(format.format(playedMinutes(summary.totals.ms)),role = TextRole.Display)
-            AppText(stringResource(R.string.ui_parity_minutes_listened),role = TextRole.Title,tone = TextTone.Secondary)
+            AppText(stringResource(R.string.ui_parity_minutes_listened),role = TextRole.Title,tone = quiet)
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metric(format.format(summary.totals.plays),stringResource(R.string.ui_parity_plays),Modifier.weight(1f))
-                Metric(format.format(summary.totals.songs),stringResource(R.string.ui_music_songs),Modifier.weight(1f))
-                Metric(format.format(summary.totals.artists),stringResource(R.string.ui_music_artists),Modifier.weight(1f))
+                Metric(format.format(summary.totals.plays),stringResource(R.string.ui_parity_plays),Modifier.weight(1f),quiet)
+                Metric(format.format(summary.totals.songs),stringResource(R.string.ui_music_songs),Modifier.weight(1f),quiet)
+                Metric(format.format(summary.totals.artists),stringResource(R.string.ui_music_artists),Modifier.weight(1f),quiet)
             }
-            if (summary.totals.estimated) AppText(stringResource(R.string.ui_parity_estimated_history),role = TextRole.Caption,tone = TextTone.Secondary)
+            if (summary.totals.estimated) AppText(stringResource(R.string.ui_parity_estimated_history),role = TextRole.Caption,tone = quiet)
         }
     }
 }
 
 @Composable
-private fun Metric(value: String,label: String,modifier: Modifier = Modifier) {
+private fun Metric(value: String,label: String,modifier: Modifier = Modifier,tone: TextTone = TextTone.Secondary) {
     Column(modifier,verticalArrangement = Arrangement.spacedBy(2.dp)) {
         AppText(value,role = TextRole.Headline)
-        AppText(label,role = TextRole.Caption,tone = TextTone.Secondary)
+        AppText(label,role = TextRole.Caption,tone = tone)
     }
 }
 
