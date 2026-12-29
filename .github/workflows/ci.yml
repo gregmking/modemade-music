@@ -64,12 +64,12 @@ jobs:
                         "full-wide-initial", "full-wide-controls", "full-folded", "full-unfolded")
           for skin in ("material", "nothing"):
               for screen in expected:
-                  path = root / f"{skin}-{screen}.png"
+                  path = root / skin / f"{screen}.png"
                   data = path.read_bytes()
                   assert len(data) > 1000 and data[:8] == b"\x89PNG\r\n\x1a\n", f"Invalid capture: {path}"
                   width, height = struct.unpack(">II", data[16:24])
                   assert width > 0 and height > 0, f"Empty capture: {path}"
-                  print(f"{path.name}: {width}x{height}, {len(data)} bytes")
+                  print(f"{skin}/{path.name}: {width}x{height}, {len(data)} bytes")
           PY
       - name: Keep Material debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -90,7 +90,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: modemade-music-renders
-          path: app/build/music-renders/*.png
+          path: app/build/music-renders/**/*.png
           if-no-files-found: warn
           retention-days: 14
       - name: Keep test results
