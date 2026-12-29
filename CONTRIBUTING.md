@@ -17,10 +17,10 @@ On Windows, use `gradlew.bat` (PowerShell: `.\gradlew.bat`). In Android Studio s
 | --- | --- | --- |
 | materialDebug | com.gregmking.modemade.music.material.debug | Android debug key |
 | nothingDebug | com.gregmking.modemade.music.nothing.debug | Android debug key |
-| materialRelease | com.gregmking.modemade.music | unsigned in the foundation |
-| nothingRelease | com.gregmking.modemade.music | unsigned in the foundation |
+| materialRelease | com.gregmking.modemade.music | signed for each release |
+| nothingRelease | com.gregmking.modemade.music | signed for each release |
 
-The two debug flavors install side by side and have separate storage; neither replaces Refrain. Both future signed release flavors use the same application ID and will need the same signing key, compatible version codes and compatible database schema to switch styles in place. Release keystores and credentials are deliberately not configured yet. Do not generate, copy or commit any production keys in foundation work.
+The two debug flavors install side by side and have separate storage; neither replaces Refrain. Both release flavors use the same application ID, signing key and version code, and compatible database schemas, so one can be installed over the other. Gradle builds them unsigned; the maintainer signs them for a release. Never commit a signing key or password.
 
 Both flavors use the pinned shared UI library. The same common app state is rendered by its compile-time selected skin.
 
