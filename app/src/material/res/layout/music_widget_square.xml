@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/music_widget_art_shape"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/modemade_widget_flower" />
+
+    <ImageView
+        android:id="@+id/music_widget_art_placeholder"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="46dp"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:src="@drawable/music_widget_ic_shuffle"
+        android:tint="@color/modemade_widget_icon" />
+
+    <ImageView
+        android:id="@+id/music_widget_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:baselineAligned="false"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/music_widget_play_pause"
+            android:layout_width="78dp"
+            android:layout_height="56dp"
+            android:background="@drawable/modemade_widget_play"
+            android:contentDescription="@string/shuffle_all"
+            android:padding="14dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/music_widget_ic_play_arrow_fill"
+            android:tint="@color/modemade_widget_play_fg" />
+
+        <ImageButton
+            android:id="@+id/music_widget_next"
+            android:layout_width="54dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/modemade_widget_quiet"
+            android:contentDescription="@string/ui_music_next"
+            android:paddingHorizontal="0dp"
+            android:paddingVertical="16dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/music_widget_ic_skip_next_fill"
+            android:tint="@color/modemade_widget_icon" />
+    </LinearLayout>
+</FrameLayout>

@@ -66,8 +66,8 @@ object AppShortcuts {
         val size = 108
         val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)
-        val bg = ContextCompat.getColor(context, R.color.music_widget_play_bg)
-        val fg = ContextCompat.getColor(context, R.color.music_widget_play_fg)
+        val bg = ContextCompat.getColor(context, SelectedSkin.widgetColors.accent)
+        val fg = ContextCompat.getColor(context, SelectedSkin.widgetColors.onAccent)
         canvas.drawColor(bg)
         ContextCompat.getDrawable(context, iconRes)?.mutate()?.let { drawable ->
             drawable.setTint(fg)

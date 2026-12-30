@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="music_widget_description">See what’s playing and control it</string>
-    <string name="music_widget_empty_title">Nothing playing</string>
-    <string name="music_widget_empty_subtitle">Open Music to pick a song</string>
+    <string name="music_widget_empty_title">Shuffle all songs</string>
+    <string name="music_widget_empty_subtitle">Nothing playing</string>
+    <string name="music_widget_open">Open Music to pick a song</string>
+    <string name="jump_back_in">Jump back in</string>
+    <string name="jump_back_description">Play an album you’ve listened to lately</string>
+    <string name="jump_back_empty">Albums you play show up here</string>
+    <string name="jump_back_play">Play %1$s</string>
     <string name="music_widget_shortcut_search">Search</string>
 </resources>

@@ -18,7 +18,7 @@
     <string name="music_playback_skipped">Skipped a song that can’t be played</string>
     <string name="music_car_no_match">Not found in your library</string>
     <string name="music_widget_description">Control playback from your home screen</string>
-    <string name="music_widget_empty_subtitle">Open Music to choose a song</string>
+    <string name="music_widget_open">Open Music to choose a song</string>
     <!-- Under the artist in the player: the song's place on its album. -->
     <string name="ui_music_fact_track">Track %1$d of %2$d</string>
 

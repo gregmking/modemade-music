@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- The picture of the song's progress, drawn by the skin. -->
-    <dimen name="music_widget_square_progress">120dp</dimen>
-    <dimen name="music_widget_strip_progress">120dp</dimen>
-    <dimen name="music_widget_progress_height">24dp</dimen>
-</resources>

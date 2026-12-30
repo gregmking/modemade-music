@@ -18,6 +18,8 @@ class WidgetActionsTest {
         assertEquals(Commands.TOGGLE_LIKE, MusicWidget.commandForAction(MusicWidget.ACTION_TOGGLE_LIKE))
         assertEquals(Commands.TOGGLE_SHUFFLE, MusicWidget.commandForAction(MusicWidget.ACTION_TOGGLE_SHUFFLE))
         assertEquals(Commands.CYCLE_REPEAT, MusicWidget.commandForAction(MusicWidget.ACTION_CYCLE_REPEAT))
+        assertEquals(Commands.PLAY_CONTEXT, MusicWidget.commandForAction(MusicWidget.ACTION_SHUFFLE_ALL))
+        assertEquals(Commands.PLAY_CONTEXT, MusicWidget.commandForAction(MusicWidget.ACTION_PLAY_ALBUM))
         assertNull(MusicWidget.commandForAction("com.example.UNKNOWN"))
     }
 }
