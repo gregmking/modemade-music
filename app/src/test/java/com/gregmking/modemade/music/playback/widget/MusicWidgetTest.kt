@@ -132,6 +132,10 @@ class MusicWidgetTest {
         assertTrue(views.draw(293f, 294f).findViewById<TextView>(R.id.music_widget_time)?.text.let { it == null || "$it" == "01:48" })
     }
 
+    @Test fun `what a small size changes doesn't stay in the next`() {
+        for ((layout, same) in WidgetTier.entries.groupBy { it.drawn }) assertEquals("$layout", 1, same.distinctBy { it.low || it.tight }.size)
+    }
+
     private fun assertButtonsFit(about: String) {
         for (tier in WidgetTier.entries) for ((width, height) in stretched(tier)) for (look in listOf(look(), null)) {
             val view = MusicWidget.bindLayout(context, tier, song, look, canShuffle = true).draw(width, height)

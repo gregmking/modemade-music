@@ -330,7 +330,7 @@ class MusicWidget : AppWidgetProvider() {
          * something out needs nothing said here.
          */
         internal fun bindLayout(context: Context, tier: WidgetTier, state: WidgetState, look: WidgetLook?, canShuffle: Boolean): RemoteViews =
-            RemoteViews(context.packageName, tier.layout).apply {
+            RemoteViews(context.packageName, tier.drawn).apply {
                 val hasSong = !state.title.isNullOrBlank()
                 val title = when {
                     hasSong -> state.title
@@ -345,7 +345,7 @@ class MusicWidget : AppWidgetProvider() {
                 setTextViewText(R.id.music_widget_title, title)
                 setTextViewText(R.id.music_widget_subtitle, artist.orEmpty())
                 // In larger text the smallest have room for a single line.
-                val both = artist != null && !((tier.low || tier.tight || tier == WidgetTier.Square) && context.resources.configuration.fontScale > TWO_LINES_UP_TO)
+                val both = artist != null && !((tier.low || tier.tight) && context.resources.configuration.fontScale > TWO_LINES_UP_TO)
                 setViewVisibility(R.id.music_widget_subtitle, if (both) View.VISIBLE else View.GONE)
                 setInt(R.id.music_widget_subtitle, "setMaxLines", if (hasSong) 1 else 2)
                 // Not every size has room to write it.
@@ -357,10 +357,9 @@ class MusicWidget : AppWidgetProvider() {
                 bindButtons(context, tier, state, hasSong, canShuffle)
                 when {
                     tier.low -> fitLow(context.resources.displayMetrics.density)
-                    tier.tight -> fitTwoCells(context.resources.displayMetrics.density)
                     // Beside Next it's wider than two cells on some phones.
-                    tier == WidgetTier.Square && SelectedSkin.widgetPlayShape(false) != null ->
-                        setViewLayoutWidth(R.id.music_widget_play_pause, 68f, TypedValue.COMPLEX_UNIT_DIP)
+                    tier == WidgetTier.Square -> if (SelectedSkin.widgetPlayShape(false) != null) setViewLayoutWidth(R.id.music_widget_play_pause, 68f, TypedValue.COMPLEX_UNIT_DIP)
+                    tier.tight -> fitTwoCells(context.resources.displayMetrics.density)
                 }
             }
 

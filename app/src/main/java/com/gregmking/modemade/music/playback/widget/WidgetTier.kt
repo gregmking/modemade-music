@@ -24,7 +24,7 @@ internal enum class WidgetTier(
     /** The same, too low for the progress. */
     LowStrip(R.layout.music_widget_strip, 310f, 56f, ringDp = 80, low = true),
     /** Mostly the cover. */
-    Square(R.layout.music_widget_square, 130f, 130f, ringDp = 104),
+    Square(R.layout.music_widget_square, 130f, 130f, ringDp = 104, tight = true),
     /** The same, larger. Without it Android takes [Low] for three cells by three. */
     LargeSquare(R.layout.music_widget_square, 190f, 190f, ringDp = 104),
     /** A small cover above the controls. */
@@ -38,5 +38,16 @@ internal enum class WidgetTier(
     /** A large cover above the controls. */
     Column(R.layout.music_widget_column, 200f, 260f, progressDp = 200),
     /** The same, with more of the player's buttons. */
-    Tall(R.layout.music_widget_tall, 280f, 260f, progressDp = 328),
+    Tall(R.layout.music_widget_tall, 280f, 260f, progressDp = 328);
+
+    /** What Android knows it by. Those whose parts are made smaller have a name of their own: see the resource. */
+    val drawn: Int get() = if (!low && !tight) layout else when (layout) {
+        R.layout.music_widget_compact -> R.layout.music_widget_compact_small
+        R.layout.music_widget_row -> R.layout.music_widget_row_small
+        R.layout.music_widget_strip -> R.layout.music_widget_strip_small
+        R.layout.music_widget_square -> R.layout.music_widget_square_small
+        R.layout.music_widget_standard -> R.layout.music_widget_standard_small
+        R.layout.music_widget_wide -> R.layout.music_widget_wide_small
+        else -> layout
+    }
 }
