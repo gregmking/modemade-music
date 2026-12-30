@@ -131,6 +131,40 @@ class LyricsViewModelTest {
         }
     }
 
+    @Test fun fileLyricsStayWhileAFailedLookupIsTriedAgain() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val settings = SettingsRepository(
+            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "retry-settings.preferences_pb") },
+            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "retry-device.preferences_pb") },
+        )
+        settings.setLyricsOnline(true)
+        var tries = 0
+        val repository = object : LyricsRepository(ApplicationProvider.getApplicationContext()) {
+            override suspend fun load(
+                song: LyricsRequest, lookUpOnline: Boolean, onEmbedded: suspend (LyricsResult.Found) -> Unit,
+            ): LyricsResult {
+                onEmbedded(EMBEDDED)
+                return if (++tries == 1) LyricsResult.Failed else ONLINE
+            }
+        }
+        val vm = LyricsViewModel(repository, settings)
+        val seen = mutableListOf<LyricsState>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.presentation.collect { seen += it.state } }
+        val song = LyricsRequest(null, "Lanternlight", "Juniper Vale", "Paper Lanterns", 180_000)
+        try {
+            vm.show(song)
+            vm.presentation.first { it == LyricsPresentation(song, LyricsState.Found(ONLINE.lyrics, ONLINE.source)) }
+            assertEquals(2, tries)
+            assertTrue(LyricsState.Failed !in seen)
+            val shown = seen.indexOf(LyricsState.Found(EMBEDDED.lyrics, EMBEDDED.source))
+            assertTrue(shown >= 0 && LyricsState.Loading !in seen.drop(shown))
+        } finally {
+            collector.cancel()
+            vm.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
     private companion object {
         val EMBEDDED = LyricsResult.Found(Lyrics.Plain(listOf("synthetic line")), LyricsSource.Embedded)
         val ONLINE = LyricsResult.Found(Lyrics.Synced(listOf(LyricLine(1_000L, "synthetic cue"))), LyricsSource.Online)

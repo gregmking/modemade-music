@@ -102,7 +102,10 @@ class SettingsRepository @Inject constructor(
     val lyricsOnline: Flow<Boolean> = device.data.map { it[LYRICS_ONLINE] ?: false }.distinctUntilChanged()
 
     suspend fun setLyricsOnline(on: Boolean) {
-        device.edit { it[LYRICS_ONLINE] = on }
+        device.edit {
+            it[LYRICS_ONLINE] = on
+            it.remove(LYRICS_ONLINE_PER_SONG)
+        }
     }
 
     /** True once the first-run flow (welcome, folders, first scan) has finished. */
@@ -160,7 +163,7 @@ class SettingsRepository @Inject constructor(
          */
         fun deviceStateMigration(settings: DataStore<Preferences>) = object : DataMigration<Preferences> {
             override suspend fun shouldMigrate(currentData: Preferences) =
-                settings.data.first().asMap().keys.any { it in DEVICE_KEYS || it == LYRICS_ONLINE }
+                settings.data.first().asMap().keys.any { it in DEVICE_KEYS || it == LYRICS_ONLINE_PER_SONG }
 
             override suspend fun migrate(currentData: Preferences): Preferences {
                 val old = settings.data.first().asMap()
@@ -174,7 +177,7 @@ class SettingsRepository @Inject constructor(
                 settings.edit { prefs ->
                     DEVICE_KEYS.forEach { prefs.remove(it) }
                     // Legacy/Android-restored consent in the backed-up store is not valid here.
-                    prefs.remove(LYRICS_ONLINE)
+                    prefs.remove(LYRICS_ONLINE_PER_SONG)
                 }
             }
         }
@@ -185,7 +188,10 @@ class SettingsRepository @Inject constructor(
         private val LAST_SYNCED = longPreferencesKey("last_synced_at")
         private val ALBUMS_GRID = booleanPreferencesKey("albums_grid")
         private val NORMALIZE = booleanPreferencesKey("normalize_volume")
-        private val LYRICS_ONLINE = booleanPreferencesKey("lyrics_online")
+        /** Consent to look up each song whose lyrics are opened. */
+        private val LYRICS_ONLINE = booleanPreferencesKey("lyrics_online_on_open")
+        /** v0.1.0's consent, which promised a tap for every song, so it doesn't cover the above. */
+        private val LYRICS_ONLINE_PER_SONG = booleanPreferencesKey("lyrics_online")
         private val LAST_KIND = stringPreferencesKey("last_context_kind")
         private val LAST_CONTEXT_ID = longPreferencesKey("last_context_id")
         private val LAST_SONG = longPreferencesKey("last_song")

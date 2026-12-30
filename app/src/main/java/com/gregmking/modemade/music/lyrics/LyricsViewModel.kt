@@ -39,7 +39,8 @@ data class LyricsPresentation(val request: LyricsRequest? = null, val state: Lyr
  * are on in Settings; then opening the view is enough, and so is a new song starting while it's
  * open. Plain lyrics in the file show while LRCLIB is asked for synced ones. With no connection
  * it waits and tries again the moment one comes back; when LRCLIB fails it tries again after a
- * short wait, waiting longer each time. Reopening a song already looked up reads the answer from the phone.
+ * short wait, waiting longer each time; the file's own lyrics stay up meanwhile. Reopening a
+ * song already looked up reads the answer from the phone.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -55,19 +56,24 @@ class LyricsViewModel @Inject constructor(
             // Closing clears the request; no cached result can be mistaken for an open song.
             if (song == null) flowOf(LyricsPresentation()) else channelFlow {
                 var wait = FIRST_RETRY_MS
+                var embeddedShown = false
                 while (true) {
-                    send(LyricsPresentation(song, LyricsState.Loading))
-                    when (val result = repository.load(song, lookUpOnline) { send(LyricsPresentation(song, LyricsState.Found(it.lyrics, it.source))) }) {
+                    if (!embeddedShown) send(LyricsPresentation(song, LyricsState.Loading))
+                    val result = repository.load(song, lookUpOnline) {
+                        embeddedShown = true
+                        send(LyricsPresentation(song, LyricsState.Found(it.lyrics, it.source)))
+                    }
+                    when (result) {
                         is LyricsResult.Found -> { send(LyricsPresentation(song, LyricsState.Found(result.lyrics, result.source))); return@channelFlow }
                         LyricsResult.NotFound -> { send(LyricsPresentation(song, LyricsState.NotFound)); return@channelFlow }
                         LyricsResult.Untagged -> { send(LyricsPresentation(song, LyricsState.Untagged)); return@channelFlow }
                         LyricsResult.LookupOff -> { send(LyricsPresentation(song, LyricsState.LookupOff)); return@channelFlow }
                         LyricsResult.Offline -> {
-                            send(LyricsPresentation(song, LyricsState.Offline))
+                            if (!embeddedShown) send(LyricsPresentation(song, LyricsState.Offline))
                             repository.online.filter { it }.first()
                         }
                         LyricsResult.Failed -> {
-                            send(LyricsPresentation(song, LyricsState.Failed))
+                            if (!embeddedShown) send(LyricsPresentation(song, LyricsState.Failed))
                             delay(wait)
                             wait = (wait * 2).coerceAtMost(MAX_RETRY_MS)
                         }

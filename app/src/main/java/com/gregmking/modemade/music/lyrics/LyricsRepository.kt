@@ -83,7 +83,7 @@ open class LyricsRepository @Inject constructor(
     private val userAgent = "ModemadeMusic/${context.packageManager.getPackageInfo(context.packageName, 0).versionName} (Android)"
 
     /** Whether there's a working internet connection right now. */
-    fun isOnline(): Boolean {
+    open fun isOnline(): Boolean {
         val caps = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
@@ -101,7 +101,11 @@ open class LyricsRepository @Inject constructor(
         awaitClose { connectivity.unregisterNetworkCallback(callback) }
     }.distinctUntilChanged()
 
-    /** [onEmbedded] gets the file's own plain lyrics before LRCLIB is asked, as that can be slow. */
+    /**
+     * [onEmbedded] gets the file's own plain lyrics before LRCLIB is asked, as that can be slow.
+     * [LyricsResult.Offline] and [LyricsResult.Failed] then still say the lookup didn't happen,
+     * so the caller can keep those lyrics and try again.
+     */
     open suspend fun load(
         song: LyricsRequest,
         lookUpOnline: Boolean = false,
@@ -116,19 +120,18 @@ open class LyricsRepository @Inject constructor(
 
         val cacheFile = File(dir, "${key(song)}.json")
         val cached = readCache(cacheFile)
+        if (cached == null && lookUpOnline) embedded?.let { onEmbedded(LyricsResult.Found(it, LyricsSource.Embedded)) }
         val remote: Entry = when {
             cached != null -> cached
             !lookUpOnline -> return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) } ?: LyricsResult.LookupOff
-            !isOnline() -> return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) } ?: LyricsResult.Offline
+            !isOnline() -> return@withContext LyricsResult.Offline
             else -> try {
-                embedded?.let { onEmbedded(LyricsResult.Found(it, LyricsSource.Embedded)) }
                 fetch(song).also { writeCache(cacheFile, it); trimCacheOnce() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) { // I/O, or an answer that isn't the JSON expected
                 Log.w(TAG, "LRCLIB lookup failed", e)
-                return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) }
-                    ?: if (isOnline()) LyricsResult.Failed else LyricsResult.Offline
+                return@withContext if (isOnline()) LyricsResult.Failed else LyricsResult.Offline
             }
         }
         val remoteSource = if (cached != null) LyricsSource.Cached else LyricsSource.Online
@@ -143,7 +146,7 @@ open class LyricsRepository @Inject constructor(
 
     // --- Embedded lyrics: ID3 USLT (MP3), ©lyr (M4A), LYRICS comments (FLAC, Ogg) ---
 
-    private fun embedded(uri: Uri): Lyrics? = try {
+    internal open fun embedded(uri: Uri): Lyrics? = try {
         MetadataRetriever.Builder(context, MediaItem.fromUri(uri)).build().use { retriever ->
             val groups = retriever.retrieveTrackGroups().get(5, TimeUnit.SECONDS)
             var selected: Lyrics? = null
@@ -208,15 +211,17 @@ open class LyricsRepository @Inject constructor(
     internal data class Entry(val synced: String?, val plain: String?, val instrumental: Boolean)
 
     private suspend fun fetch(song: LyricsRequest): Entry {
-        val seconds = (song.durationMs / 1000.0).roundToLong()
         // Never send untagged files (missing/unknown artist or blank title) to LRCLIB.
         val artist = cleanArtist(song.artist) ?: return Entry(null, null, false)
         if (song.title.isBlank()) return Entry(null, null, false)
         val album = song.album?.takeIf { it.isNotBlank() && it != TagNormalizer.UNKNOWN_ALBUM }
-        val exact = get(
-            "/api/get?track_name=${enc(song.title)}&artist_name=${enc(artist)}" +
-                (album?.let { "&album_name=${enc(it)}" } ?: "") + "&duration=$seconds",
-        )
+        // LRCLIB refuses an exact lookup for a length outside this range; search still works.
+        val exact = (song.durationMs / 1000.0).roundToLong().takeIf { it in EXACT_SECONDS }?.let { seconds ->
+            get(
+                "/api/get?track_name=${enc(song.title)}&artist_name=${enc(artist)}" +
+                    (album?.let { "&album_name=${enc(it)}" } ?: "") + "&duration=$seconds",
+            )
+        }
         if (exact != null) return entry(JSONObject(exact))
         // No exact match (often a different album name). Search is keyword-based, not an
         // identity lookup: verify the returned track and artist before considering its length
@@ -226,8 +231,11 @@ open class LyricsRepository @Inject constructor(
         return pickSearchResult(JSONArray(search), song)
     }
 
-    /** The body of a 200 response, null for 404; anything else is an [IOException]. */
-    private suspend fun get(path: String): String? {
+    /**
+     * The body of a 200 response. Null for 404, and for 400, as asking the same again can't help;
+     * anything else is an [IOException].
+     */
+    internal open suspend fun get(path: String): String? {
         val connection = URL("https://lrclib.net$path").openConnection() as HttpURLConnection
         return connection.request {
             connectTimeout = 8_000
@@ -241,7 +249,7 @@ open class LyricsRepository @Inject constructor(
                     if (bytes.size > MAX_RESPONSE_BYTES) throw IOException("LRCLIB answer too large")
                     String(bytes, Charsets.UTF_8)
                 }
-                HttpURLConnection.HTTP_NOT_FOUND -> null
+                HttpURLConnection.HTTP_NOT_FOUND, HttpURLConnection.HTTP_BAD_REQUEST -> null
                 else -> throw IOException("LRCLIB answered $code")
             }
         }
@@ -314,6 +322,7 @@ open class LyricsRepository @Inject constructor(
         val STALE_TMP_MS = TimeUnit.MINUTES.toMillis(5)
         const val MAX_RESPONSE_BYTES = 1 shl 20
         const val MAX_CACHED_SONGS = 5_000
+        private val EXACT_SECONDS = 1L..3_600L
         private const val MATCH_VERSION = 1
         private val whitespace = Regex("[\\p{Z}\\s]+")
 
