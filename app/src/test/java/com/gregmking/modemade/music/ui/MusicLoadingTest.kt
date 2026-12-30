@@ -11,11 +11,11 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasProgressBarRangeInfo
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.gregmking.modemade.music.BuildConfig
+import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicAlbumUi
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
@@ -28,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -60,7 +61,7 @@ class MusicLoadingTest {
 
     @Test fun theFirstImportFillsThePictureInTheMiddleOfThePage() {
         show(MusicLibraryUiState(permissionGranted = true, loading = false, setupStarted = true, scanning = true))
-        rule.onNodeWithText("Finding music…").assertIsDisplayed()
+        rule.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.ui_music_loading)).assertIsDisplayed()
         scan.value = MusicScanUi.Tags(1240, 2000)
         settle()
         rule.onNodeWithText("Reading your songs").assertIsDisplayed()
@@ -79,25 +80,25 @@ class MusicLoadingTest {
         scan.value = MusicScanUi.Artwork(3, 100)
         settle(); settle()
         rule.onNodeWithText("Setting up your library").assertDoesNotExist()
-        rule.onNode(hasText("Northline 0")).assertIsDisplayed()
+        rule.onNode(hasTitle("Northline 0")).assertIsDisplayed()
     }
 
     @Test fun coversTakeThePlaceOfTheCountAndNothingMoves() {
         show(ready)
-        val before = rule.onNodeWithText("Northline 0").fetchSemanticsNode().boundsInRoot
+        val before = rule.onNode(hasTitle("Northline 0")).fetchSemanticsNode().boundsInRoot
         rule.onNodeWithText("6 albums").assertIsDisplayed()
         library = ready.copy(scanning = true)
         scan.value = MusicScanUi.Artwork(62, 100)
         settle()
         rule.onNodeWithText("Adding covers · 62 of 100").assertIsDisplayed()
         rule.onNodeWithText("6 albums").assertDoesNotExist()
-        assertEquals(before, rule.onNodeWithText("Northline 0").fetchSemanticsNode().boundsInRoot)
+        assertEquals(before, rule.onNode(hasTitle("Northline 0")).fetchSemanticsNode().boundsInRoot)
         capture("loading-covers")
         library = ready
         scan.value = MusicScanUi.Idle
         settle()
         rule.onNodeWithText("6 albums").assertIsDisplayed()
-        assertEquals(before, rule.onNodeWithText("Northline 0").fetchSemanticsNode().boundsInRoot)
+        assertEquals(before, rule.onNode(hasTitle("Northline 0")).fetchSemanticsNode().boundsInRoot)
     }
 
     @Test fun aScanOverInAMomentIsNotMentioned() {
