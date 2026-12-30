@@ -11,7 +11,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -32,12 +31,14 @@ class MusicApplication : Application() {
     /** The player's service keeps the song on its widget; what widgets take from the library is kept here. */
     private fun keepWidgets() {
         scope.launch(Dispatchers.IO) {
-            combine(JumpBackWidget.albums(library, userData), library.hasPermission) { albums, _ -> albums }
-                .collect { JumpBackWidget.updateAll(this@MusicApplication, it) }
+            // While a song plays, its listening time is saved every few seconds and the albums stay the same.
+            combine(JumpBackWidget.albums(library, userData), library.hasPermission, ::Pair).distinctUntilChanged()
+                .collect { (albums, _) -> JumpBackWidget.updateAll(this@MusicApplication, albums) }
         }
         scope.launch {
-            // Shuffle all is only offered once there are songs. The widget asks for itself the first time.
-            combine(library.songs.map { it.isNotEmpty() }, library.hasPermission, ::Pair).distinctUntilChanged().drop(1)
+            // Shuffle all is only offered once there are songs, and a song isn't shown once Music may not read it,
+            // which can have changed while the app was closed.
+            combine(library.songs.map { it.isNotEmpty() }, library.hasPermission, ::Pair).distinctUntilChanged()
                 .collect { MusicWidget.refresh(this@MusicApplication) }
         }
     }

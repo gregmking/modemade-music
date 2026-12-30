@@ -71,6 +71,8 @@ class ManifestParityTest {
         val action = info.receivers?.singleOrNull { it.name.endsWith(".MusicWidgetActionReceiver") }
         assertNotNull(action)
         assertFalse(action!!.exported)
+        val declared = info.receivers.orEmpty().filter { it.name.endsWith("Widget") }
+        assertEquals(setOf("MusicWidget", "JumpBackWidget"), declared.map { it.name.substringAfterLast('.') }.toSet())
         val permissions = info.requestedPermissions.orEmpty().toSet()
         assertTrue(Manifest.permission.READ_MEDIA_AUDIO in permissions)
         assertTrue(Manifest.permission.INTERNET in permissions)

@@ -60,7 +60,7 @@
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
                             android:scaleType="fitCenter"
-                            android:src="@drawable/jump_back_round" />
+                            android:src="@drawable/modemade_widget_round" />
 
                         <ImageView
                             android:id="@+id/jump_back_cover_1"

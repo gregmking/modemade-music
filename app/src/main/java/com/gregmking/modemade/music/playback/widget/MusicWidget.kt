@@ -71,6 +71,8 @@ data class WidgetState(
     val at: Long = 0L,
     /** The song's place in the sound levels, for a skin that draws them. */
     val mediaId: String? = null,
+    /** Audio from outside the library is in the player. It's never named here, and nothing is offered that would replace it. */
+    val external: Boolean = false,
 ) {
     /** Everything but the time, which moves on by itself. */
     fun still() = copy(positionMs = 0L, at = 0L)
@@ -93,9 +95,11 @@ class MusicWidget : AppWidgetProvider() {
         val ids = appWidgetIds.copyOf()
         widgetScope.launch {
             try {
-                val state = checkedState(appContext, lastState ?: readState(appContext))
+                val saved = readState(appContext)
+                val shuffles = canShuffle(appContext, lastState ?: saved)
+                val state = checkedState(appContext, lastState ?: saved)
                 if (!ExternalAudioAccess.hasLibraryPermission(appContext)) saveState(appContext, state)
-                val views = buildViews(appContext, state, canShuffle(appContext))
+                val views = buildViews(appContext, state, shuffles)
                 for (id in ids) manager.updateAppWidget(id, views)
             } catch (e: Exception) {
                 Log.w(TAG, "Widget update failed", e)
@@ -150,10 +154,14 @@ class MusicWidget : AppWidgetProvider() {
         /** What a command needs to know, from the button that sent it. Null when the button doesn't say. */
         internal fun argsFor(intent: Intent): Bundle? = when (intent.action) {
             ACTION_SHUFFLE_ALL -> PlayArgs.bundle(PlayContext.AllSongs, startSongId = null, shuffle = true)
-            ACTION_PLAY_ALBUM -> intent.getLongExtra(EXTRA_ALBUM, -1L).takeIf { it >= 0L }
-                ?.let { PlayArgs.bundle(PlayContext.Album(it), startSongId = null, shuffle = false) }
+            // Any number can be an album's.
+            ACTION_PLAY_ALBUM -> if (!intent.hasExtra(EXTRA_ALBUM)) null else intent.getLongExtra(EXTRA_ALBUM, 0L)
+                .let { PlayArgs.bundle(PlayContext.Album(it), startSongId = null, shuffle = false) }
             else -> Bundle.EMPTY
         }
+
+        /** Larger text than this leaves no room for the progress in the strip. */
+        private const val PROGRESS_UP_TO = 1.2f
 
         private val looks = WidgetLooks(SelectedSkin, WidgetCover.Song)
 
@@ -176,17 +184,21 @@ class MusicWidget : AppWidgetProvider() {
             // Permission check is cheap, but resolving/decode of the private artwork path belongs on IO.
             val safe = if (ExternalAudioAccess.hasLibraryPermission(app)) state else emptyState()
             lastState = safe
-            widgetScope.launch { renderAll(app, safe) }
+            widgetScope.launch { renderAll(app) }
         }
 
-        private suspend fun renderAll(context: Context, state: WidgetState) {
-            val safe = checkedState(context, lastState ?: state)
+        /** Draws what's playing now, or what was last shown. */
+        private suspend fun renderAll(context: Context) {
             try {
+                val saved = lastState ?: readState(context)
+                // This can wait for the library, so what to draw is read after it.
+                val shuffles = canShuffle(context, saved)
+                val safe = checkedState(context, lastState ?: saved)
                 saveState(context, safe)
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, MusicWidget::class.java))
                 if (ids.isNotEmpty()) {
-                    val views = buildViews(context, safe, canShuffle(context))
+                    val views = buildViews(context, safe, shuffles)
                     for (id in ids) manager.updateAppWidget(id, views)
                 }
                 updatePreview(context)
@@ -198,11 +210,12 @@ class MusicWidget : AppWidgetProvider() {
         /** Draws the widgets again when what they offer has changed, but nothing about the song. */
         internal fun refresh(context: Context) {
             val app = context.applicationContext
-            widgetScope.launch { renderAll(app, lastState ?: readState(app)) }
+            widgetScope.launch { renderAll(app) }
         }
 
-        /** Whether there are songs to shuffle while nothing is playing. */
-        private suspend fun canShuffle(context: Context): Boolean = ExternalAudioAccess.hasLibraryPermission(context) &&
+        /** Whether nothing is in the player and there are songs to shuffle. */
+        private suspend fun canShuffle(context: Context, state: WidgetState): Boolean = state.title.isNullOrBlank() && !state.external &&
+            ExternalAudioAccess.hasLibraryPermission(context) &&
             (context.applicationContext as? MusicApplication)?.library?.songs?.first()?.isNotEmpty() == true
 
         /** Flips the live widget state to paused without wiping persisted song metadata on idle shutdown. */
@@ -218,7 +231,8 @@ class MusicWidget : AppWidgetProvider() {
         fun isPinned(context: Context): Boolean =
             AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, MusicWidget::class.java)).isNotEmpty()
 
-        fun clear(context: Context) = updateAll(context, emptyState())
+        /** Shows no song: there is none, or it's [external], from outside the library. */
+        fun clear(context: Context, external: Boolean = false) = updateAll(context, emptyState().copy(external = external))
         private fun emptyState() = WidgetState(null, null, artPath = null, playing = false, liked = false, canLike = false)
         private fun checkedState(context: Context, state: WidgetState): WidgetState {
             if (!ExternalAudioAccess.hasLibraryPermission(context)) return emptyState()
@@ -361,8 +375,8 @@ class MusicWidget : AppWidgetProvider() {
             setViewVisibility(R.id.music_widget_ring, if (ringLight != null) View.VISIBLE else View.GONE)
             if (ringLight != null && ringDark != null) setPictures(R.id.music_widget_ring, ringLight, ringDark)
 
-            // A ring already says it.
-            val drawn = timed && tier.progressDp > 0 && !(tier == WidgetTier.Strip && ringLight != null)
+            // A ring already says it, and large text takes the room.
+            val drawn = timed && tier.progressDp > 0 && !(tier == WidgetTier.Strip && (ringLight != null || context.resources.configuration.fontScale > PROGRESS_UP_TO))
             setViewVisibility(R.id.music_widget_progress, if (drawn) View.VISIBLE else View.GONE)
             if (!drawn) return
             val heard = state.mediaId?.let { levels?.invoke(it) }
@@ -391,14 +405,15 @@ class MusicWidget : AppWidgetProvider() {
             SelectedSkin.widgetPlayShape(state.playing)?.let { shape ->
                 setInt(R.id.music_widget_play_pause, "setBackgroundResource", shape)
                 // It takes the room of Next while there's nothing to go on to.
-                if (tier == WidgetTier.Strip) setViewLayoutWidth(R.id.music_widget_play_pause, if (hasSong) 64f else 72f, TypedValue.COMPLEX_UNIT_DIP)
+                if (tier.layout == R.layout.music_widget_strip) setViewLayoutWidth(R.id.music_widget_play_pause, if (hasSong) 64f else 72f, TypedValue.COMPLEX_UNIT_DIP)
             }
             setImageViewResource(R.id.music_widget_play_pause,
                 if (state.playing) R.drawable.music_widget_ic_pause_fill else R.drawable.music_widget_ic_play_arrow_fill)
             setContentDescription(R.id.music_widget_play_pause, context.getString(when {
                 state.playing -> R.string.ui_music_pause
-                !hasSong && canShuffle -> R.string.shuffle_all
-                else -> R.string.ui_music_play
+                hasSong -> R.string.ui_music_play
+                canShuffle -> R.string.shuffle_all
+                else -> R.string.music_widget_open
             }))
             setOnClickPendingIntent(R.id.music_widget_play_pause, when {
                 hasSong -> broadcastIntent(context, ACTION_PLAY_PAUSE, 1)
@@ -406,7 +421,7 @@ class MusicWidget : AppWidgetProvider() {
                 else -> open
             })
             button(R.id.music_widget_next, state.canNext, broadcastIntent(context, ACTION_NEXT, 2))
-            if (tier == WidgetTier.Strip || tier == WidgetTier.Square) setViewVisibility(R.id.music_widget_next, if (hasSong) View.VISIBLE else View.GONE)
+            if (tier.layout == R.layout.music_widget_strip || tier == WidgetTier.Square) setViewVisibility(R.id.music_widget_next, if (hasSong) View.VISIBLE else View.GONE)
             button(R.id.music_widget_previous, state.canPrevious, broadcastIntent(context, ACTION_PREVIOUS, 3))
 
             // Only the largest has a row of buttons that would look broken without it.

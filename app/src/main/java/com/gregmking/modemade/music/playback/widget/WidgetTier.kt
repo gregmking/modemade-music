@@ -12,7 +12,9 @@ internal enum class WidgetTier(val layout: Int, val minWidthDp: Float, val minHe
     /** Three: the song between them. */
     Row(R.layout.music_widget_row, 230f, 56f, ringDp = 80),
     /** Four, with Next and how far along it is. The size it starts at. */
-    Strip(R.layout.music_widget_strip, 310f, 56f, ringDp = 80, progressDp = 132),
+    Strip(R.layout.music_widget_strip, 310f, 72f, ringDp = 80, progressDp = 132),
+    /** The same, too low for the progress. */
+    Slim(R.layout.music_widget_strip, 310f, 56f, ringDp = 80),
     /** Mostly the cover. */
     Square(R.layout.music_widget_square, 140f, 140f, ringDp = 104),
     /** A small cover above the controls. */
@@ -20,9 +22,9 @@ internal enum class WidgetTier(val layout: Int, val minWidthDp: Float, val minHe
     /** The same, too low for the progress. */
     Low(R.layout.music_widget_standard, 230f, 146f, ringDp = 80),
     /** Cover beside the controls. */
-    Wide(R.layout.music_widget_wide, 330f, 140f, progressDp = 176),
+    Wide(R.layout.music_widget_wide, 330f, 142f, progressDp = 176),
     /** A large cover above the controls. */
     Column(R.layout.music_widget_column, 200f, 260f, progressDp = 200),
-    /** The same, with everything the player has. */
+    /** The same, with more of the player's buttons. */
     Tall(R.layout.music_widget_tall, 290f, 260f, progressDp = 328),
 }

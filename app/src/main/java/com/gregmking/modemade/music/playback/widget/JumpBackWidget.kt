@@ -36,11 +36,18 @@ class JumpBackWidget : AppWidgetProvider() {
         val app = context.applicationContext as? MusicApplication ?: return
         val pending = goAsync()
         MusicWidget.widgetScope.launch {
-            try { updateAll(app, albums(app.library, app.userData).first()) } finally { pending.finish() }
+            try {
+                updateAll(app, albums(app.library, app.userData).first())
+            } catch (e: Exception) {
+                Log.w(TAG, "Widget update failed", e)
+            } finally {
+                pending.finish()
+            }
         }
     }
 
     companion object {
+        private const val TAG = "JumpBackWidget"
         internal const val ALBUMS = 3
         private const val COVER_DP = 92
 
@@ -57,12 +64,12 @@ class JumpBackWidget : AppWidgetProvider() {
             try {
                 if (ids.isNotEmpty()) manager.updateAppWidget(ids, views(context, albums))
             } catch (e: Exception) {
-                Log.w("JumpBackWidget", "Widget update failed", e)
+                Log.w(TAG, "Widget update failed", e)
             }
         }
 
         private fun views(context: Context, albums: List<Album>) = layout(context, if (ExternalAudioAccess.hasLibraryPermission(context)) albums else emptyList()) { path ->
-            path?.let { widgetCoverFile(File(it)) }
+            path?.let { widgetCoverFile(File(it), least = (COVER_DP * context.resources.displayMetrics.density).roundToInt()) }
         }
 
         internal fun layout(context: Context, albums: List<Album>, cover: (String?) -> Bitmap?) = RemoteViews(context.packageName, R.layout.jump_back_widget).apply {

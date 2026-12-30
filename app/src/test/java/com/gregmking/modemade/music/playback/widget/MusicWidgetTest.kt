@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.SystemClock
 import android.util.SizeF
 import android.view.ContextThemeWrapper
@@ -76,8 +77,6 @@ class MusicWidgetTest {
                 val name = "${tier.name} ${context.resources.getResourceEntryName(id)}"
                 assertTrue("$name ${button.width / density} x ${button.height / density}", button.width >= 48 * density - 1 && button.height >= 48 * density - 1)
                 assertTrue("$name says what it does", !button.contentDescription.isNullOrBlank())
-                val end = IntArray(2).also(button::getLocationInWindow)
-                assertTrue("$name stays inside", end[0] >= 0 && end[0] + button.width <= view.width)
             }
         }
     }
@@ -98,7 +97,46 @@ class MusicWidgetTest {
             assertEquals(tier.name, context.getString(R.string.shuffle_all), ready.findViewById<View>(R.id.music_widget_play_pause).contentDescription)
             val none = draw(tier, idle, canShuffle = false)
             assertFalse(tier.name, "Shuffle all songs" in none.findViewById<View>(android.R.id.background).contentDescription)
-            assertEquals(tier.name, "Play", none.findViewById<View>(R.id.music_widget_play_pause).contentDescription)
+            assertEquals(tier.name, context.getString(R.string.music_widget_open), none.findViewById<View>(R.id.music_widget_play_pause).contentDescription)
+        }
+    }
+
+    private fun View.placeIn(widget: View) = Rect(0, 0, width, height).also { (widget as ViewGroup).offsetDescendantRectToMyCoords(this, it) }
+
+    /** Between its smallest and the next size up, a launcher stretches a size as it likes. */
+    private fun stretched(tier: WidgetTier) = when (tier) {
+        WidgetTier.Compact -> listOf(130f to 72f, 130f to 102f, 148f to 110f, 176f to 139f)
+        WidgetTier.Row -> listOf(230f to 72f, 230f to 102f, 270f to 139f)
+        WidgetTier.Strip, WidgetTier.Slim -> listOf(310f to 72f, 310f to 102f, 368f to 139f)
+        WidgetTier.Square -> listOf(140f to 200f, 176f to 176f, 229f to 140f)
+        else -> listOf(tier.minWidthDp to tier.minHeightDp + 60f)
+    } + (tier.minWidthDp to tier.minHeightDp)
+
+    private fun assertButtonsFit(about: String) {
+        for (tier in WidgetTier.entries) for ((width, height) in stretched(tier)) for (look in listOf(look(), null)) {
+            val view = MusicWidget.bindLayout(context, tier, song, look, canShuffle = true).draw(width, height)
+            for (id in buttons) {
+                val button = view.findViewById<View>(id)?.takeIf { it.visibility == View.VISIBLE } ?: continue
+                val name = "$about ${tier.name} $width x $height ${context.resources.getResourceEntryName(id)}"
+                val seen = button.placeIn(view)
+                val whole = seen.width()
+                assertTrue("$name is cut", (button.parent as View).height >= button.height || button.parent.parent === view)
+                // The lowest are a little lower than the button is tall.
+                assertTrue("$name at $seen of ${view.width} x ${view.height}", seen.intersect(0, 0, view.width, view.height) && seen.width() == whole && (height < 64f || seen.height() == button.height))
+                assertTrue("$name shows ${seen.width() / density} x ${seen.height() / density}", seen.width() >= 48 * density - 1 && seen.height() >= 48 * density - 1)
+            }
+        }
+    }
+
+    @Test fun `buttons stay on the widget however it's stretched`() = assertButtonsFit("")
+    @Test @Config(fontScale = 2f) fun `and with the largest text`() = assertButtonsFit("large")
+    @Test @Config(qualifiers = "+ar-ldrtl") fun `and from right to left`() = assertButtonsFit("rtl")
+
+    @Test @Config(qualifiers = "+ar-ldrtl") fun `Next stays right of Play when words run the other way`() {
+        for (tier in WidgetTier.entries) {
+            val view = draw(tier, song, look())
+            val next = view.findViewById<View>(R.id.music_widget_next)?.takeIf { it.visibility == View.VISIBLE } ?: continue
+            assertTrue(tier.name, next.placeIn(view).left >= view.findViewById<View>(R.id.music_widget_play_pause).placeIn(view).right)
         }
     }
 
@@ -129,10 +167,31 @@ class MusicWidgetTest {
         assertEquals(PlayContext.Album(7), PlayArgs.context(args))
         assertNull(PlayArgs.start(args))
         assertFalse(PlayArgs.shuffle(args))
+        // Their numbers are hashes, so half of them are below zero.
+        for (id in listOf(-1L, Long.MIN_VALUE, -7_233_914L))
+            assertEquals(PlayContext.Album(id), PlayArgs.context(requireNotNull(MusicWidget.argsFor(shadowOf(MusicWidget.broadcastIntent(context, MusicWidget.ACTION_PLAY_ALBUM, 20, id)).savedIntent))))
         assertNull(MusicWidget.argsFor(Intent(MusicWidget.ACTION_PLAY_ALBUM)))
         val all = requireNotNull(MusicWidget.argsFor(Intent(MusicWidget.ACTION_SHUFFLE_ALL)))
         assertEquals(PlayContext.AllSongs, PlayArgs.context(all))
         assertTrue(PlayArgs.shuffle(all))
+    }
+
+    @Test fun `the song goes from the widget once Music may not read it, however it's drawn again`() {
+        val shadow = shadowOf(AppWidgetManager.getInstance(context))
+        val id = shadow.createWidget(MusicWidget::class.java, R.layout.music_widget_strip)
+        fun shows(song: Boolean) {
+            val end = System.nanoTime() + 5_000_000_000L
+            while (("Morning Light" in shadow.getViewFor(id).findViewById<View>(android.R.id.background).let { "${it.contentDescription}" }) != song) {
+                assertTrue("Still ${if (song) "no" else "the"} song", System.nanoTime() < end)
+                Thread.sleep(10)
+            }
+        }
+        shadowOf(context as Application).grantPermissions(android.Manifest.permission.READ_MEDIA_AUDIO)
+        MusicWidget.updateAll(context, song.copy(artPath = null))
+        shows(true)
+        shadowOf(context).denyPermissions(android.Manifest.permission.READ_MEDIA_AUDIO)
+        MusicWidget.refresh(context)
+        shows(false)
     }
 
     @Test fun `Jump back in shows the albums there are`() {
