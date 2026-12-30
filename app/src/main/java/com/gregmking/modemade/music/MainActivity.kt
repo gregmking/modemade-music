@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
                 retryLyrics = lyricsModel::retry,
                 message = message,onMessage = { message = it },dismissMessage = { message = null }, statsFlow = model.statsState, requestDelete = ::requestTrackDeletion)
             ModemadeTheme(SelectedSkin,ThemeMode.valueOf(settings.themeMode.name),
-                dynamicColor = settings.wallpaperColors ?: SelectedSkin.defaultDynamicColor) {
+                dynamicColor = usesWallpaperColors(settings.wallpaperColors)) {
                 PlatformMusicHaptics {
                     FoldAwareWindow {
                         CompositionLocalProvider(LocalMusicParity provides parity, LocalSongLevels provides songLevels) {
