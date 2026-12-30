@@ -2,6 +2,8 @@
 
 package com.gregmking.modemade.music.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -46,6 +48,13 @@ internal fun PlatformMusicHeading(title: String, count: String?, shuffle: Labele
             menu?.let { SortButton(it) }
         }
         if (count != null && shuffle == null) Text(count, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else if (count != null) updateTransition(scanLine(), "count").Crossfade(Modifier.padding(top = 4.dp), Modemade.tokens.motion.fadeSpec, { it != null }) { scan ->
+            // As high with the ring as without, so nothing below moves.
+            Row(Modifier.heightIn(min = 24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                if (scan != null) AppBusyMark(progress = scan.progress, size = 20.dp)
+                Text(scan?.label ?: count, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

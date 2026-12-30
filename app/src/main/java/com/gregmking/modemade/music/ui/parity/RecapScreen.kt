@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.gregmking.modemade.design.api.AppStatus
+import com.gregmking.modemade.design.api.AppLoading
 import com.gregmking.modemade.design.api.LabeledAction
 import com.gregmking.modemade.design.api.Modemade
 import com.gregmking.modemade.design.api.StatusKind
@@ -88,7 +89,7 @@ internal fun MusicRecapScreen(
     val summary = state.recap?.takeIf { state.recapYear == requestedYear }
     if (summary == null || summary.isEmpty) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.Center) {
-            if (summary == null) AppStatus(StatusKind.Loading, stringResource(R.string.ui_music_loading))
+            if (summary == null) AppLoading(stringResource(R.string.ui_music_loading_listening))
             else AppStatus(StatusKind.Empty, stringResource(R.string.ui_parity_no_listening))
         }
         return

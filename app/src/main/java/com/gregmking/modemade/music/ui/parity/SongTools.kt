@@ -18,6 +18,7 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.*
 import com.gregmking.modemade.music.ui.MusicActions
 import com.gregmking.modemade.music.ui.MusicModalPanel
+import com.gregmking.modemade.music.ui.MusicPanelLoading
 import com.gregmking.modemade.music.ui.mediaTime
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -45,7 +46,7 @@ internal fun MusicSongToolsPanel(
         }
         MusicModalPanel(stringResource(R.string.ui_parity_song_info),{ screen = "menu" }) {
             val info = metadata.second
-            if (!metadata.first) AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_loading))
+            if (!metadata.first) MusicPanelLoading(stringResource(R.string.ui_music_loading_info))
             else if (info == null) AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_song_unavailable))
             else SongMetadataRows(info)
         }

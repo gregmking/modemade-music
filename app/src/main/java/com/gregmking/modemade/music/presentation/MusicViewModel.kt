@@ -67,6 +67,9 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -109,7 +112,8 @@ data class MusicLibraryUiState(
     val foldersLoaded: Boolean = false,
     val setupStarted: Boolean = false,
     val scanFailed: Boolean = false,
-    val scan: MusicScanUi = MusicScanUi.Idle,
+    /** Whether a scan is going on. How far it is changes too often for a whole library state: see [MusicViewModel.scanState]. */
+    val scanning: Boolean = false,
     val folders: List<MusicFolderUi> = emptyList(),
     val tracks: List<MusicTrackUi> = emptyList(),
     val albums: List<MusicAlbumUi> = emptyList(),
@@ -151,7 +155,7 @@ class MusicViewModel @Inject constructor(
         val albumTracks: Map<Long, List<MusicTrackUi>>,
     )
     private data class Setup(val granted: Boolean, val onboarded: Boolean, val loaded: Boolean, val started: Boolean, val failed: Boolean)
-    private data class Scan(val scan: MusicScanUi, val failed: Boolean, val folders: List<MusicFolderUi>)
+    private data class Scan(val scanning: Boolean, val failed: Boolean, val folders: List<MusicFolderUi>)
 
     private val presentation = combine(
         combine(library.songs, library.albums, library.artists, library.detailOrder, ::RawLibrary),
@@ -178,13 +182,18 @@ class MusicViewModel @Inject constructor(
 
     private val setup = combine(library.hasPermission, library.onboarded, library.foldersDiscovered,
         library.setupScanStarted, library.setupScanFailed, ::Setup)
-    private val scans = combine(library.scanState, library.scanFailed, library.folders) { scan, failed, folders ->
-        val state = when (scan) {
+    /** How far a scan is, at most ten times a second. */
+    val scanState: StateFlow<MusicScanUi> = combine(library.scanState, library.hasPermission) { scan, granted ->
+        if (!granted) MusicScanUi.Idle
+        else when (scan) {
             ScanState.Idle -> MusicScanUi.Idle
             is ScanState.ReadingTags -> MusicScanUi.Tags(scan.done, scan.total)
             is ScanState.Artwork -> MusicScanUi.Artwork(scan.done, scan.total)
         }
-        Scan(state, failed, folders.map { MusicFolderUi(it.path, it.enabled, it.audioCount) })
+    }.conflate().transform { emit(it); delay(100) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicScanUi.Idle)
+    private val scans = combine(library.scanState.map { it != ScanState.Idle }.distinctUntilChanged(), library.scanFailed, library.folders) { scanning, failed, folders ->
+        Scan(scanning, failed, folders.map { MusicFolderUi(it.path, it.enabled, it.audioCount) })
     }
     private data class ListenerData(val liked: Set<Long>, val recent: List<RecentAlbum>)
     private val listenerData = combine(userData.likedIds, userData.recentAlbums(8), ::ListenerData)
@@ -199,7 +208,7 @@ class MusicViewModel @Inject constructor(
                 setupStarted = setup.started,
                 setupScanFailed = setup.failed,
                 scanFailed = scan.failed,
-                scan = if (setup.granted) scan.scan else MusicScanUi.Idle,
+                scanning = setup.granted && scan.scanning,
                 folders = if (setup.granted) scan.folders else emptyList(),
                 tracks = if (setup.granted) content?.tracks.orEmpty() else emptyList(),
                 albums = if (setup.granted) content?.albums.orEmpty() else emptyList(),
@@ -243,7 +252,7 @@ class MusicViewModel @Inject constructor(
     private val albumIndex = presentation.map { it?.albums?.associateBy(MusicAlbumUi::id) }
         .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val genreSummaries = library.songsWithGenre.map(Genres::summaries)
-        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val rootFolder = library.songs.map(Folders::top).flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
     private val smartCounts = combine(
@@ -272,10 +281,10 @@ class MusicViewModel @Inject constructor(
     ) { raw, albums, granted ->
         if (!granted) MusicCollectionsUiState(loading = false)
         else MusicCollectionsUiState(
-            loading = albums == null,
+            loading = albums == null || raw.genres == null,
             playlists = SmartList.entries.map { MusicPlaylistSummaryUi(it.id, smartName(it), raw.smart[it] ?: 0, null, it) } +
                 raw.playlists.map { playlistUi(it, albums.orEmpty()) },
-            genres = raw.genres.map { genreUi(it, albums.orEmpty()) },
+            genres = raw.genres.orEmpty().map { genreUi(it, albums.orEmpty()) },
             rootFolder = raw.root,
         )
     }.flowOn(Dispatchers.Default)
@@ -283,7 +292,7 @@ class MusicViewModel @Inject constructor(
 
     private data class CollectionData(
         val playlists: List<PlaylistSummary>, val smart: Map<SmartList, Int>,
-        val genres: List<GenreSummary>, val root: String,
+        val genres: List<GenreSummary>?, val root: String,
     )
 
     private val selectedPlaylist = MutableStateFlow<Long?>(null)
@@ -421,7 +430,7 @@ class MusicViewModel @Inject constructor(
         queries = combine(searchQuery, library.hasPermission) { query, granted -> if (granted) query.trim() else "" }
             .distinctUntilChanged().debounce { if (it.isEmpty()) 0L else 120L },
         songs = library.songs,
-        genres = genreSummaries,
+        genres = genreSummaries.map { it.orEmpty() },
         playlists = userData.playlists,
         search = library::search,
     )

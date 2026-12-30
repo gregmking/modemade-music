@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -306,7 +307,10 @@ class LibraryScanner @Inject constructor(
         if (pending.isNotEmpty()) {
             val songsByAlbum = db.songs().getAll().groupBy { it.albumId }
             val done = AtomicInteger(0)
-            _state.value = ScanState.Artwork(0, pending.size)
+            // Albums with no cover are looked at again each time the app starts. That isn't worth
+            // mentioning, unless one turns out to have a cover after all.
+            val telling = AtomicBoolean(refreshAll || touchedAlbums.isNotEmpty())
+            if (telling.get()) _state.value = ScanState.Artwork(0, pending.size)
             // Batches, so lists update in visible steps instead of re-querying after every album.
             pending.chunked(48).forEach { batch ->
                 val results = batch.map { album ->
@@ -316,7 +320,9 @@ class LibraryScanner @Inject constructor(
                             .orEmpty()
                         val key = tracks.firstNotNullOfOrNull { art.extract(it.uri.toUri()) }
                         if (key == null) coverlessAlbums.add(album.id) else coverlessAlbums.remove(album.id)
-                        _state.value = ScanState.Artwork(done.incrementAndGet(), pending.size)
+                        if (key != null) telling.set(true)
+                        val count = done.incrementAndGet()
+                        if (telling.get()) _state.value = ScanState.Artwork(count, pending.size)
                         album to key
                     }
                 }.awaitAll()

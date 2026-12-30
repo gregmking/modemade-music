@@ -26,6 +26,8 @@ import com.gregmking.modemade.music.library.BackupOutcome
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.settings.ThemeMode
 import com.gregmking.modemade.music.ui.MusicActions
+import com.gregmking.modemade.music.ui.MusicSettingIcon
+import com.gregmking.modemade.music.ui.scanLine
 import com.gregmking.modemade.music.ui.PlatformMusicHeading
 import com.gregmking.modemade.music.ui.PlatformMusicSection
 import com.gregmking.modemade.music.ui.mediaTime
@@ -78,9 +80,10 @@ internal fun MusicSettingsScreen(
             AppListGroup {
                 AppListRow(stringResource(R.string.ui_music_folders),leading = { AppSettingIcon(UiSymbol.Folder, SettingTone.Green) },
                     trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(0,2),onClick = openFolders)
+                val scan = scanLine()
                 AppListRow(stringResource(R.string.ui_music_rescan),
-                    leading = { AppSettingIcon(UiSymbol.Refresh, SettingTone.Green) },
-                    subtitle = settings.lastSyncedAt?.let { stringResource(R.string.ui_parity_last_synced,
+                    leading = { MusicSettingIcon(UiSymbol.Refresh, SettingTone.Green, scan != null, scan?.progress) },
+                    subtitle = scan?.label ?: settings.lastSyncedAt?.let { stringResource(R.string.ui_parity_last_synced,
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(Date(it))) },
                     groupPosition = GroupPosition(1,2),onClick = basic::rescan)
             }
@@ -88,16 +91,15 @@ internal fun MusicSettingsScreen(
         item("backup") {
             PlatformMusicSection(stringResource(R.string.ui_parity_backup))
             AppText(stringResource(R.string.ui_parity_backup_description),Modifier.padding(horizontal = Modemade.tokens.spacing.textInset,vertical = 8.dp),TextRole.Supporting,TextTone.Secondary)
-            state.backupActivity?.let { active ->
-                AppStatus(StatusKind.Loading,stringResource(if (active == BackupActivity.BackingUp) R.string.ui_parity_backing_up else R.string.ui_parity_restoring))
-            }
+            val backingUp = state.backupActivity == BackupActivity.BackingUp
+            val restoring = state.backupActivity != null && !backingUp
             AppListGroup {
-                AppListRow(stringResource(R.string.ui_parity_backup_file),leading = { AppSettingIcon(UiSymbol.Download, SettingTone.Cool) },
+                AppListRow(stringResource(if (backingUp) R.string.ui_parity_backing_up else R.string.ui_parity_backup_file),leading = { MusicSettingIcon(UiSymbol.Download, SettingTone.Cool, backingUp) },
                     groupPosition = GroupPosition(0,2),enabled = state.backupActivity == null,onClick = {
                         try { writer.launch("Modemade Music backup.json") }
                         catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_backup_failed)) }
                     })
-                AppListRow(stringResource(R.string.ui_parity_restore_file),leading = { AppSettingIcon(UiSymbol.Undo, SettingTone.Cool) },
+                AppListRow(stringResource(if (restoring) R.string.ui_parity_restoring else R.string.ui_parity_restore_file),leading = { MusicSettingIcon(UiSymbol.Undo, SettingTone.Cool, restoring) },
                     groupPosition = GroupPosition(1,2),enabled = state.backupActivity == null,onClick = { restoreConfirm = true })
             }
         }

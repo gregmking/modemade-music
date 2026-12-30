@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.gregmking.modemade.design.api.AppMadeUpCover
 import com.gregmking.modemade.design.api.AppSurface
 import com.gregmking.modemade.design.api.AppSymbol
@@ -31,7 +32,8 @@ internal fun MusicArtwork(path: String?, modifier: Modifier = Modifier, symbol: 
     val context = LocalContext.current
     val request = remember(path, context) {
         path?.takeIf { it.isNotBlank() }?.let {
-            ImageRequest.Builder(context).data(File(it)).build()
+            // A cover read from the file fades in; one still in memory is there at once.
+            ImageRequest.Builder(context).data(File(it)).crossfade(180).build()
         }
     }
     var missing by remember(request) { mutableStateOf(request == null) }
