@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same layouts under names of their own. Android draws one size over another whose layout has the same name,
+         and what was made smaller for a low widget would stay so in the next size up. -->
+    <item name="music_widget_compact_small" type="layout">@layout/music_widget_compact</item>
+    <item name="music_widget_row_small" type="layout">@layout/music_widget_row</item>
+    <item name="music_widget_strip_small" type="layout">@layout/music_widget_strip</item>
+    <item name="music_widget_square_small" type="layout">@layout/music_widget_square</item>
+    <item name="music_widget_standard_small" type="layout">@layout/music_widget_standard</item>
+    <item name="music_widget_wide_small" type="layout">@layout/music_widget_wide</item>
+</resources>

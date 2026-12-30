@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.util.Log
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import com.gregmking.modemade.design.api.WidgetCover
@@ -49,7 +50,11 @@ class JumpBackWidget : AppWidgetProvider() {
     companion object {
         private const val TAG = "JumpBackWidget"
         internal const val ALBUMS = 3
-        private const val COVER_DP = 92
+        private const val COVER_DP = 116
+        private const val MIN_WIDTH_DP = 200f
+
+        /** Larger text than this leaves two cells no room for covers under the heading. */
+        private const val HEADING_UP_TO = 1.3f
 
         internal fun albums(library: LibraryRepository, userData: UserDataRepository): Flow<List<Album>> =
             combine(userData.recentAlbums(ALBUMS), library.albums) { recent, all ->
@@ -68,11 +73,16 @@ class JumpBackWidget : AppWidgetProvider() {
             }
         }
 
-        private fun views(context: Context, albums: List<Album>) = layout(context, if (ExternalAudioAccess.hasLibraryPermission(context)) albums else emptyList()) { path ->
-            path?.let { widgetCoverFile(File(it), least = (COVER_DP * context.resources.displayMetrics.density).roundToInt()) }
+        private fun views(context: Context, albums: List<Album>): RemoteViews {
+            val shown = if (ExternalAudioAccess.hasLibraryPermission(context)) albums else emptyList()
+            val cover = { path: String? -> path?.let { widgetCoverFile(File(it), least = (COVER_DP * context.resources.displayMetrics.density).roundToInt()) } }
+            if (context.resources.configuration.fontScale <= HEADING_UP_TO) return layout(context, shown, cover = cover)
+            return RemoteViews(mapOf(SizeF(MIN_WIDTH_DP, 110f) to layout(context, shown, heading = false, cover), SizeF(MIN_WIDTH_DP, 180f) to layout(context, shown, cover = cover)))
         }
 
-        internal fun layout(context: Context, albums: List<Album>, cover: (String?) -> Bitmap?) = RemoteViews(context.packageName, R.layout.jump_back_widget).apply {
+        /** Without its [heading] there's more room for the covers. The albums say well enough what it is. */
+        internal fun layout(context: Context, albums: List<Album>, heading: Boolean = true, cover: (String?) -> Bitmap?) = RemoteViews(context.packageName, R.layout.jump_back_widget).apply {
+            setViewVisibility(R.id.jump_back_title, if (heading || albums.isEmpty()) View.VISIBLE else View.GONE)
             val density = context.resources.displayMetrics.density
             setViewVisibility(R.id.jump_back_empty, if (albums.isEmpty()) View.VISIBLE else View.GONE)
             setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(context, 12,

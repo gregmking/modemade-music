@@ -27,6 +27,7 @@ Every release comes in two versions with the same features. One follows Google's
 - Gapless playback, crossfade, an equalizer and a sleep timer
 - Lyrics from your files, or synced lyrics from LRCLIB if you turn them on
 - Listening history, statistics and a yearly recap
+- Home screen widgets for what is playing and the albums you played last
 - Playlist import and export as M3U, and library backups
 
 ## Get the app
@@ -55,6 +56,6 @@ This needs JDK 21 and Android SDK 37.2. `material` is the Pixel look. The [contr
 
 ## More from Modemade
 
-[Music](https://github.com/gregmking/modemade-music) · [Podcasts](https://github.com/gregmking/modemade-podcasts) · [Voice](https://github.com/gregmking/modemade-voice) · [Shared design system](https://github.com/gregmking/modemade-ui)
+[Music](https://github.com/gregmking/modemade-music) · [Podcasts](https://github.com/gregmking/modemade-podcasts) · [Voice](https://github.com/gregmking/modemade-voice) · [Search](https://github.com/gregmking/modemade-search) · [Shared design system](https://github.com/gregmking/modemade-ui)
 
 [MIT license](LICENSE) · [Third-party notices](NOTICE.md) · Not affiliated with Google or Nothing.

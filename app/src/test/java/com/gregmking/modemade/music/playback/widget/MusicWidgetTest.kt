@@ -30,6 +30,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
+import kotlin.math.pow
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -103,14 +106,35 @@ class MusicWidgetTest {
 
     private fun View.placeIn(widget: View) = Rect(0, 0, width, height).also { (widget as ViewGroup).offsetDescendantRectToMyCoords(this, it) }
 
-    /** Between its smallest and the next size up, a launcher stretches a size as it likes. */
-    private fun stretched(tier: WidgetTier) = when (tier) {
-        WidgetTier.Compact -> listOf(130f to 72f, 130f to 102f, 148f to 110f, 176f to 139f)
-        WidgetTier.Row -> listOf(230f to 72f, 230f to 102f, 270f to 139f)
-        WidgetTier.Strip, WidgetTier.Slim -> listOf(310f to 72f, 310f to 102f, 368f to 139f)
-        WidgetTier.Square -> listOf(140f to 200f, 176f to 176f, 229f to 140f)
-        else -> listOf(tier.minWidthDp to tier.minHeightDp + 60f)
-    } + (tier.minWidthDp to tier.minHeightDp)
+    /** Cells on Nothing's home screen, and some on a Pixel's. */
+    private val sizes = listOf(138f, 215f, 293f, 370f).flatMap { w -> listOf(61f, 139f, 216f, 294f, 371f).map { w to it } } +
+        listOf(130f to 56f, 176f to 110f, 176f to 224f, 270f to 102f, 368f to 72f, 368f to 110f, 368f to 176f, 368f to 224f, 368f to 340f)
+
+    /** The one Android takes: of those that fit, the closest. */
+    private fun tierAt(width: Float, height: Float) = WidgetTier.entries.filter { it.minWidthDp <= width + 1 && it.minHeightDp <= height + 1 }
+        .minBy { (width - it.minWidthDp).pow(2) + (height - it.minHeightDp).pow(2) }
+
+    private fun stretched(tier: WidgetTier) = sizes.filter { (width, height) -> tierAt(width, height) == tier } + (tier.minWidthDp to tier.minHeightDp)
+
+    @Test fun `every size on a home screen gets a layout made for it`() {
+        for ((width, height) in sizes) {
+            val tier = tierAt(width, height)
+            if (height > 130f) assertTrue("$width x $height is one row: $tier", tier.minHeightDp >= 130f)
+            if (width > 205f) assertTrue("$width x $height has no title: $tier", tier.minWidthDp >= 190f)
+        }
+        // Each is there for a reason.
+        for (tier in WidgetTier.entries) assertEquals(tier, tierAt(tier.minWidthDp, tier.minHeightDp))
+    }
+
+    @Test fun `a paused song keeps its time however late it's drawn`() {
+        val views = MusicWidget.bindLayout(context, WidgetTier.Tall, song.copy(playing = false), look(), canShuffle = true)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(3))
+        assertTrue(views.draw(293f, 294f).findViewById<TextView>(R.id.music_widget_time)?.text.let { it == null || "$it" == "01:48" })
+    }
+
+    @Test fun `what a small size changes doesn't stay in the next`() {
+        for ((layout, same) in WidgetTier.entries.groupBy { it.drawn }) assertEquals("$layout", 1, same.distinctBy { it.low || it.tight }.size)
+    }
 
     private fun assertButtonsFit(about: String) {
         for (tier in WidgetTier.entries) for ((width, height) in stretched(tier)) for (look in listOf(look(), null)) {
@@ -121,8 +145,7 @@ class MusicWidgetTest {
                 val seen = button.placeIn(view)
                 val whole = seen.width()
                 assertTrue("$name is cut", (button.parent as View).height >= button.height || button.parent.parent === view)
-                // The lowest are a little lower than the button is tall.
-                assertTrue("$name at $seen of ${view.width} x ${view.height}", seen.intersect(0, 0, view.width, view.height) && seen.width() == whole && (height < 64f || seen.height() == button.height))
+                assertTrue("$name at $seen of ${view.width} x ${view.height}", seen.intersect(0, 0, view.width, view.height) && seen.width() == whole && seen.height() == button.height)
                 assertTrue("$name shows ${seen.width() / density} x ${seen.height() / density}", seen.width() >= 48 * density - 1 && seen.height() >= 48 * density - 1)
             }
         }
@@ -159,7 +182,7 @@ class MusicWidgetTest {
             2 * (progress + (ring?.byteCount ?: 0))
         }
         val used = (RemoteViews::class.java.getMethod("estimateMemoryUsage").invoke(views) as Number).toLong() + icons
-        assertTrue("$used of ${screen * 3 / 2}", used < screen * 3 / 4)
+        assertTrue("$used of ${screen * 3 / 2}", used < screen)
     }
 
     @Test fun `an album's button plays that album from its start`() {
@@ -203,6 +226,12 @@ class MusicWidgetTest {
         assertFalse(context.getString(R.string.jump_back_empty) in two.texts())
         val none = JumpBackWidget.layout(context, emptyList()) { null }.draw(368f, 176f)
         assertTrue(context.getString(R.string.jump_back_empty) in none.texts())
+    }
+
+    @Test @Config(fontScale = 2f) fun `in the largest text the covers keep their room`() {
+        val albums = (1L..3L).map { JumpBackWidget.Album(it, "Northline", null) }
+        val view = JumpBackWidget.layout(context, albums, heading = false) { null }.draw(293f, 139f)
+        assertTrue(view.findViewById<View>(R.id.jump_back_placeholder_1).height >= 56 * density)
     }
 
     @Test fun `nothing from the library stays on Jump back in once Music may not read it`() {

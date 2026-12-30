@@ -13,10 +13,12 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.text.format.DateUtils
 import android.util.Log
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.widget.RemoteViews
 import androidx.core.content.edit
 import androidx.media3.common.Player
@@ -29,6 +31,7 @@ import com.gregmking.modemade.design.api.WidgetLook
 import com.gregmking.modemade.design.api.WidgetLooks
 import com.gregmking.modemade.design.api.WidgetPaint
 import com.gregmking.modemade.design.api.WidgetRole
+import com.gregmking.modemade.design.api.fitButton
 import com.gregmking.modemade.design.api.setPictures
 import com.gregmking.modemade.design.api.widgetInk
 import com.gregmking.modemade.music.MainActivity
@@ -162,6 +165,10 @@ class MusicWidget : AppWidgetProvider() {
 
         /** Larger text than this leaves no room for the progress in the strip. */
         private const val PROGRESS_UP_TO = 1.2f
+
+        /** Larger text than this leaves the smallest sizes no room for the artist under the title. */
+        private const val TWO_LINES_UP_TO = 1.3f
+        private const val LOW_EDGE_DP = 4
 
         private val looks = WidgetLooks(SelectedSkin, WidgetCover.Song)
 
@@ -323,7 +330,7 @@ class MusicWidget : AppWidgetProvider() {
          * something out needs nothing said here.
          */
         internal fun bindLayout(context: Context, tier: WidgetTier, state: WidgetState, look: WidgetLook?, canShuffle: Boolean): RemoteViews =
-            RemoteViews(context.packageName, tier.layout).apply {
+            RemoteViews(context.packageName, tier.drawn).apply {
                 val hasSong = !state.title.isNullOrBlank()
                 val title = when {
                     hasSong -> state.title
@@ -337,7 +344,9 @@ class MusicWidget : AppWidgetProvider() {
                 }
                 setTextViewText(R.id.music_widget_title, title)
                 setTextViewText(R.id.music_widget_subtitle, artist.orEmpty())
-                setViewVisibility(R.id.music_widget_subtitle, if (artist == null) View.GONE else View.VISIBLE)
+                // In larger text the smallest have room for a single line.
+                val both = artist != null && !((tier.low || tier.tight) && context.resources.configuration.fontScale > TWO_LINES_UP_TO)
+                setViewVisibility(R.id.music_widget_subtitle, if (both) View.VISIBLE else View.GONE)
                 setInt(R.id.music_widget_subtitle, "setMaxLines", if (hasSong) 1 else 2)
                 // Not every size has room to write it.
                 setContentDescription(android.R.id.background, listOfNotNull(title, artist).joinToString())
@@ -346,15 +355,21 @@ class MusicWidget : AppWidgetProvider() {
                 bindTime(context, tier, state, look, timed = hasSong && state.durationMs > 0L)
                 bindColors(state, look)
                 bindButtons(context, tier, state, hasSong, canShuffle)
+                when {
+                    tier.low -> fitLow(context.resources.displayMetrics.density)
+                    // Beside Next it's wider than two cells on some phones.
+                    tier == WidgetTier.Square -> if (SelectedSkin.widgetPlayShape(false) != null) setViewLayoutWidth(R.id.music_widget_play_pause, 68f, TypedValue.COMPLEX_UNIT_DIP)
+                    tier.tight -> fitTwoCells(context.resources.displayMetrics.density)
+                }
             }
 
         private fun RemoteViews.bindCover(tier: WidgetTier, state: WidgetState, look: WidgetLook?, shuffles: Boolean) {
             setViewVisibility(R.id.music_widget_art, if (look != null) View.VISIBLE else View.GONE)
             for (id in intArrayOf(R.id.music_widget_art_placeholder, R.id.music_widget_art_shape)) setViewVisibility(id, if (look != null) View.GONE else View.VISIBLE)
             setImageViewResource(R.id.music_widget_art_placeholder, if (shuffles) R.drawable.music_widget_ic_shuffle else R.drawable.music_widget_ic_music_note)
-            if (look != null) setImageViewBitmap(R.id.music_widget_art, when (tier) {
-                WidgetTier.Square -> look.whole
-                WidgetTier.Wide, WidgetTier.Column, WidgetTier.Tall -> look.large
+            if (look != null) setImageViewBitmap(R.id.music_widget_art, when (tier.layout) {
+                R.layout.music_widget_square -> look.whole
+                R.layout.music_widget_wide, R.layout.music_widget_column, R.layout.music_widget_tall -> look.large
                 else -> look.row
             })
         }
@@ -368,7 +383,13 @@ class MusicWidget : AppWidgetProvider() {
             fun ink(dark: Boolean) = SelectedSkin.widgetInk(context, look, dark)
 
             setViewVisibility(R.id.music_widget_time, if (timed) View.VISIBLE else View.GONE)
-            if (timed) setChronometer(R.id.music_widget_time, now - position, null, state.playing)
+            if (timed) {
+                // Android can draw a widget again long after this, and a stopped clock would show how long that was: its
+                // own words stay. They go first, as the clock is written when it's set.
+                val words = if (state.playing) null else DateUtils.formatElapsedTime(position / 1000)
+                setString(R.id.music_widget_time, "setFormat", words)
+                setChronometer(R.id.music_widget_time, now - position, words, state.playing)
+            }
 
             fun ring(dark: Boolean) = if (tier.ringDp == 0) null else SelectedSkin.widgetRing(px(tier.ringDp), density, fraction, ink(dark))
             val (ringLight, ringDark) = ring(dark = false) to ring(dark = true)
@@ -380,7 +401,8 @@ class MusicWidget : AppWidgetProvider() {
             setViewVisibility(R.id.music_widget_progress, if (drawn) View.VISIBLE else View.GONE)
             if (!drawn) return
             val heard = state.mediaId?.let { levels?.invoke(it) }
-            val height = SelectedSkin.widgetProgressHeight
+            // Under two lines, two cells high, there's room for a line and not for a graph.
+            val height = if (tier.tight) minOf(SelectedSkin.widgetProgressHeight, 16) else SelectedSkin.widgetProgressHeight
             fun picture(dark: Boolean) = SelectedSkin.widgetProgress(px(tier.progressDp), px(height), density, fraction, ink(dark),
                 { heard?.at(it, state.durationMs) ?: UNHEARD })
             setPictures(R.id.music_widget_progress, picture(dark = false), picture(dark = true))
@@ -398,6 +420,25 @@ class MusicWidget : AppWidgetProvider() {
                 button(id, if (on) WidgetRole.OnQuiet else WidgetRole.Quiet, if (on) WidgetRole.Quiet else WidgetRole.OnQuiet)
         }
 
+        /** One cell high there's less room than the buttons would take, and what there is differs by phone. */
+        private fun RemoteViews.fitLow(density: Float) {
+            val edge = (LOW_EDGE_DP * density).roundToInt()
+            setViewPadding(R.id.music_widget_line, edge, edge, edge, edge)
+            fitButton(R.id.music_widget_play_pause, density)
+            setViewLayoutHeight(R.id.music_widget_line_buttons, ViewGroup.LayoutParams.MATCH_PARENT.toFloat(), TypedValue.COMPLEX_UNIT_PX)
+            fitButton(R.id.music_widget_next, density, narrow = true)
+        }
+
+        /** Two cells high there's room for the cover and the buttons, but only just. */
+        private fun RemoteViews.fitTwoCells(density: Float) {
+            for (set in listOf(::setViewLayoutWidth, ::setViewLayoutHeight)) set(R.id.music_widget_art_box, 52f, TypedValue.COMPLEX_UNIT_DIP)
+            for (id in intArrayOf(R.id.music_widget_previous, R.id.music_widget_play_pause, R.id.music_widget_next)) {
+                setViewLayoutHeight(id, 48f, TypedValue.COMPLEX_UNIT_DIP)
+                val around = (13 * density).roundToInt()
+                setViewPadding(id, 0, around, 0, around)
+            }
+        }
+
         private fun RemoteViews.bindButtons(context: Context, tier: WidgetTier, state: WidgetState, hasSong: Boolean, canShuffle: Boolean) {
             val open = openAppIntent(context, openNowPlaying = hasSong)
             // Anywhere but the buttons opens the song that's playing, or the library.
@@ -405,7 +446,7 @@ class MusicWidget : AppWidgetProvider() {
             SelectedSkin.widgetPlayShape(state.playing)?.let { shape ->
                 setInt(R.id.music_widget_play_pause, "setBackgroundResource", shape)
                 // It takes the room of Next while there's nothing to go on to.
-                if (tier.layout == R.layout.music_widget_strip) setViewLayoutWidth(R.id.music_widget_play_pause, if (hasSong) 64f else 72f, TypedValue.COMPLEX_UNIT_DIP)
+                if (tier == WidgetTier.Strip) setViewLayoutWidth(R.id.music_widget_play_pause, if (hasSong) 64f else 72f, TypedValue.COMPLEX_UNIT_DIP)
             }
             setImageViewResource(R.id.music_widget_play_pause,
                 if (state.playing) R.drawable.music_widget_ic_pause_fill else R.drawable.music_widget_ic_play_arrow_fill)
@@ -421,7 +462,7 @@ class MusicWidget : AppWidgetProvider() {
                 else -> open
             })
             button(R.id.music_widget_next, state.canNext, broadcastIntent(context, ACTION_NEXT, 2))
-            if (tier.layout == R.layout.music_widget_strip || tier == WidgetTier.Square) setViewVisibility(R.id.music_widget_next, if (hasSong) View.VISIBLE else View.GONE)
+            if (tier.layout == R.layout.music_widget_strip || tier.layout == R.layout.music_widget_square) setViewVisibility(R.id.music_widget_next, if (hasSong) View.VISIBLE else View.GONE)
             button(R.id.music_widget_previous, state.canPrevious, broadcastIntent(context, ACTION_PREVIOUS, 3))
 
             // Only the largest has a row of buttons that would look broken without it.
