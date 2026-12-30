@@ -424,7 +424,7 @@ class PlaybackService : MediaLibraryService() {
         if (touched) persistNow()
         touched = false
         lastWidget = null
-        MusicWidget.clear(this)
+        MusicWidget.clear(this, external = true)
         crossfader.cancel()
         player.pause()
         player.setMediaItem(MediaItem.Builder().setMediaId(EXTERNAL_PREFIX + java.util.UUID.randomUUID())
@@ -590,7 +590,7 @@ class PlaybackService : MediaLibraryService() {
         val next = widgetSnapshot(playing)
         if (!moved && next?.still() == lastWidget?.still()) return
         lastWidget = next
-        if (next == null) MusicWidget.clear(this) else MusicWidget.updateAll(this, next)
+        if (next == null) MusicWidget.clear(this, external = currentExternalUri() != null) else MusicWidget.updateAll(this, next)
     }
 
     private suspend fun toggleLike(): SessionResult {
@@ -805,6 +805,7 @@ class PlaybackService : MediaLibraryService() {
             if (!permitted() && !grantedExternal()) {
                 if (currentExternalUri() != null) {
                     player.pause(); player.stop(); player.clearMediaItems()
+                    MusicWidget.clear(this@PlaybackService)
                     publishError(R.string.music_shared_audio_unavailable)
                 } else permissionLost()
                 return

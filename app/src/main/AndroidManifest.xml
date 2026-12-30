@@ -118,6 +118,17 @@
                 android:resource="@xml/music_widget_info" />
         </receiver>
         <receiver
+            android:name=".playback.widget.JumpBackWidget"
+            android:exported="true"
+            android:label="@string/jump_back_in">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/jump_back_widget_info" />
+        </receiver>
+        <receiver
             android:name=".playback.widget.MusicWidgetActionReceiver"
             android:exported="false" />
     </application>

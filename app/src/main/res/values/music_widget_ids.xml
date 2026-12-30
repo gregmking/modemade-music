@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- In the widget layouts of some skins only. -->
+    <!-- In the widget layouts of one skin only. -->
     <item name="music_widget_time" type="id" />
+    <item name="music_widget_art_shape" type="id" />
+    <item name="music_widget_ring" type="id" />
+    <item name="music_widget_repeat" type="id" />
 </resources>

@@ -3,48 +3,62 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/music_widget_strip_background"
+    android:background="@drawable/modemade_widget_pill"
     android:clipToOutline="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:baselineAligned="false"
+        android:clipToPadding="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="13dp"
-        android:paddingEnd="13dp">
+        android:paddingEnd="12dp"
+        android:paddingStart="8dp"
+        android:paddingVertical="8dp">
 
         <FrameLayout
-            android:id="@+id/music_widget_art_frame"
-            android:layout_width="70dp"
-            android:layout_height="70dp">
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/music_widget_art_shape"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:adjustViewBounds="true"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:maxWidth="72dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/modemade_widget_round" />
 
             <ImageView
                 android:id="@+id/music_widget_art_placeholder"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@drawable/music_widget_art_bg"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="center"
                 android:contentDescription="@null"
-                android:padding="22dp"
-                android:src="@drawable/music_widget_ic_music_note"
-                android:tint="@color/music_widget_icon" />
+                android:importantForAccessibility="no"
+                android:src="@drawable/music_widget_ic_shuffle"
+                android:tint="@color/modemade_widget_icon" />
 
             <ImageView
                 android:id="@+id/music_widget_art"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="match_parent"
+                android:adjustViewBounds="true"
                 android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:maxWidth="72dp"
                 android:scaleType="fitCenter"
                 android:visibility="gone" />
         </FrameLayout>
 
         <LinearLayout
-            android:id="@+id/music_widget_text_area"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="10dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -54,63 +68,64 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:fontFamily="@font/modemade_widget_title"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="@string/music_widget_empty_title"
-                android:textColor="@color/music_widget_title"
+                android:textColor="@color/modemade_widget_title"
                 android:textSize="17sp" />
 
             <TextView
-                android:id="@+id/music_widget_hint"
+                android:id="@+id/music_widget_subtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:fontFamily="@font/modemade_widget_text"
-                android:maxLines="2"
+                android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="@string/music_widget_empty_subtitle"
-                android:textColor="@color/music_widget_subtitle"
+                android:textColor="@color/modemade_widget_subtitle"
                 android:textSize="14sp" />
 
             <ImageView
                 android:id="@+id/music_widget_progress"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/music_widget_progress_height"
-                android:layout_marginTop="0dp"
+                android:layout_height="16dp"
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
-                android:scaleType="fitStart"
+                android:scaleType="fitXY"
                 android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
+            android:layout_height="64dp"
+            android:baselineAligned="false"
             android:layoutDirection="ltr"
             android:orientation="horizontal">
 
             <ImageButton
                 android:id="@+id/music_widget_play_pause"
-                android:layout_width="60dp"
-                android:layout_height="60dp"
-                android:background="@drawable/music_widget_play_bg"
-                android:contentDescription="@string/ui_music_play"
-                android:padding="14dp"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/modemade_widget_play"
+                android:contentDescription="@string/shuffle_all"
+                android:padding="17dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/music_widget_ic_play_arrow_fill"
-                android:tint="@color/music_widget_play_fg" />
+                android:tint="@color/modemade_widget_play_fg" />
 
             <ImageButton
                 android:id="@+id/music_widget_next"
-                android:layout_width="36dp"
+                android:layout_width="50dp"
                 android:layout_height="64dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/music_widget_skip_bg"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/modemade_widget_quiet"
                 android:contentDescription="@string/ui_music_next"
-                android:padding="6dp"
+                android:paddingHorizontal="0dp"
+                android:paddingVertical="20dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/music_widget_ic_skip_next_fill"
-                android:tint="@color/music_widget_icon" />
+                android:tint="@color/modemade_widget_icon" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

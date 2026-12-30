@@ -10,40 +10,47 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.gregmking.modemade.design.api.RecordedLevels
-import com.gregmking.modemade.design.api.WidgetInk
-import com.gregmking.modemade.design.api.WidgetPalette
+import com.gregmking.modemade.design.api.WidgetCover
+import com.gregmking.modemade.design.api.WidgetLook
+import com.gregmking.modemade.design.api.WidgetLooks
+import com.gregmking.modemade.design.api.WidgetPaint
+import com.gregmking.modemade.design.api.WidgetRole
+import com.gregmking.modemade.design.api.setPictures
+import com.gregmking.modemade.design.api.widgetInk
 import com.gregmking.modemade.music.MainActivity
+import com.gregmking.modemade.music.MusicApplication
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.playback.Commands
 import com.gregmking.modemade.music.playback.ExternalAudioAccess
+import com.gregmking.modemade.music.playback.PlayArgs
+import com.gregmking.modemade.music.playback.PlayContext
 import com.gregmking.modemade.music.playback.PlaybackService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.delay
+import java.io.File
+import kotlin.math.roundToInt
 
 /** Snapshot rendered by [MusicWidget], kept in SharedPreferences so reboots still show the last song. */
 data class WidgetState(
@@ -64,13 +71,15 @@ data class WidgetState(
     val at: Long = 0L,
     /** The song's place in the sound levels, for a skin that draws them. */
     val mediaId: String? = null,
+    /** Audio from outside the library is in the player. It's never named here, and nothing is offered that would replace it. */
+    val external: Boolean = false,
 ) {
     /** Everything but the time, which moves on by itself. */
     fun still() = copy(positionMs = 0L, at = 0L)
 }
 
 /**
- * The home screen widget. Its layouts, cover shapes and progress belong to the skin; what they show
+ * The player as a home screen widget. Its layouts, cover shapes and progress belong to the skin; what they show
  * and what their buttons do is the same for all of them. Colors come from the cover where the skin
  * takes them from there, and otherwise from its own.
  *
@@ -86,9 +95,11 @@ class MusicWidget : AppWidgetProvider() {
         val ids = appWidgetIds.copyOf()
         widgetScope.launch {
             try {
-                val state = checkedState(appContext, lastState ?: readState(appContext))
+                val saved = readState(appContext)
+                val shuffles = canShuffle(appContext, lastState ?: saved)
+                val state = checkedState(appContext, lastState ?: saved)
                 if (!ExternalAudioAccess.hasLibraryPermission(appContext)) saveState(appContext, state)
-                val views = buildViews(appContext, state)
+                val views = buildViews(appContext, state, shuffles)
                 for (id in ids) manager.updateAppWidget(id, views)
             } catch (e: Exception) {
                 Log.w(TAG, "Widget update failed", e)
@@ -125,6 +136,10 @@ class MusicWidget : AppWidgetProvider() {
         internal const val ACTION_TOGGLE_SHUFFLE = "com.gregmking.modemade.music.widget.TOGGLE_SHUFFLE"
         internal const val ACTION_CYCLE_REPEAT = "com.gregmking.modemade.music.widget.CYCLE_REPEAT"
 
+        internal const val ACTION_SHUFFLE_ALL = "com.gregmking.modemade.music.widget.SHUFFLE_ALL"
+        internal const val ACTION_PLAY_ALBUM = "com.gregmking.modemade.music.widget.PLAY_ALBUM"
+        internal const val EXTRA_ALBUM = "album"
+
         internal fun commandForAction(action: String): String? = when (action) {
             ACTION_PLAY_PAUSE -> Commands.TOGGLE_PLAY_PAUSE
             ACTION_NEXT -> Commands.SKIP_NEXT
@@ -132,8 +147,23 @@ class MusicWidget : AppWidgetProvider() {
             ACTION_TOGGLE_LIKE -> Commands.TOGGLE_LIKE
             ACTION_TOGGLE_SHUFFLE -> Commands.TOGGLE_SHUFFLE
             ACTION_CYCLE_REPEAT -> Commands.CYCLE_REPEAT
+            ACTION_SHUFFLE_ALL, ACTION_PLAY_ALBUM -> Commands.PLAY_CONTEXT
             else -> null
         }
+
+        /** What a command needs to know, from the button that sent it. Null when the button doesn't say. */
+        internal fun argsFor(intent: Intent): Bundle? = when (intent.action) {
+            ACTION_SHUFFLE_ALL -> PlayArgs.bundle(PlayContext.AllSongs, startSongId = null, shuffle = true)
+            // Any number can be an album's.
+            ACTION_PLAY_ALBUM -> if (!intent.hasExtra(EXTRA_ALBUM)) null else intent.getLongExtra(EXTRA_ALBUM, 0L)
+                .let { PlayArgs.bundle(PlayContext.Album(it), startSongId = null, shuffle = false) }
+            else -> Bundle.EMPTY
+        }
+
+        /** Larger text than this leaves no room for the progress in the strip. */
+        private const val PROGRESS_UP_TO = 1.2f
+
+        private val looks = WidgetLooks(SelectedSkin, WidgetCover.Song)
 
         internal val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
@@ -154,17 +184,21 @@ class MusicWidget : AppWidgetProvider() {
             // Permission check is cheap, but resolving/decode of the private artwork path belongs on IO.
             val safe = if (ExternalAudioAccess.hasLibraryPermission(app)) state else emptyState()
             lastState = safe
-            widgetScope.launch { renderAll(app, safe) }
+            widgetScope.launch { renderAll(app) }
         }
 
-        private fun renderAll(context: Context, state: WidgetState) {
-            val safe = checkedState(context, lastState ?: state)
+        /** Draws what's playing now, or what was last shown. */
+        private suspend fun renderAll(context: Context) {
             try {
+                val saved = lastState ?: readState(context)
+                // This can wait for the library, so what to draw is read after it.
+                val shuffles = canShuffle(context, saved)
+                val safe = checkedState(context, lastState ?: saved)
                 saveState(context, safe)
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, MusicWidget::class.java))
                 if (ids.isNotEmpty()) {
-                    val views = buildViews(context, safe)
+                    val views = buildViews(context, safe, shuffles)
                     for (id in ids) manager.updateAppWidget(id, views)
                 }
                 updatePreview(context)
@@ -172,6 +206,17 @@ class MusicWidget : AppWidgetProvider() {
                 Log.w(TAG, "Widget update failed", e)
             }
         }
+
+        /** Draws the widgets again when what they offer has changed, but nothing about the song. */
+        internal fun refresh(context: Context) {
+            val app = context.applicationContext
+            widgetScope.launch { renderAll(app) }
+        }
+
+        /** Whether nothing is in the player and there are songs to shuffle. */
+        private suspend fun canShuffle(context: Context, state: WidgetState): Boolean = state.title.isNullOrBlank() && !state.external &&
+            ExternalAudioAccess.hasLibraryPermission(context) &&
+            (context.applicationContext as? MusicApplication)?.library?.songs?.first()?.isNotEmpty() == true
 
         /** Flips the live widget state to paused without wiping persisted song metadata on idle shutdown. */
         fun markStopped(context: Context) {
@@ -186,14 +231,15 @@ class MusicWidget : AppWidgetProvider() {
         fun isPinned(context: Context): Boolean =
             AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, MusicWidget::class.java)).isNotEmpty()
 
-        fun clear(context: Context) = updateAll(context, emptyState())
+        /** Shows no song: there is none, or it's [external], from outside the library. */
+        fun clear(context: Context, external: Boolean = false) = updateAll(context, emptyState().copy(external = external))
         private fun emptyState() = WidgetState(null, null, artPath = null, playing = false, liked = false, canLike = false)
         private fun checkedState(context: Context, state: WidgetState): WidgetState {
             if (!ExternalAudioAccess.hasLibraryPermission(context)) return emptyState()
             // Only private cached album artwork can enter a widget bitmap; no raw or external paths.
             val validPath = state.artPath?.let { path -> runCatching {
-                val file = java.io.File(path).canonicalFile
-                file.takeIf { it.parentFile == java.io.File(context.filesDir, "art").canonicalFile && it.isFile }?.path
+                val file = File(path).canonicalFile
+                file.takeIf { it.parentFile == File(context.filesDir, "art").canonicalFile && it.isFile }?.path
             }.getOrNull() }
             return state.copy(artPath = validPath)
         }
@@ -221,7 +267,7 @@ class MusicWidget : AppWidgetProvider() {
             val now = System.currentTimeMillis()
             if (now - prefs.getLong(KEY_PREVIEW_AT, 0L) in 0 until PREVIEW_EVERY_MS) return
             // The picker shows the widget at the size it starts at.
-            val views = bindLayout(context, WidgetTier.Strip, emptyState(), look = null)
+            val views = bindLayout(context, WidgetTier.Strip, emptyState(), look = null, canShuffle = true)
             val set = AppWidgetManager.getInstance(context).setWidgetPreview(
                 ComponentName(context, MusicWidget::class.java),
                 AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
@@ -267,165 +313,138 @@ class MusicWidget : AppWidgetProvider() {
             )
         }
 
-        private fun buildViews(context: Context, state: WidgetState): RemoteViews {
-            val look = state.artPath?.let { WidgetLooks.load(context, it) }
-            return RemoteViews(WidgetTier.entries.associate { SizeF(it.minWidthDp, it.minHeightDp) to bindLayout(context, it, state, look) })
+        private fun buildViews(context: Context, state: WidgetState, canShuffle: Boolean): RemoteViews {
+            val look = state.artPath?.let { looks.load(context, File(it)) }
+            return RemoteViews(WidgetTier.entries.associate { SizeF(it.minWidthDp, it.minHeightDp) to bindLayout(context, it, state, look, canShuffle) })
         }
 
         /**
-         * Fills in whichever layout the skin has for [tier]. Android skips what a layout doesn't have, so
-         * one that leaves something out needs nothing said here.
+         * Fills in the skin's layout for [tier]. Android skips what a layout doesn't have, so one that leaves
+         * something out needs nothing said here.
          */
-        internal fun bindLayout(context: Context, tier: WidgetTier, state: WidgetState, look: WidgetLook?): RemoteViews {
-            val layout = when (tier) {
-                WidgetTier.Compact -> R.layout.music_widget_compact
-                WidgetTier.Square -> R.layout.music_widget_square
-                WidgetTier.Strip -> R.layout.music_widget_strip
-                WidgetTier.Standard -> R.layout.music_widget_standard
-                WidgetTier.Wide -> R.layout.music_widget_wide
-                WidgetTier.Tall -> R.layout.music_widget_tall
-            }
-            return RemoteViews(context.packageName, layout).apply {
+        internal fun bindLayout(context: Context, tier: WidgetTier, state: WidgetState, look: WidgetLook?, canShuffle: Boolean): RemoteViews =
+            RemoteViews(context.packageName, tier.layout).apply {
                 val hasSong = !state.title.isNullOrBlank()
-                val title = if (hasSong) state.title else context.getString(R.string.music_widget_empty_title)
-                val artist = if (hasSong) state.artist?.takeIf { it.isNotBlank() } else context.getString(R.string.music_widget_empty_subtitle)
-                val timed = hasSong && state.durationMs > 0L
+                val title = when {
+                    hasSong -> state.title
+                    canShuffle -> context.getString(R.string.music_widget_empty_title)
+                    else -> context.getString(R.string.music_widget_empty_subtitle)
+                }
+                val artist = when {
+                    hasSong -> state.artist?.takeIf { it.isNotBlank() }
+                    canShuffle -> context.getString(R.string.music_widget_empty_subtitle)
+                    else -> context.getString(R.string.music_widget_open)
+                }
                 setTextViewText(R.id.music_widget_title, title)
-                text(R.id.music_widget_subtitle, artist)
-                // Beside a title that has no room for the artist, or where the progress would be without a song.
-                text(R.id.music_widget_hint, artist.takeUnless { timed })
-                text(R.id.music_widget_album, state.album?.takeIf { hasSong && it.isNotBlank() && it != state.title })
+                setTextViewText(R.id.music_widget_subtitle, artist.orEmpty())
+                setViewVisibility(R.id.music_widget_subtitle, if (artist == null) View.GONE else View.VISIBLE)
+                setInt(R.id.music_widget_subtitle, "setMaxLines", if (hasSong) 1 else 2)
+                // Not every size has room to write it.
+                setContentDescription(android.R.id.background, listOfNotNull(title, artist).joinToString())
 
-                bindCover(context, tier, look, listOfNotNull(title, artist).joinToString())
-                bindTime(context, tier, state, look, timed)
-                bindColors(look)
-                bindButtons(context, state, hasSong, look)
+                bindCover(tier, state, look, shuffles = !hasSong && canShuffle)
+                bindTime(context, tier, state, look, timed = hasSong && state.durationMs > 0L)
+                bindColors(state, look)
+                bindButtons(context, tier, state, hasSong, canShuffle)
             }
-        }
 
-        private fun RemoteViews.text(id: Int, text: String?) {
-            setTextViewText(id, text.orEmpty())
-            setViewVisibility(id, if (text == null) View.GONE else View.VISIBLE)
-        }
-
-        private fun RemoteViews.bindCover(context: Context, tier: WidgetTier, look: WidgetLook?, label: String) {
+        private fun RemoteViews.bindCover(tier: WidgetTier, state: WidgetState, look: WidgetLook?, shuffles: Boolean) {
             setViewVisibility(R.id.music_widget_art, if (look != null) View.VISIBLE else View.GONE)
-            setViewVisibility(R.id.music_widget_art_placeholder, if (look != null) View.GONE else View.VISIBLE)
+            for (id in intArrayOf(R.id.music_widget_art_placeholder, R.id.music_widget_art_shape)) setViewVisibility(id, if (look != null) View.GONE else View.VISIBLE)
+            setImageViewResource(R.id.music_widget_art_placeholder, if (shuffles) R.drawable.music_widget_ic_shuffle else R.drawable.music_widget_ic_music_note)
             if (look != null) setImageViewBitmap(R.id.music_widget_art, when (tier) {
                 WidgetTier.Square -> look.whole
-                WidgetTier.Tall -> look.large
+                WidgetTier.Wide, WidgetTier.Column, WidgetTier.Tall -> look.large
                 else -> look.row
             })
-            // Only the square one may have no title of its own to read out.
-            if (tier == WidgetTier.Square) setContentDescription(android.R.id.background, label)
         }
 
         private fun RemoteViews.bindTime(context: Context, tier: WidgetTier, state: WidgetState, look: WidgetLook?, timed: Boolean) {
-            val shown = if (timed) View.VISIBLE else View.GONE
-            setViewVisibility(R.id.music_widget_time, shown)
-            setViewVisibility(R.id.music_widget_progress, shown)
-            if (!timed || tier != WidgetTier.Square && tier != WidgetTier.Strip) return
             val now = SystemClock.elapsedRealtime()
-            val position = (state.positionMs + if (state.playing) now - state.at else 0L).coerceIn(0L, state.durationMs)
-            setChronometer(R.id.music_widget_time, now - position, null, state.playing)
+            val position = (state.positionMs + if (state.playing) now - state.at else 0L).coerceIn(0L, state.durationMs.coerceAtLeast(0L))
+            val fraction = if (timed) position.toFloat() / state.durationMs else -1f
             val density = context.resources.displayMetrics.density
-            val width = context.resources.getDimensionPixelSize(if (tier == WidgetTier.Square) R.dimen.music_widget_square_progress else R.dimen.music_widget_strip_progress)
-            val height = context.resources.getDimensionPixelSize(R.dimen.music_widget_progress_height)
+            fun px(dp: Int) = (dp * density).roundToInt()
+            fun ink(dark: Boolean) = SelectedSkin.widgetInk(context, look, dark)
+
+            setViewVisibility(R.id.music_widget_time, if (timed) View.VISIBLE else View.GONE)
+            if (timed) setChronometer(R.id.music_widget_time, now - position, null, state.playing)
+
+            fun ring(dark: Boolean) = if (tier.ringDp == 0) null else SelectedSkin.widgetRing(px(tier.ringDp), density, fraction, ink(dark))
+            val (ringLight, ringDark) = ring(dark = false) to ring(dark = true)
+            setViewVisibility(R.id.music_widget_ring, if (ringLight != null) View.VISIBLE else View.GONE)
+            if (ringLight != null && ringDark != null) setPictures(R.id.music_widget_ring, ringLight, ringDark)
+
+            // A ring already says it, and large text takes the room.
+            val drawn = timed && tier.progressDp > 0 && !(tier == WidgetTier.Strip && (ringLight != null || context.resources.configuration.fontScale > PROGRESS_UP_TO))
+            setViewVisibility(R.id.music_widget_progress, if (drawn) View.VISIBLE else View.GONE)
+            if (!drawn) return
             val heard = state.mediaId?.let { levels?.invoke(it) }
-            fun picture(palette: WidgetPalette?) = Icon.createWithBitmap(SelectedSkin.widgetProgress(width, height, density,
-                position.toFloat() / state.durationMs, palette?.ink ?: ownInk(context)) { heard?.at(it, state.durationMs) ?: UNHEARD })
-            setIcon(R.id.music_widget_progress, "setImageIcon", picture(look?.light), picture(look?.dark))
+            val height = SelectedSkin.widgetProgressHeight
+            fun picture(dark: Boolean) = SelectedSkin.widgetProgress(px(tier.progressDp), px(height), density, fraction, ink(dark),
+                { heard?.at(it, state.durationMs) ?: UNHEARD })
+            setPictures(R.id.music_widget_progress, picture(dark = false), picture(dark = true))
         }
 
-        private fun ownInk(context: Context) = WidgetInk(
-            played = ComposeColor(context.getColor(R.color.music_widget_play_bg)),
-            rest = ComposeColor(context.getColor(R.color.music_widget_rest)),
-            now = ComposeColor(context.getColor(R.color.music_widget_now)),
-        )
-
-        private fun RemoteViews.bindColors(look: WidgetLook?) {
-            val light = look?.light
-            val dark = look?.dark
-            // Without colors from a cover, back to the skin's own: a launcher may reuse the views it drew last.
-            fun tint(id: Int, method: String, own: Int, role: WidgetPalette.() -> ComposeColor) {
-                if (light != null && dark != null) setColorStateList(id, method, light.role().list(), dark.role().list())
-                else setColorStateList(id, method, own)
-            }
-            fun text(id: Int, own: Int, role: WidgetPalette.() -> ComposeColor) {
-                if (light != null && dark != null) setColorInt(id, "setTextColor", light.role().toArgb(), dark.role().toArgb())
-                else setColor(id, "setTextColor", own)
-            }
-            if (light != null && dark != null) setColorStateList(android.R.id.background, "setBackgroundTintList", light.container.list(), dark.container.list())
-            else setColorStateList(android.R.id.background, "setBackgroundTintList", null)
-            text(R.id.music_widget_title, R.color.music_widget_title) { title }
-            text(R.id.music_widget_time, R.color.music_widget_title) { title }
-            text(R.id.music_widget_subtitle, R.color.music_widget_subtitle) { this.text }
-            text(R.id.music_widget_hint, R.color.music_widget_subtitle) { this.text }
-            text(R.id.music_widget_album, R.color.music_widget_secondary_text) { this.text }
-            tint(R.id.music_widget_play_pause, "setBackgroundTintList", R.color.music_widget_play_bg) { accent }
-            tint(R.id.music_widget_play_pause, "setImageTintList", R.color.music_widget_play_fg) { onAccent }
-            for (id in intArrayOf(R.id.music_widget_previous, R.id.music_widget_next)) {
-                tint(id, "setBackgroundTintList", R.color.music_widget_skip_bg) { quiet }
-                tint(id, "setImageTintList", R.color.music_widget_icon) { onQuiet }
-            }
+        private fun RemoteViews.bindColors(state: WidgetState, look: WidgetLook?) = WidgetPaint(this, SelectedSkin, look).run {
+            card(android.R.id.background)
+            text(R.id.music_widget_title, WidgetRole.Title)
+            text(R.id.music_widget_time, WidgetRole.Title)
+            text(R.id.music_widget_subtitle, WidgetRole.Text)
+            button(R.id.music_widget_play_pause, WidgetRole.Accent, WidgetRole.OnAccent)
+            for (id in intArrayOf(R.id.music_widget_previous, R.id.music_widget_next, R.id.music_widget_like)) button(id, WidgetRole.Quiet, WidgetRole.OnQuiet)
+            // The two colors change places while a mode is on.
+            for ((id, on) in listOf(R.id.music_widget_shuffle to state.shuffle, R.id.music_widget_repeat to (state.repeatMode != Player.REPEAT_MODE_OFF)))
+                button(id, if (on) WidgetRole.OnQuiet else WidgetRole.Quiet, if (on) WidgetRole.Quiet else WidgetRole.OnQuiet)
         }
 
-        private fun ComposeColor.list() = ColorStateList.valueOf(toArgb())
-
-        private fun RemoteViews.bindButtons(context: Context, state: WidgetState, hasSong: Boolean, look: WidgetLook?) {
-            val open = openAppIntent(context, openNowPlaying = state.title != null)
+        private fun RemoteViews.bindButtons(context: Context, tier: WidgetTier, state: WidgetState, hasSong: Boolean, canShuffle: Boolean) {
+            val open = openAppIntent(context, openNowPlaying = hasSong)
             // Anywhere but the buttons opens the song that's playing, or the library.
             setOnClickPendingIntent(android.R.id.background, open)
-            setInt(R.id.music_widget_play_pause, "setBackgroundResource",
-                if (state.playing) R.drawable.music_widget_play_playing_bg else R.drawable.music_widget_play_bg)
+            SelectedSkin.widgetPlayShape(state.playing)?.let { shape ->
+                setInt(R.id.music_widget_play_pause, "setBackgroundResource", shape)
+                // It takes the room of Next while there's nothing to go on to.
+                if (tier.layout == R.layout.music_widget_strip) setViewLayoutWidth(R.id.music_widget_play_pause, if (hasSong) 64f else 72f, TypedValue.COMPLEX_UNIT_DIP)
+            }
             setImageViewResource(R.id.music_widget_play_pause,
                 if (state.playing) R.drawable.music_widget_ic_pause_fill else R.drawable.music_widget_ic_play_arrow_fill)
-            setContentDescription(R.id.music_widget_play_pause,
-                context.getString(if (state.playing) R.string.ui_music_pause else R.string.ui_music_play))
-            setOnClickPendingIntent(R.id.music_widget_play_pause, if (hasSong) broadcastIntent(context, ACTION_PLAY_PAUSE, 1) else open)
-            setBoolean(R.id.music_widget_next, "setEnabled", state.canNext)
-            setOnClickPendingIntent(R.id.music_widget_next, broadcastIntent(context, ACTION_NEXT, 2))
-            setBoolean(R.id.music_widget_previous, "setEnabled", state.canPrevious)
-            setOnClickPendingIntent(R.id.music_widget_previous, broadcastIntent(context, ACTION_PREVIOUS, 3))
+            setContentDescription(R.id.music_widget_play_pause, context.getString(when {
+                state.playing -> R.string.ui_music_pause
+                hasSong -> R.string.ui_music_play
+                canShuffle -> R.string.shuffle_all
+                else -> R.string.music_widget_open
+            }))
+            setOnClickPendingIntent(R.id.music_widget_play_pause, when {
+                hasSong -> broadcastIntent(context, ACTION_PLAY_PAUSE, 1)
+                canShuffle -> broadcastIntent(context, ACTION_SHUFFLE_ALL, 7)
+                else -> open
+            })
+            button(R.id.music_widget_next, state.canNext, broadcastIntent(context, ACTION_NEXT, 2))
+            if (tier.layout == R.layout.music_widget_strip || tier == WidgetTier.Square) setViewVisibility(R.id.music_widget_next, if (hasSong) View.VISIBLE else View.GONE)
+            button(R.id.music_widget_previous, state.canPrevious, broadcastIntent(context, ACTION_PREVIOUS, 3))
 
-            setViewVisibility(R.id.music_widget_like, if (state.canLike) View.VISIBLE else View.GONE)
-            toggle(R.id.music_widget_like, if (state.liked) R.drawable.music_widget_ic_favorite_filled else R.drawable.music_widget_ic_favorite,
-                context.getString(if (state.liked) R.string.ui_music_unlike else R.string.ui_music_like),
-                state.liked, look, broadcastIntent(context, ACTION_TOGGLE_LIKE, 4), R.color.music_widget_liked)
-
-            setBoolean(R.id.music_widget_shuffle, "setEnabled", hasSong)
-            mode(R.id.music_widget_shuffle, R.drawable.music_widget_ic_shuffle,
-                context.getString(if (state.shuffle) R.string.ui_music_shuffle_on else R.string.ui_music_shuffle_off),
-                state.shuffle, look, broadcastIntent(context, ACTION_TOGGLE_SHUFFLE, 5))
-            setBoolean(R.id.music_widget_repeat, "setEnabled", hasSong)
-            mode(R.id.music_widget_repeat,
+            // Only the largest has a row of buttons that would look broken without it.
+            setViewVisibility(R.id.music_widget_like, if (state.canLike || tier == WidgetTier.Tall) View.VISIBLE else View.GONE)
+            button(R.id.music_widget_like, state.canLike, broadcastIntent(context, ACTION_TOGGLE_LIKE, 4),
+                if (state.liked) R.drawable.music_widget_ic_favorite_filled else R.drawable.music_widget_ic_favorite,
+                context.getString(if (state.liked) R.string.ui_music_unlike else R.string.ui_music_like))
+            button(R.id.music_widget_shuffle, hasSong, broadcastIntent(context, ACTION_TOGGLE_SHUFFLE, 5), R.drawable.music_widget_ic_shuffle,
+                context.getString(if (state.shuffle) R.string.ui_music_shuffle_on else R.string.ui_music_shuffle_off))
+            button(R.id.music_widget_repeat, hasSong, broadcastIntent(context, ACTION_CYCLE_REPEAT, 6),
                 if (state.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.music_widget_ic_repeat_one else R.drawable.music_widget_ic_repeat,
                 context.getString(when (state.repeatMode) {
                     Player.REPEAT_MODE_ALL -> R.string.ui_music_repeat_all
                     Player.REPEAT_MODE_ONE -> R.string.ui_music_repeat_one
                     else -> R.string.ui_music_repeat_off
-                }), state.repeatMode != Player.REPEAT_MODE_OFF, look, broadcastIntent(context, ACTION_CYCLE_REPEAT, 6))
+                }))
         }
 
-        private fun RemoteViews.mode(id: Int, icon: Int, label: String, on: Boolean, look: WidgetLook?, action: PendingIntent) {
-            setInt(id, "setBackgroundResource", if (on) R.drawable.music_widget_mode_on_bg else R.drawable.music_widget_mode_off_bg)
-            val (light, dark) = look?.light to look?.dark
-            when {
-                // While off there's only a touch ripple, whose shape has to stay solid to show.
-                !on -> setColorStateList(id, "setBackgroundTintList", ColorStateList.valueOf(Color.WHITE))
-                light != null && dark != null -> setColorStateList(id, "setBackgroundTintList", light.quiet.list(), dark.quiet.list())
-                else -> setColorStateList(id, "setBackgroundTintList", R.color.music_widget_mode_on_bg)
-            }
-            toggle(id, icon, label, on, look, action, R.color.music_widget_icon)
-        }
-
-        private fun RemoteViews.toggle(id: Int, icon: Int, label: String, on: Boolean, look: WidgetLook?, action: PendingIntent, ownOn: Int) {
-            setImageViewResource(id, icon)
-            setContentDescription(id, label)
+        private fun RemoteViews.button(id: Int, enabled: Boolean, action: PendingIntent, icon: Int? = null, label: String? = null) {
+            setBoolean(id, "setEnabled", enabled)
             setOnClickPendingIntent(id, action)
-            val (light, dark) = look?.light to look?.dark
-            if (light != null && dark != null) setColorStateList(id, "setImageTintList", (if (on) light.accent else light.text).list(), (if (on) dark.accent else dark.text).list())
-            else setColorStateList(id, "setImageTintList", if (on) ownOn else R.color.music_widget_secondary_text)
+            if (icon != null) setImageViewResource(id, icon)
+            if (label != null) setContentDescription(id, label)
         }
 
         private fun openAppIntent(context: Context, openNowPlaying: Boolean): PendingIntent {
@@ -440,8 +459,9 @@ class MusicWidget : AppWidgetProvider() {
             )
         }
 
-        private fun broadcastIntent(context: Context, action: String, requestCode: Int): PendingIntent {
+        internal fun broadcastIntent(context: Context, action: String, requestCode: Int, albumId: Long? = null): PendingIntent {
             val intent = Intent(context, MusicWidgetActionReceiver::class.java).setAction(action)
+            if (albumId != null) intent.putExtra(EXTRA_ALBUM, albumId)
             return PendingIntent.getBroadcast(
                 context,
                 requestCode,
@@ -453,7 +473,7 @@ class MusicWidget : AppWidgetProvider() {
 }
 
 /**
- * Private receiver for [MusicWidget] button PendingIntents. Non-exported in AndroidManifest.xml
+ * Private receiver for the buttons of [MusicWidget] and [JumpBackWidget]. Non-exported in AndroidManifest.xml
  * so external apps cannot broadcast privileged playback or like actions.
  */
 class MusicWidgetActionReceiver : BroadcastReceiver() {
@@ -461,11 +481,12 @@ class MusicWidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
         val command = MusicWidget.commandForAction(action) ?: return
+        val args = MusicWidget.argsFor(intent) ?: return
         val pending = goAsync()
         val appContext = context.applicationContext
         MusicWidget.widgetScope.launch {
             try {
-                dispatchToSession(appContext, command)
+                dispatchToSession(appContext, command, args)
             } catch (e: Exception) {
                 Log.w("MusicWidget", "Widget action $action failed", e)
             } finally {
@@ -474,7 +495,7 @@ class MusicWidgetActionReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun dispatchToSession(context: Context, command: String) = withContext(Dispatchers.Main) {
+    private suspend fun dispatchToSession(context: Context, command: String, args: Bundle) = withContext(Dispatchers.Main) {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         if (!ExternalAudioAccess.hasLibraryPermission(context)) {
             MusicWidget.clear(context)
@@ -484,12 +505,12 @@ class MusicWidgetActionReceiver : BroadcastReceiver() {
         try {
             withTimeout(8_000L) {
                 val controller = future.await()
-                if (controller.mediaItemCount == 0) {
+                if (controller.mediaItemCount == 0 && command != Commands.PLAY_CONTEXT) {
                     controller.sendCustomCommand(SessionCommand(Commands.RESTORE, Bundle.EMPTY), Bundle.EMPTY).await()
                 }
-                controller.sendCustomCommand(SessionCommand(command, Bundle.EMPTY), Bundle.EMPTY).await()
+                controller.sendCustomCommand(SessionCommand(command, Bundle.EMPTY), args).await()
                 // Keep the binding briefly while Media3 posts/promotes the media notification.
-                if (command == Commands.TOGGLE_PLAY_PAUSE) delay(400)
+                if (command == Commands.TOGGLE_PLAY_PAUSE || command == Commands.PLAY_CONTEXT) delay(400)
                 if (controller.mediaItemCount == 0) MusicWidget.clear(context)
             }
         } finally {
