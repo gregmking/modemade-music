@@ -82,4 +82,18 @@ class UserDataPlaylistTest {
         assertTrue(repo.insertIntoPlaylist(id, 0, 1L, latest))
         assertEquals(listOf(1L, 99L, 3L, 2L, 2L), repo.slotIds(id).first())
     }
+
+    @Test
+    fun addLikes_keepsTheGivenOrder_belowLikesAlreadyHere() = runBlocking {
+        db.songs().upsertAll((1L..5L).map(::song))
+        repo.setLiked(3, true)
+
+        repo.addLikes(listOf(5L, 3L, 1L, 5L, 2L))
+        assertEquals(listOf(3L, 5L, 1L, 2L), repo.songs(SmartList.Liked).first().map { it.id })
+
+        repo.addLikes(listOf(2L, 1L, 5L, 3L))
+        assertEquals(listOf(3L, 5L, 1L, 2L), repo.songs(SmartList.Liked).first().map { it.id })
+        repo.setLiked(4, true)
+        assertEquals(4L, repo.songs(SmartList.Liked).first().first().id)
+    }
 }

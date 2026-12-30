@@ -19,13 +19,15 @@ import javax.inject.Singleton
 
 /**
  * What an import made: the playlist, and how many of the file's songs were found. [playlistId]
- * is null when none were, and no playlist was made.
+ * is Liked songs' own id when the songs were liked instead, and null when none were found and
+ * nothing was made.
  */
 data class ImportResult(val playlistId: Long?, val name: String, val matched: Int, val total: Int)
 
 /**
  * Turns an .m3u / .m3u8 file the user picked into a playlist of the songs found in the library,
- * and saves a playlist as an .m3u8 file.
+ * and saves a playlist as an .m3u8 file. A file named after Liked songs, as exporting that list
+ * makes, adds to the likes rather than making a second list of the same name.
  */
 @Singleton
 class PlaylistImporter @Inject constructor(
@@ -43,8 +45,15 @@ class PlaylistImporter @Inject constructor(
         val entries = try { M3u.entries(text) } catch (_: IOException) { return@withContext null }
         if (entries.isEmpty()) return@withContext null
         val ids = M3u.match(entries, db.songs().getAll()).filterNotNull()
-        val name = importName(displayName(uri), context.getString(R.string.imported_playlist))
-        val id = if (ids.isEmpty()) null else userData.createPlaylist(name, ids)
+        val fileName = importName(displayName(uri), context.getString(R.string.imported_playlist))
+        val likedName = context.getString(R.string.liked_songs)
+        val liked = isLikedSongs(fileName, likedName)
+        val name = if (liked) likedName else fileName
+        val id = when {
+            ids.isEmpty() -> null
+            liked -> { userData.addLikes(ids); SmartList.Liked.id }
+            else -> userData.createPlaylist(name, ids)
+        }
         ImportResult(id, name, ids.size, entries.size)
     }
 
@@ -66,6 +75,12 @@ class PlaylistImporter @Inject constructor(
         internal fun importName(displayName: String?, fallback: String): String =
             displayName?.takeIf { it.length <= 512 }?.substringBeforeLast('.')?.trim()
                 ?.takeIf { it.isNotBlank() && it.length <= 200 } ?: fallback
+
+        /** Whether a file's [name] is [likedName], allowing the " (1)" Android adds to a second copy. */
+        internal fun isLikedSongs(name: String, likedName: String): Boolean =
+            name.replace(COPY_NUMBER, "").trim().equals(likedName, ignoreCase = true)
+
+        private val COPY_NUMBER = Regex("""\s*\(\d{1,4}\)$""")
 
         /** Far more than any real playlist: 5 MiB is around 50,000 entries. */
         const val MAX_BYTES = 5 * 1024 * 1024
