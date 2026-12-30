@@ -43,12 +43,12 @@ internal fun MusicLyricsContent(
         return
     }
     val current = result.takeIf { it.request == request }?.state ?: LyricsState.Loading
-    var requestedOnline by remember(request) { mutableStateOf(false) }
     var confirmEnable by remember(request) { mutableStateOf(false) }
-    val authorize = { if(onlineSettingEnabled) {requestedOnline=true;allowOnline()} else confirmEnable=true }
+    // Offered only while online lyrics are off; once on, opening this view looks them up.
+    val authorize = { confirmEnable=true }
     if(confirmEnable) AppDialog(stringResource(R.string.ui_parity_lyrics_enable_title),stringResource(R.string.ui_parity_lyrics_enable_detail),
         stringResource(R.string.ui_parity_lyrics_enable_confirm),stringResource(R.string.ui_parity_cancel),
-        onConfirm={confirmEnable=false;requestedOnline=true;allowOnline()},onDismiss={confirmEnable=false})
+        onConfirm={confirmEnable=false;allowOnline()},onDismiss={confirmEnable=false})
     when (current) {
         is LyricsState.Found -> Column(modifier.fillMaxSize()) {
             val sourceLabel = when (current.source) {
@@ -56,7 +56,7 @@ internal fun MusicLyricsContent(
                 LyricsSource.Cached -> R.string.ui_parity_lyrics_source_cached
                 LyricsSource.Online -> R.string.ui_parity_lyrics_source_online
             }
-            if (canOfferSyncedLookup(request, current, requestedOnline)) {
+            if (canOfferSyncedLookup(request, current, onlineSettingEnabled)) {
                 AppText(stringResource(R.string.ui_parity_lyrics_lookup_disclosure), Modifier.padding(horizontal = 16.dp),
                     role = TextRole.Supporting, tone = TextTone.Secondary)
                 AppButton(stringResource(R.string.ui_parity_lyrics_lookup_synced), authorize,
@@ -101,8 +101,8 @@ internal fun MusicLyricsContent(
     }
 }
 
-internal fun canOfferSyncedLookup(request: LyricsRequest, state: LyricsState, requestedOnline: Boolean): Boolean =
-    !requestedOnline && state is LyricsState.Found && state.lyrics is Lyrics.Plain &&
+internal fun canOfferSyncedLookup(request: LyricsRequest, state: LyricsState, onlineSettingEnabled: Boolean): Boolean =
+    !onlineSettingEnabled && state is LyricsState.Found && state.lyrics is Lyrics.Plain &&
         state.source == LyricsSource.Embedded && LyricsRepository.canLookUpOnline(request)
 
 @Composable

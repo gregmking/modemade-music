@@ -25,7 +25,7 @@ Every release comes in two versions with the same features. One follows Google's
 - Browse by album, artist, song, genre or folder
 - Make playlists, like songs and change the queue
 - Gapless playback, crossfade, an equalizer and a sleep timer
-- Lyrics from your files, or synced lyrics from LRCLIB when you look them up
+- Lyrics from your files, or synced lyrics from LRCLIB if you turn them on
 - Listening history, statistics and a yearly recap
 - Playlist import and export as M3U, and library backups
 
@@ -41,7 +41,7 @@ You can switch looks at any time by installing the other file over the one you h
 
 ## Privacy
 
-There are no accounts, ads or analytics. Your music is played from your phone. If you look up lyrics online, the song's details are sent to LRCLIB. See the [privacy notes](PRIVACY.md).
+There are no accounts, ads or analytics. Your music is played from your phone. If you turn on online lyrics, a song's details are sent to LRCLIB when you open its lyrics. See the [privacy notes](PRIVACY.md).
 
 ## Build it yourself
 

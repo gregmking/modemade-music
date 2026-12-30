@@ -9,15 +9,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 /** What the lyrics view shows. */
@@ -36,9 +35,12 @@ data class LyricsPresentation(val request: LyricsRequest? = null, val state: Lyr
 
 /**
  * The current song's lyrics, looked up only while the lyrics view is open ([show], then [hide]
- * when it closes, which also stops any waiting retry). With no connection it waits and tries
- * again the moment one comes back; when LRCLIB fails it tries again after a short wait, waiting
- * longer each time. Reopening a song already looked up reads the answer from the phone.
+ * when it closes, which also stops any waiting retry). LRCLIB is asked only while online lyrics
+ * are on in Settings; then opening the view is enough, and so is a new song starting while it's
+ * open. Plain lyrics in the file show while LRCLIB is asked for synced ones. With no connection
+ * it waits and tries again the moment one comes back; when LRCLIB fails it tries again after a
+ * short wait, waiting longer each time; the file's own lyrics stay up meanwhile. Reopening a
+ * song already looked up reads the answer from the phone.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -46,32 +48,32 @@ class LyricsViewModel @Inject constructor(
     private val repository: LyricsRepository,
     settings: SettingsRepository,
 ) : ViewModel() {
-    // Keep the request and its consent atomic, so switching songs cannot authorize a stale one.
-    private data class Request(val song: LyricsRequest, val onlineAllowed: Boolean)
-    private val request = MutableStateFlow<Request?>(null)
+    private val request = MutableStateFlow<LyricsRequest?>(null)
     private val retries = MutableStateFlow(0)
 
-    val presentation: StateFlow<LyricsPresentation> = combine(request, settings.lyricsOnline, retries) { request, online, _ ->
-        request to (online && request?.onlineAllowed == true)
-    }
-        .flatMapLatest { (current, lookUpOnline) ->
+    val presentation: StateFlow<LyricsPresentation> = combine(request, settings.lyricsOnline, retries) { request, online, _ -> request to online }
+        .flatMapLatest { (song, lookUpOnline) ->
             // Closing clears the request; no cached result can be mistaken for an open song.
-            if (current == null) flowOf(LyricsPresentation()) else flow<LyricsPresentation> {
-                val song = current.song
+            if (song == null) flowOf(LyricsPresentation()) else channelFlow {
                 var wait = FIRST_RETRY_MS
+                var embeddedShown = false
                 while (true) {
-                    emit(LyricsPresentation(song, LyricsState.Loading))
-                    when (val result = repository.load(song, lookUpOnline)) {
-                        is LyricsResult.Found -> { emit(LyricsPresentation(song, LyricsState.Found(result.lyrics, result.source))); return@flow }
-                        LyricsResult.NotFound -> { emit(LyricsPresentation(song, LyricsState.NotFound)); return@flow }
-                        LyricsResult.Untagged -> { emit(LyricsPresentation(song, LyricsState.Untagged)); return@flow }
-                        LyricsResult.LookupOff -> { emit(LyricsPresentation(song, LyricsState.LookupOff)); return@flow }
+                    if (!embeddedShown) send(LyricsPresentation(song, LyricsState.Loading))
+                    val result = repository.load(song, lookUpOnline) {
+                        embeddedShown = true
+                        send(LyricsPresentation(song, LyricsState.Found(it.lyrics, it.source)))
+                    }
+                    when (result) {
+                        is LyricsResult.Found -> { send(LyricsPresentation(song, LyricsState.Found(result.lyrics, result.source))); return@channelFlow }
+                        LyricsResult.NotFound -> { send(LyricsPresentation(song, LyricsState.NotFound)); return@channelFlow }
+                        LyricsResult.Untagged -> { send(LyricsPresentation(song, LyricsState.Untagged)); return@channelFlow }
+                        LyricsResult.LookupOff -> { send(LyricsPresentation(song, LyricsState.LookupOff)); return@channelFlow }
                         LyricsResult.Offline -> {
-                            emit(LyricsPresentation(song, LyricsState.Offline))
+                            if (!embeddedShown) send(LyricsPresentation(song, LyricsState.Offline))
                             repository.online.filter { it }.first()
                         }
                         LyricsResult.Failed -> {
-                            emit(LyricsPresentation(song, LyricsState.Failed))
+                            if (!embeddedShown) send(LyricsPresentation(song, LyricsState.Failed))
                             delay(wait)
                             wait = (wait * 2).coerceAtMost(MAX_RETRY_MS)
                         }
@@ -85,14 +87,7 @@ class LyricsViewModel @Inject constructor(
     val state: StateFlow<LyricsState> = presentation.map { it.state }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), LyricsState.Loading)
 
-    fun show(song: LyricsRequest, allowOnline: Boolean = false) {
-        request.value = Request(song, allowOnline)
-    }
-
-    /** Call only in response to the user's explicit lyrics-lookup choice. */
-    fun setOnlineAllowed(allowed: Boolean) {
-        request.update { it?.copy(onlineAllowed = allowed) }
-    }
+    fun show(song: LyricsRequest) { request.value = song }
 
     fun hide() { request.value = null }
 

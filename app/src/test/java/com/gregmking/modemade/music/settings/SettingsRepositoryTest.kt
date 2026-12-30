@@ -90,11 +90,11 @@ class SettingsRepositoryTest {
         val device = PreferenceDataStoreFactory.create(scope = scope) { file("lyrics-device") }
         val repo = SettingsRepository(settings, device)
         assertEquals(false, repo.lyricsOnline.first())
-        repo.restoreChoices(mapOf("lyrics_online" to true))
+        repo.restoreChoices(mapOf("lyrics_online" to true, "lyrics_online_on_open" to true))
         assertEquals(false, repo.lyricsOnline.first())
         repo.setLyricsOnline(true)
         assertEquals(true, repo.lyricsOnline.first())
-        assertEquals(false, "lyrics_online" in repo.choices())
+        assertEquals(false, repo.choices().keys.any { it.startsWith("lyrics_online") })
         repo.restoreChoices(mapOf("lyrics_online" to false))
         assertEquals(true, repo.lyricsOnline.first()) // consent belongs to this install
         repo.setLyricsOnline(false)
@@ -114,8 +114,21 @@ class SettingsRepositoryTest {
         assertNull(settings.data.first()[consentKey])
         assertEquals(ThemeMode.Dark, repo.themeMode.first())
         repo.setLyricsOnline(true)
-        assertEquals(true, device.data.first()[consentKey])
+        assertEquals(true, repo.lyricsOnline.first())
         assertNull(settings.data.first()[consentKey])
+        assertNull(settings.data.first()[booleanPreferencesKey("lyrics_online_on_open")])
+    }
+
+    @Test fun consentToLookUpSongsOneByOneDoesNotCoverAutomaticLookups() = runTest {
+        val settings = PreferenceDataStoreFactory.create(scope = scope) { file("v010-settings") }
+        val device = PreferenceDataStoreFactory.create(scope = scope) { file("v010-device") }
+        val oldConsent = booleanPreferencesKey("lyrics_online")
+        device.edit { it[oldConsent] = true }
+        val repo = SettingsRepository(settings, device)
+        assertEquals(false, repo.lyricsOnline.first())
+        repo.setLyricsOnline(true)
+        assertEquals(true, repo.lyricsOnline.first())
+        assertNull(device.data.first()[oldConsent])
     }
 
     @Test fun backupWithTheRemovedWallpaperChoiceStillRestoresTheRest() = runTest {

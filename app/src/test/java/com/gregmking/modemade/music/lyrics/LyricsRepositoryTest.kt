@@ -1,6 +1,7 @@
 package com.gregmking.modemade.music.lyrics
 
 import android.content.Context
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.gregmking.modemade.music.library.model.TagNormalizer
 import kotlinx.coroutines.CompletableDeferred
@@ -21,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -205,6 +207,48 @@ class LyricsRepositoryTest {
                 lookup.cancelAndJoin()
                 closed.await()
             }
+        }
+    }
+
+    /** Real lookup rules, with the file's lyrics, the connection and LRCLIB's answers stood in for. */
+    private class StubbedRepository(context: Context) : LyricsRepository(context) {
+        var connected = true
+        var answer: (String) -> String? = { null }
+        val asked = mutableListOf<String>()
+        override fun isOnline() = connected
+        override fun embedded(uri: Uri): Lyrics = Lyrics.Plain(listOf("synthetic line"))
+        override suspend fun get(path: String): String? { asked += path; return answer(path) }
+    }
+
+    private fun stubbed(test: suspend (StubbedRepository) -> Unit) = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val cacheDir = File(context.filesDir, "lyrics")
+        cacheDir.deleteRecursively()
+        try { test(StubbedRepository(context)) } finally { cacheDir.deleteRecursively() }
+    }
+
+    @Test fun plainFileLyricsAreGivenButAMissedLookupIsStillReported() = stubbed { repo ->
+        val tagged = song.copy(uri = Uri.parse("content://test/1"))
+        val given = mutableListOf<LyricsResult.Found>()
+        repo.connected = false
+        assertEquals(LyricsResult.Offline, repo.load(tagged, lookUpOnline = true) { given += it })
+        repo.connected = true
+        repo.answer = { throw IOException("synthetic outage") }
+        assertEquals(LyricsResult.Failed, repo.load(tagged, lookUpOnline = true) { given += it })
+        assertEquals(listOf(LyricsSource.Embedded, LyricsSource.Embedded), given.map { it.source })
+
+        repo.answer = { """{"syncedLyrics":"[00:01.00]synthetic cue"}""" }
+        val found = repo.load(tagged, lookUpOnline = true) as LyricsResult.Found
+        assertTrue(found.lyrics is Lyrics.Synced)
+    }
+
+    @Test fun lengthsLrclibRefusesGoStraightToSearch() = stubbed { repo ->
+        repo.answer = { "[]" }
+        for (length in listOf(0L, 4_500_000L)) {
+            repo.asked.clear()
+            assertEquals(LyricsResult.NotFound, repo.load(song.copy(durationMs = length), lookUpOnline = true))
+            assertEquals(1, repo.asked.size)
+            assertTrue(repo.asked.single().startsWith("/api/search?"))
         }
     }
 }
