@@ -251,6 +251,9 @@ interface UserDataDao {
     @Query("SELECT * FROM song_key WHERE songId IN (:ids)")
     suspend fun keysForIds(ids: List<Long>): List<SongKeyEntity>
 
+    @Query("SELECT MIN(likedAt) FROM liked")
+    suspend fun oldestLike(): Long?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun likeIfNew(likes: List<LikedEntity>): List<Long>
 
     /** Keys for songs a backup named that aren't here yet; never replaces a key the library wrote. */
