@@ -22,7 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import com.gregmking.modemade.design.api.AppSearchState
 import com.gregmking.modemade.design.api.AppSurface
+import com.gregmking.modemade.design.api.rememberAppSearchState
 import com.gregmking.modemade.design.api.SurfaceTone
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
@@ -163,18 +167,44 @@ class MusicParityRenderTest {
         val track=MusicTrackUi(1L,"Ólafur track","Artist","Album",2L,3L,60000L,"content://test/1",null,null,null,null)
         val calls=mutableListOf<Pair<String,List<Any?>>>()
         val basic=recording<MusicActions>(calls)
-        var closed=false
+        lateinit var search:AppSearchState
         var keyboardHidden=false
         rule.setContent {
             MusicTestTheme {
+                search=rememberAppSearchState()
+                LaunchedEffect(Unit){search.open()}
                 MusicSearchResults(MusicSearchUiState(query="olaf",tracks=listOf(track)),MusicLibraryUiState(tracks=listOf(track)),
-                    PlaybackState(connected=true),basic,MusicNavigation(),"olaf",{closed=true},{keyboardHidden=true})
+                    PlaybackState(connected=true),basic,MusicNavigation(search),"olaf",{keyboardHidden=true})
             }
         }
         assertEquals(1,rule.onAllNodesWithText("Ólafur track").fetchSemanticsNodes().size)
         rule.onNodeWithText("Ólafur track").performClick()
-        rule.runOnIdle { assertTrue(keyboardHidden);assertFalse(closed);assertTrue(calls.any{it.first=="playTrack"&&it.second==listOf(1L,2L)}) }
+        rule.runOnIdle { assertTrue(keyboardHidden);assertTrue(search.isOpen);assertTrue(calls.any{it.first=="playTrack"&&it.second==listOf(1L,2L)}) }
         rule.onNodeWithText("Ólafur track").assertIsDisplayed()
+    }
+
+    @Test fun aPageOpenedFromSearchReturnsToItsResults() {
+        val calls=mutableListOf<Pair<String,List<Any?>>>()
+        val artist=MusicArtistUi(20L,"Olaf",0,4,null)
+        val host=MusicParityHost(MusicParityState(),recording<MusicParityActions>(calls),LyricsPresentation(),{}, {}, {}, {},null,{}, {})
+        rule.setContent {
+            ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
+                CompositionLocalProvider(LocalMusicParity provides host) {
+                    var shortcut by remember { mutableStateOf<String?>(com.gregmking.modemade.music.AppShortcuts.ACTION_OPEN_SEARCH) }
+                    MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,artists=listOf(artist)),
+                        PlaybackState(connected=true),recording<MusicActions>(calls),{}, {},searchState=MusicSearchUiState(query="olaf",artists=listOf(artist)),
+                        shortcutRequest=shortcut,onShortcutHandled={shortcut=null})
+                }
+            }
+        }
+        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("olaf")
+        val result=hasText("Olaf") and hasAnyAncestor(isDialog())
+        rule.onNode(result).performClick()
+        rule.onNode(result).assertDoesNotExist()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNode(result).assertIsDisplayed()
+        rule.onNode(hasSetTextAction() and isFocused()).assertDoesNotExist()
+        rule.runOnIdle { assertTrue(calls.any { it.first=="setSearchQuery"&&it.second==listOf("olaf") }) }
     }
 
     @Test fun artistPreviewUsesThreeActualLikedTracksAndTheirContext() {

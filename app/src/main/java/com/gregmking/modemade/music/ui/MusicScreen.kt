@@ -13,8 +13,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -31,7 +29,6 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -67,17 +64,12 @@ internal data class MusicPage(val route: MusicRoute?, val id: Long, val path: St
 }
 
 @Stable
-internal class MusicNavigation {
+internal class MusicNavigation(val search: AppSearchState) {
     var tab by mutableStateOf(MusicTab.Albums)
     var route by mutableStateOf<MusicRoute?>(null)
     var id by mutableLongStateOf(0L)
     var path by mutableStateOf("")
     var playerOpen by mutableStateOf(false)
-    var searchOpenRequest by mutableLongStateOf(0L)
-    private var searchSequence = 0L
-    private var returnToSearch = false
-    fun requestSearch() { searchOpenRequest = ++searchSequence }
-    fun fromSearch() { returnToSearch = true; searchOpenRequest = 0L }
     var queueOpen by mutableStateOf(false)
     var lyricsOpen by mutableStateOf(false)
     var timerOpen by mutableStateOf(false)
@@ -90,11 +82,12 @@ internal class MusicNavigation {
     val behind get() = history.lastOrNull()?.let { MusicPage(it.route, it.id, it.path, history.size) } ?: MusicPage.Root
     /** Something over the page takes Back first. */
     val overlaid get() = groupMenu != null || trackMenu != null || playerMore || timerOpen || queueOpen || lyricsOpen || playerOpen
-    fun selectTab(tab: MusicTab) { this.tab = tab; route = null; path = ""; history.clear(); returnToSearch = false; searchOpenRequest = 0L }
+    fun selectTab(tab: MusicTab) { this.tab = tab; route = null; path = ""; history.clear(); search.close() }
     fun open(route: MusicRoute, id: Long = 0L, path: String = "") {
         if (this.route == route && this.id == id && this.path == path) return
         this.route?.let { history.add(MusicDestination(it,this.id,this.path)) }
-        searchOpenRequest = 0L
+        // Opened from the search, Back returns to it.
+        search.stepAside()
         this.route = route; this.id = id; this.path = path
     }
     /** Picking from the list beside a page swaps that page, so Back doesn't step through each one looked at. */
@@ -104,7 +97,7 @@ internal class MusicNavigation {
     fun closeDetail() {
         val previous = history.removeLastOrNull()
         route = previous?.route; id = previous?.id ?: 0L; path = previous?.path.orEmpty()
-        if (previous == null && returnToSearch) { returnToSearch = false; requestSearch() }
+        if (previous == null) search.resume()
     }
     fun closePlayer() {
         playerOpen = false; queueOpen = false; lyricsOpen = false; timerOpen = false; playerMore = false
@@ -124,23 +117,21 @@ internal class MusicNavigation {
     }
     val canBack get() = overlaid || route != null || tab != MusicTab.Albums
     companion object {
-        val Saver = listSaver<MusicNavigation, Any>(
-            save = { listOf(it.tab.name,it.route?.name.orEmpty(),it.id,it.playerOpen,it.path,it.lyricsOpen,it.returnToSearch,it.searchSequence,it.queueOpen,it.timerOpen) +
+        fun saver(search: AppSearchState) = listSaver<MusicNavigation, Any>(
+            save = { listOf(it.tab.name,it.route?.name.orEmpty(),it.id,it.playerOpen,it.path,it.lyricsOpen,it.queueOpen,it.timerOpen) +
                 it.history.flatMap { entry -> listOf(entry.route.name,entry.id,entry.path) } },
             // State saved by an older version may not fit; starting at the top beats a crash.
             restore = { runCatching {
-                MusicNavigation().apply {
+                MusicNavigation(search).apply {
                     tab = MusicTab.valueOf(it[0] as String)
                     route = (it[1] as String).takeIf(String::isNotEmpty)?.let { name -> MusicRoute.valueOf(name) }
                     id = it[2] as Long
                     playerOpen = it[3] as Boolean
                     path = it[4] as String
                     lyricsOpen = it[5] as Boolean
-                    returnToSearch = it[6] as Boolean
-                    searchSequence = it[7] as Long
-                    queueOpen = it[8] as Boolean
-                    timerOpen = it[9] as Boolean
-                    it.drop(10).chunked(3).forEach { entry ->
+                    queueOpen = it[6] as Boolean
+                    timerOpen = it[7] as Boolean
+                    it.drop(8).chunked(3).forEach { entry ->
                         history.add(MusicDestination(MusicRoute.valueOf(entry[0] as String),entry[1] as Long,entry[2] as String))
                     }
                 }
@@ -196,7 +187,8 @@ private fun MusicScreenContent(
     shortcutRequest: String?, onShortcutHandled: (String) -> Unit,
     openPlayerIfPlaying: Boolean, notices: UiMessages,
 ) {
-    val navigation = rememberSaveable(saver = MusicNavigation.Saver) { MusicNavigation() }
+    val search = rememberAppSearchState()
+    val navigation = rememberSaveable(saver = MusicNavigation.saver(search)) { MusicNavigation(search) }
     val parity = LocalMusicParity.current
     val resources = LocalResources.current
     val presentedActions = remember(actions,navigation,resources) { object : MusicActions by actions {
@@ -213,8 +205,9 @@ private fun MusicScreenContent(
     } }
     val external = playback.current?.isExternal == true
     val permittedLibrary = library.permissionGranted && library.onboarded
-    LaunchedEffect(navigation.playerOpen,permittedLibrary) {
-        if(navigation.playerOpen || !permittedLibrary) navigation.searchOpenRequest=0L
+    LaunchedEffect(navigation.playerOpen,permittedLibrary,library.restored) {
+        // Search is a window of its own, over the player. Until the library is read, nobody knows it can't be searched.
+        if (search.isOpen && (navigation.playerOpen || (library.restored && !permittedLibrary))) search.close()
         if(!permittedLibrary && notices.current?.action != null) notices.dismiss()
     }
     // Liked again some other way, there's nothing left to undo.
@@ -222,12 +215,12 @@ private fun MusicScreenContent(
         val unliked = notices.current?.key as? Long
         if (unliked != null && unliked in library.likedIds) notices.dismiss()
     }
-    // Opening the app while music plays goes straight to the player, once per launch.
+    // Opening the app while music plays goes straight to the player, once per launch, unless you're already searching.
     var launchChecked by rememberSaveable { mutableStateOf(!openPlayerIfPlaying) }
     LaunchedEffect(permittedLibrary, playback.connected, launchChecked) {
         if (!launchChecked && permittedLibrary && playback.connected) {
             launchChecked = true
-            if (playback.playing && playback.current != null) navigation.playerOpen = true
+            if (playback.playing && playback.current != null && !search.isOpen) navigation.playerOpen = true
         }
     }
     LaunchedEffect(shortcutRequest,permittedLibrary,library.loading,playback.connected) {
@@ -239,7 +232,7 @@ private fun MusicScreenContent(
                     navigation.playerOpen = true
                 }
                 AppShortcuts.ACTION_OPEN_LIKED -> { navigation.closePlayer(); navigation.selectTab(MusicTab.Library); navigation.open(MusicRoute.Playlist, SmartList.Liked.id) }
-                AppShortcuts.ACTION_OPEN_SEARCH -> { navigation.closePlayer(); navigation.selectTab(MusicTab.Albums); navigation.requestSearch() }
+                AppShortcuts.ACTION_OPEN_SEARCH -> { navigation.closePlayer(); navigation.selectTab(MusicTab.Albums); search.open() }
                 else -> return@LaunchedEffect
             }
             onShortcutHandled(shortcutRequest)
@@ -453,7 +446,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
     val current = playback.current
     val parity = LocalMusicParity.current
     val browseState = rememberSaveableStateHolder()
-    val field = rememberTextFieldState()
+    val field = nav.search.field
     // The presenter debounces/cancels stale queries and uses Refrain's normalized
     // indexed search off the UI thread. Never scan the entire library on a keystroke.
     LaunchedEffect(field) {
@@ -503,7 +496,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
         edgeToEdge = true,
         search = if (route == null || roomy && route in splitRoutes) LabeledAction(stringResource(R.string.ui_music_search_hint), {
             if (nav.route != null) nav.selectTab(nav.tab)
-            nav.requestSearch()
+            nav.search.open()
         }) else null,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -530,11 +523,12 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
                     back = nav.behind.takeIf { route != null && !nav.overlaid && !beside }, onBack = nav::back) { shown ->
                     if (shown.route != null) browseState.SaveableStateProvider(shown.key) { MusicDetailPage(shown, library, playback, actions, nav) }
                     // Its list has moved into the pane.
-                    else if (!beside) MusicTabs(library, playback, actions, nav, browseState, field, searchState)
+                    else if (!beside) MusicTabs(library, playback, actions, nav, browseState)
                 }
             }
         }
     }
+    if (library.permissionGranted && library.onboarded) MusicSearchPage(searchState, library, playback, actions, nav)
     AppPlayerSheet(
         open = nav.playerOpen && current != null,
         onClose = nav::closePlayer,
@@ -559,27 +553,12 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
 /** The tabs under one search field. The field stays while they move. */
 @Composable
 private fun MusicTabs(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation,
-    kept: SaveableStateHolder, field: TextFieldState, searchState: MusicSearchUiState) {
-    val keyboard = LocalSoftwareKeyboardController.current
+    kept: SaveableStateHolder) {
     AppPageTop(Modifier.fillMaxSize(), header = {
         Column {
-            AppSearchBar(
-                field, stringResource(R.string.ui_music_search_hint), stringResource(R.string.ui_music_back),
-                stringResource(R.string.ui_music_clear), onSearch = { keyboard?.hide() },
-                openRequest = nav.searchOpenRequest,
-                resultCount = searchState.takeIf { it.query == field.text.toString().trim() && it.query.isNotEmpty() && !it.loading }?.count,
-                actions = {
-                    MusicIconButton(UiSymbol.Settings, stringResource(R.string.ui_parity_settings)) {
-                        nav.open(MusicRoute.Settings)
-                    }
-                },
-            ) { close ->
-                val resultKeyboard = LocalSoftwareKeyboardController.current
-                Box(Modifier.fillMaxSize()) {
-                    MusicSearchResults(searchState, library, playback, actions, nav, field.text.toString(), close, hideKeyboard = { resultKeyboard?.hide() })
-                    AppMessageBar(stringResource(R.string.ui_music_close), Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding())
-                }
-            }
+            AppSearchField(nav.search, stringResource(R.string.ui_music_search_hint), actions = {
+                MusicIconButton(UiSymbol.Settings, stringResource(R.string.ui_parity_settings)) { nav.open(MusicRoute.Settings) }
+            })
             MusicProblems(library, playback, actions)
         }
     }) {

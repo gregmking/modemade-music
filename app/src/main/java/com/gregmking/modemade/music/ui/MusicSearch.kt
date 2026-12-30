@@ -32,14 +32,32 @@ import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicSearchUiState
 import com.gregmking.modemade.music.presentation.MusicTrackUi
 import com.gregmking.modemade.music.ui.parity.LocalMusicParity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 /** Songs shown before the rest are asked for, so that artists and albums stay in sight. */
 private const val FEW_SONGS = 4
 
+/** The search over the whole library. Its results are what Back returns to from a page opened there. */
+@Composable
+internal fun MusicSearchPage(found: MusicSearchUiState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation) {
+    val search = nav.search
+    val query = search.field.text.toString()
+    AppSearchPage(
+        search, stringResource(R.string.ui_music_search_hint), stringResource(R.string.ui_music_back), stringResource(R.string.ui_music_clear), onSearch = {},
+        resultCount = found.takeIf { it.query == query.trim() && it.query.isNotEmpty() && !it.loading }?.count,
+    ) {
+        val keyboard = LocalSoftwareKeyboardController.current
+        Box(Modifier.fillMaxSize()) {
+            MusicSearchResults(found, library, playback, actions, nav, query, hideKeyboard = { keyboard?.hide() })
+            AppMessageBar(stringResource(R.string.ui_music_close), Modifier.align(Alignment.BottomCenter).padding(bottom = LocalDockPadding.current))
+        }
+    }
+}
+
 /** What a search found. Songs lead: they're what people type. A skin shows the rest as faces and covers, or as counted lines. */
 @Composable
 internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions,
-    nav: MusicNavigation, raw: String, close: () -> Unit, hideKeyboard: () -> Unit) {
+    nav: MusicNavigation, raw: String, hideKeyboard: () -> Unit) {
     val query = raw.trim()
     // The last results stay up until the next ones are ready, rather than flashing at each letter.
     val shown = remember { arrayOfNulls<MusicSearchUiState>(1) }
@@ -48,7 +66,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
     if (ready) shown[0] = latest
     val search = if (ready) latest else shown[0]?.takeUnless { it.isEmpty }
     if (search == null) {
-        AppLoadingPage(stringResource(R.string.ui_music_search_loading), Modifier.imePadding(), top = 0.dp, bottom = 0.dp)
+        AppLoadingPage(stringResource(R.string.ui_music_search_loading))
         return
     }
     val parity = LocalMusicParity.current
@@ -60,10 +78,9 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
     val best = if (gallery) search.tracks.firstOrNull() else null
     val songs = search.tracks.drop(if (best == null) 0 else 1)
     val rows = SearchRows(library, playback, actions, nav, words, hideKeyboard)
-    fun go(route: MusicRoute, id: Long) { nav.fromSearch(); close(); nav.open(route, id) }
     val page = Modemade.tokens.spacing.page
     MusicSwipeList(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = page, end = page, top = if (gallery) 16.dp else 0.dp,
-        bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
+        bottom = 24.dp + LocalDockPadding.current)) {
         if (best != null) item("best") { BestMatch(best, playback, actions, hideKeyboard) }
         if (songs.isNotEmpty()) {
             item("tracks-heading") { PlatformMusicSection(stringResource(R.string.ui_music_songs), songs.size) }
@@ -78,13 +95,13 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
             if (gallery) item("artists") {
                 LazyRow(Modifier.bleed(page), contentPadding = PaddingValues(horizontal = page + 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(search.artists, key = { _, artist -> artist.id }) { i, artist ->
-                        Portrait(artist, i, { hideKeyboard(); nav.groupMenu = artistGroup(artist, library, actions, parity.actions) }) { go(MusicRoute.Artist, artist.id) }
+                        Portrait(artist, i, { hideKeyboard(); nav.groupMenu = artistGroup(artist, library, actions, parity.actions) }) { nav.open(MusicRoute.Artist, artist.id) }
                     }
                 }
             } else itemsIndexed(search.artists, key = { _, x -> "search-artist-${x.id}" }) { i, artist ->
                 AppListRow(artist.name, subtitle = pluralStringResource(R.plurals.ui_music_album_count, artist.albumCount, artist.albumCount),
                     titleMatchRanges = rows.matches(artist.name), trailingText = artist.trackCount.toString(),
-                    groupPosition = GroupPosition(i, search.artists.size), onClick = { go(MusicRoute.Artist, artist.id) },
+                    groupPosition = GroupPosition(i, search.artists.size), onClick = { nav.open(MusicRoute.Artist, artist.id) },
                     onLongClick = { hideKeyboard(); nav.groupMenu = artistGroup(artist, library, actions, parity.actions) })
                 MusicRowGap(i, search.artists.size)
             }
@@ -94,7 +111,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
             if (gallery) item("albums") {
                 LazyRow(Modifier.bleed(page), contentPadding = PaddingValues(horizontal = page + 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(search.albums, key = MusicAlbumUi::id) { album ->
-                        AppMediaTile(album.title, { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) }, { go(MusicRoute.Album, album.id) },
+                        AppMediaTile(album.title, { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) }, { nav.open(MusicRoute.Album, album.id) },
                             Modifier.width(112.dp), subtitle = album.artist,
                             onLongClick = { hideKeyboard(); nav.groupMenu = albumGroup(album, library, actions, parity.actions, nav) })
                     }
@@ -102,7 +119,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
             } else itemsIndexed(search.albums, key = { _, x -> "search-album-${x.id}" }) { i, album ->
                 AppListRow(album.title, subtitle = album.artist, titleMatchRanges = rows.matches(album.title), subtitleMatchRanges = rows.matches(album.artist),
                     artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) }, artworkSize = 48.dp, trailingText = album.trackCount.toString(),
-                    groupPosition = GroupPosition(i, search.albums.size), onClick = { go(MusicRoute.Album, album.id) },
+                    groupPosition = GroupPosition(i, search.albums.size), onClick = { nav.open(MusicRoute.Album, album.id) },
                     onLongClick = { hideKeyboard(); nav.groupMenu = albumGroup(album, library, actions, parity.actions, nav) })
                 MusicRowGap(i, search.albums.size)
             }
@@ -111,7 +128,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
             item("genre-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_genres), genres.size) }
             itemsIndexed(genres, key = { _, genre -> "search-genre-${genre.id}" }) { i, genre ->
                 AppListRow(genre.name, titleMatchRanges = rows.matches(genre.name), artwork = { MusicArtwork(genre.artworkPath, Modifier.fillMaxSize(), UiSymbol.Equalizer, genre.name) },
-                    artworkSize = 48.dp, groupPosition = GroupPosition(i, genres.size), onClick = { go(MusicRoute.Genre, genre.id) })
+                    artworkSize = 48.dp, groupPosition = GroupPosition(i, genres.size), onClick = { nav.open(MusicRoute.Genre, genre.id) })
                 MusicRowGap(i, genres.size)
             }
         }
@@ -119,7 +136,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
             item("playlist-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_your_playlists), playlists.size) }
             itemsIndexed(playlists, key = { _, list -> "search-playlist-${list.id}" }) { i, list ->
                 AppListRow(list.name, titleMatchRanges = rows.matches(list.name), artwork = { MusicArtwork(list.artworkPath, Modifier.fillMaxSize(), UiSymbol.Playlists, list.name) },
-                    artworkSize = 48.dp, groupPosition = GroupPosition(i, playlists.size), onClick = { go(MusicRoute.Playlist, list.id) })
+                    artworkSize = 48.dp, groupPosition = GroupPosition(i, playlists.size), onClick = { nav.open(MusicRoute.Playlist, list.id) })
                 MusicRowGap(i, playlists.size)
             }
         }
