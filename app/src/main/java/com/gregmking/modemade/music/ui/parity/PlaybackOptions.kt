@@ -151,11 +151,10 @@ internal fun MusicPlaybackPreferences(
 @Composable
 internal fun MusicThemePreferences(
     mode: ThemeMode, onMode: (ThemeMode) -> Unit,
-    wallpaperColors: Boolean?, defaultWallpaperColors: Boolean, onWallpaperColors: (Boolean?) -> Unit,
 ) {
     PlatformMusicSection(stringResource(R.string.ui_parity_appearance))
     AppListGroup {
-        AppContentRow(GroupPosition(0, 2)) {
+        AppContentRow(GroupPosition(0, 1)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppText(stringResource(R.string.ui_parity_theme), role = TextRole.RowTitle)
                 AppThemePreview(
@@ -169,10 +168,7 @@ internal fun MusicThemePreferences(
                 )
             }
         }
-        AppToggle(stringResource(R.string.ui_parity_wallpaper_colors), wallpaperColors ?: defaultWallpaperColors,
-            { onWallpaperColors(it) }, groupPosition = GroupPosition(1, 2), leading = { AppSettingIcon(UiSymbol.Palette, SettingTone.Accent) })
     }
-    if (wallpaperColors != null) AppButton(stringResource(R.string.ui_parity_skin_default), { onWallpaperColors(null) }, kind = ButtonKind.Text)
 }
 
 /** Android manages effects for this actual Media3 session; hide the control if there is no handler. */
