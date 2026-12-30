@@ -485,15 +485,14 @@ class MusicViewModel @Inject constructor(
     fun selectRecapYear(year: Int?) { recapYear.value = year }
     fun statsArtworkPath(artKey: String?, large: Boolean = false): String? = if (large) this.large(artKey) else small(artKey)
 
-    private data class PlaybackSettings(val theme: ThemeMode, val lyrics: Boolean, val normalize: Boolean, val crossfade: Int, val wallpaperColors: Boolean?)
+    private data class PlaybackSettings(val theme: ThemeMode, val lyrics: Boolean, val normalize: Boolean, val crossfade: Int)
     val settingsState: StateFlow<MusicSettingsUiState> =
-        combine(combine(settings.themeMode, settings.lyricsOnline, settings.normalizeVolume, settings.crossfadeSeconds, settings.wallpaperColors, ::PlaybackSettings),
+        combine(combine(settings.themeMode, settings.lyricsOnline, settings.normalizeVolume, settings.crossfadeSeconds, ::PlaybackSettings),
             settings.lastSyncedAt, library.stats) { prefs, synced, stats ->
-            MusicSettingsUiState(prefs.theme, prefs.lyrics, prefs.normalize, prefs.crossfade, synced, stats, prefs.wallpaperColors, restored = true)
+            MusicSettingsUiState(prefs.theme, prefs.lyrics, prefs.normalize, prefs.crossfade, synced, stats, restored = true)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicSettingsUiState())
 
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { settings.setThemeMode(mode) } }
-    fun setWallpaperColors(enabled: Boolean?) { viewModelScope.launch { settings.setWallpaperColors(enabled) } }
     fun setLyricsOnline(enabled: Boolean) { viewModelScope.launch { settings.setLyricsOnline(enabled) } }
     fun setNormalization(enabled: Boolean) { viewModelScope.launch { settings.setNormalizeVolume(enabled) } }
     fun setCrossfadeSeconds(seconds: Int) { viewModelScope.launch { settings.setCrossfadeSeconds(seconds) } }

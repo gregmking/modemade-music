@@ -54,7 +54,6 @@ internal interface MusicParityActions {
     fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long)
     fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long)
     fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long)
-    fun setWallpaperColors(enabled: Boolean?)
     fun selectStatsPeriod(period: StatsPeriod)
     fun selectRecapYear(year: Int?)
     fun statsArtworkPath(artKey: String?, large: Boolean = false): String?
@@ -103,7 +102,6 @@ internal class ViewModelParityActions(private val model: MusicViewModel) : Music
     override fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long) { model.moveQueue(from,to,expectedId,queueRevision,expectedTargetId) }
     override fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long) { model.removeQueueIndex(canonicalIndex,expectedId,queueRevision) }
     override fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long) { model.playQueueIndex(index,expectedId,queueRevision) }
-    override fun setWallpaperColors(enabled: Boolean?) { model.setWallpaperColors(enabled) }
     override fun selectStatsPeriod(period: StatsPeriod) = model.selectStatsPeriod(period)
     override fun selectRecapYear(year: Int?) = model.selectRecapYear(year)
     override fun statsArtworkPath(artKey: String?, large: Boolean) = model.statsArtworkPath(artKey,large)

@@ -66,8 +66,7 @@ internal fun MusicSettingsScreen(
         }
         item("appearance") {
             MusicThemePreferences(com.gregmking.modemade.design.api.ThemeMode.valueOf(settings.themeMode.name),
-                { actions.setThemeMode(ThemeMode.valueOf(it.name)) },settings.wallpaperColors,
-                SelectedSkin.defaultDynamicColor,actions::setWallpaperColors)
+                { actions.setThemeMode(ThemeMode.valueOf(it.name)) })
         }
         item("playback") {
             MusicPlaybackPreferences(settings.normalizeVolume,actions::setNormalization,

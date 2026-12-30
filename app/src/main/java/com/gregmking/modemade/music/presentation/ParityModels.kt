@@ -52,7 +52,6 @@ data class MusicSettingsUiState(
     val crossfadeSeconds: Int = 0,
     val lastSyncedAt: Long? = null,
     val libraryStats: LibraryStats? = null,
-    val wallpaperColors: Boolean? = null,
     /** False until the saved choices are read. */
     val restored: Boolean = false,
 )
