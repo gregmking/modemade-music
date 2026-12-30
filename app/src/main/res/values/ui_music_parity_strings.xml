@@ -22,7 +22,6 @@
     <string name="ui_parity_theme_system">System</string>
     <string name="ui_parity_theme_light">Light</string>
     <string name="ui_parity_theme_dark">Dark</string>
-    <string name="ui_parity_wallpaper_colors">Wallpaper colors</string>
     <string name="ui_parity_equalizer">Equalizer</string>
     <string name="ui_parity_equalizer_unavailable">Couldn’t open the equalizer</string>
     <string name="ui_parity_notices_loading">Loading licenses…</string>
@@ -199,7 +198,6 @@
     <string name="ui_parity_lyrics_source_embedded">From the song file</string>
     <string name="ui_parity_lyrics_source_cached">Lyrics from LRCLIB · Saved</string>
     <string name="ui_parity_lyrics_source_online">Lyrics from LRCLIB</string>
-    <string name="ui_parity_skin_default">Use default</string>
     <string name="ui_parity_open_external_player">Open player</string>
     <string name="ui_parity_open_file_failed">Couldn’t open the file</string>
     <string name="ui_parity_artist_liked">Liked songs by %1$s</string>

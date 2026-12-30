@@ -131,18 +131,12 @@ class SettingsRepositoryTest {
         assertNull(device.data.first()[oldConsent])
     }
 
-    @Test fun wallpaperPreferenceUsesSkinDefaultUntilExplicitAndIsPortable() = runTest {
+    @Test fun backupWithTheRemovedWallpaperChoiceStillRestoresTheRest() = runTest {
         val settings = PreferenceDataStoreFactory.create(scope = scope) { file("wallpaper-settings") }
         val device = PreferenceDataStoreFactory.create(scope = scope) { file("wallpaper-device") }
         val repo = SettingsRepository(settings, device)
-        assertNull(repo.wallpaperColors.first())
-        repo.setWallpaperColors(true)
-        assertEquals(true, repo.wallpaperColors.first())
-        assertEquals(true, repo.choices()["wallpaper_colors"])
-        repo.restoreChoices(mapOf("wallpaper_colors" to false))
-        assertEquals(false, repo.wallpaperColors.first())
-        repo.setWallpaperColors(null)
-        assertNull(repo.wallpaperColors.first())
+        repo.restoreChoices(mapOf("wallpaper_colors" to false, "theme" to "Dark"))
+        assertEquals(ThemeMode.Dark, repo.themeMode.first())
         assertFalse("wallpaper_colors" in repo.choices())
     }
 }

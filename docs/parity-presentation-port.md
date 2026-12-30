@@ -21,9 +21,9 @@ player transport only; it does not add a library item or persist the external qu
 file request cancels an older lookup, and voice search goes through the service's local search command.
 The dispatch receipt includes expected indexed ID or temporary URI and previous interaction revision;
 it does not pretend that playback started before the service state confirms it. Queue selection, move,
-and removal use captured identities and service revisions to reject stale UI edits. Wallpaper-color
-preference is nullable by default so each skin supplies its own intended palette unless the user
-explicitly overrides it. This portable appearance setting carries in settings backup.
+and removal use captured identities and service revisions to reject stale UI edits. There is no
+wallpaper-color preference: the Material flavor always follows the wallpaper and the Nothing flavor
+always keeps its own palette.
 
 Advanced playback commands delegate to the independently integrated PlayerConnection (including exact stored playlist slot + expected ID validation); no presenter
 mutates a raw Media3 player. Actual playback and queue deletion/restore, SAF, and metadata require
