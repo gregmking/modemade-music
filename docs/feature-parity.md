@@ -35,6 +35,7 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [x] Android Auto, Bluetooth/lock screen controls, widget and adaptive tablet/foldable/landscape layouts.
 - [x] Light/dark, optional dynamic color where the skin supports it, themed icon, gestures, translations and accessibility.
 - [ ] Physical-device feature verification, including equalizer/ReplayGain/audio focus/crossfade, Bluetooth/headset, Android Auto/Assistant, external file grants, widget/shortcut, SAF imports and sharing, storage removal, adaptive layouts, TalkBack, system haptics and same-signer flavor upgrade. An unsigned CI build, host render and emulator smoke do not establish those outcomes.
-- [ ] Release-specific signing, packaging/store metadata, legal notices and documented migration path.
+- [x] Releases on GitHub with both looks signed by the same key, and their legal notices.
+- [ ] Store metadata and a documented migration path.
 
 When a requirement changes, explain why rather than silently dropping a regression or claiming parity.
