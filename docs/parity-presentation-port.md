@@ -13,9 +13,9 @@ only a successful ActivityResult for that request triggers removal from the play
 
 Online lyrics are disabled by default and consent lives in excluded device_state storage.
 It cannot transfer via manual or settings-only Android backup; an old restored settings value is discarded. The shared
-LyricsViewModel owns the open-screen request and per-view authorization; pass `allowOnline = true`
-only if the user has locally opted in. Always call `hide()` on closure. Embedded and cached lyrics
-remain available offline; no automatic lookup while listening. Metadata reads local indexed URI only. Explicit external VIEW requests are resolved by the trusted
+LyricsViewModel owns the open-screen request and goes online only while that consent is on; opening the lyrics view is then
+enough. Always call `hide()` on closure. Embedded and cached lyrics
+remain available offline; no lookup while the lyrics view is closed. Metadata reads local indexed URI only. Explicit external VIEW requests are resolved by the trusted
 FileOpener and may play a temporary content grant without library permission. That mode exposes real
 player transport only; it does not add a library item or persist the external queue/history. A newer
 file request cancels an older lookup, and voice search goes through the service's local search command.

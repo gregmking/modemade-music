@@ -15,10 +15,9 @@ No music, artwork or lyric recordings are bundled.
 - External file resolution retains the actual caller-granted local URI; only exact canonical MediaStore
   matches resolve to a library item. Display name and size do not establish identity.
 - Lyrics use local file metadata and previously validated cached results first. Online lookup needs the
-  user's explicit selection, while the lyrics screen is open, and the settings toggle. Optional LRCLIB
+  settings toggle (off by default) and the lyrics screen to be open; it then runs by itself. Optional LRCLIB
   lookup sends artist, title, album and duration over HTTPS. No account, audio upload, playback telemetry,
-  or automatic lookup during listening. The UI must call `hide()` when closing the lyrics screen,
-  and pass `allowOnline = true` only with actual user opt-in. Render `LyricsViewModel.presentation`
+  or lookup while the lyrics screen is closed. The UI must call `hide()` when closing the lyrics screen. Render `LyricsViewModel.presentation`
   only when its request matches the current song, preventing previous timed cues from driving a new seek.
   Found lyrics carry actual Embedded, Cached or Online provenance.
 

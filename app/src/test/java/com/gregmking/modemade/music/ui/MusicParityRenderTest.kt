@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -352,11 +353,11 @@ class MusicParityRenderTest {
 
     @Test fun lyricsDisabledRequiresExplicitSettingChangeConfirmation() {
         val request=LyricsRequest(null,"Example","Artist","Album",10000L)
-        var enabled=0
+        var enabled by mutableIntStateOf(0)
         rule.setContent {
             ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
                 MusicLyricsContent(request,LyricsPresentation(request,LyricsState.Found(Lyrics.Plain(listOf("Test line")),LyricsSource.Embedded)),
-                    {0L},10000L,true,{}, { enabled++ },{},Modifier.fillMaxSize(),onlineSettingEnabled=false)
+                    {0L},10000L,true,{}, { enabled++ },{},Modifier.fillMaxSize(),onlineSettingEnabled=enabled>0)
             }
         }
         rule.onNodeWithText("Find synced lyrics").performClick()
@@ -380,18 +381,15 @@ class MusicParityRenderTest {
         rule.onNodeWithText("Grouped artist").assertDoesNotExist()
     }
 
-    @Test fun embeddedPlainLyricsOffersExplicitOneTimeLookup() {
+    @Test fun onlineLyricsOnLeavesNoManualLookupAndSwapsInSyncedLyrics() {
         val request = LyricsRequest(null,"Example","Artist","Album",10000L)
         val result = mutableStateOf(LyricsPresentation(request,LyricsState.Found(
             Lyrics.Plain(listOf("Test line")),LyricsSource.Embedded)))
-        var requests = 0
         rule.setContent {
             ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
-                MusicLyricsContent(request,result.value,{ 0L },10000L,true,{}, { requests++ }, {},Modifier.fillMaxSize())
+                MusicLyricsContent(request,result.value,{ 0L },10000L,true,{}, {}, {},Modifier.fillMaxSize(),onlineSettingEnabled=true)
             }
         }
-        rule.onNodeWithText("Find synced lyrics").performClick()
-        rule.runOnIdle { assertEquals(1,requests) }
         rule.onNodeWithText("Find synced lyrics").assertDoesNotExist()
         rule.onNodeWithText("Test line").assertIsDisplayed()
         rule.onNodeWithText("From the song file").assertIsDisplayed()
@@ -400,7 +398,6 @@ class MusicParityRenderTest {
                 Lyrics.Synced(listOf(LyricLine(0L,"Synced test cue"))),LyricsSource.Online))
         }
         rule.onNodeWithText("Synced test cue").assertIsDisplayed()
-        rule.onNodeWithText("Find synced lyrics").assertDoesNotExist()
     }
 
     @Test fun heavyStatisticsSubscribeOnlyWhileRouteIsComposed() {

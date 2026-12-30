@@ -174,9 +174,9 @@ class MainActivity : ComponentActivity() {
             val parityActions = remember(model) { ViewModelParityActions(model) }
             val parityState = MusicParityState(collections,playlist,genre,folder,stats,settings,fileBusy,backupActivity)
             val parity = MusicParityHost(parityState,parityActions,lyrics,
-                showLyrics = { lyricsModel.show(it,allowOnline = false) },
+                showLyrics = lyricsModel::show,
                 hideLyrics = lyricsModel::hide,
-                allowLyrics = { if(!settings.lyricsOnline) model.setLyricsOnline(true); lyricsModel.setOnlineAllowed(true) },
+                allowLyrics = { model.setLyricsOnline(true) },
                 retryLyrics = lyricsModel::retry,
                 message = message,onMessage = { message = it },dismissMessage = { message = null }, statsFlow = model.statsState, requestDelete = ::requestTrackDeletion)
             ModemadeTheme(SelectedSkin,ThemeMode.valueOf(settings.themeMode.name),

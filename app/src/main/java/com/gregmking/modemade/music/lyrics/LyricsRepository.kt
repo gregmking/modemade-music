@@ -75,7 +75,7 @@ sealed interface LyricsResult {
  * and nothing at all for a song with no artist or title, or while online lookups are off in Settings.
  */
 @Singleton
-class LyricsRepository @Inject constructor(
+open class LyricsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val dir = File(context.filesDir, "lyrics")
@@ -101,7 +101,12 @@ class LyricsRepository @Inject constructor(
         awaitClose { connectivity.unregisterNetworkCallback(callback) }
     }.distinctUntilChanged()
 
-    suspend fun load(song: LyricsRequest, lookUpOnline: Boolean = false): LyricsResult = withContext(Dispatchers.IO) {
+    /** [onEmbedded] gets the file's own plain lyrics before LRCLIB is asked, as that can be slow. */
+    open suspend fun load(
+        song: LyricsRequest,
+        lookUpOnline: Boolean = false,
+        onEmbedded: suspend (LyricsResult.Found) -> Unit = {},
+    ): LyricsResult = withContext(Dispatchers.IO) {
         val embedded = song.uri?.takeIf { it.scheme == "content" || it.scheme == "file" }?.let { embedded(it) }
         if (embedded is Lyrics.Synced) return@withContext LyricsResult.Found(embedded, LyricsSource.Embedded)
         if (!canLookUpOnline(song)) {
@@ -116,6 +121,7 @@ class LyricsRepository @Inject constructor(
             !lookUpOnline -> return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) } ?: LyricsResult.LookupOff
             !isOnline() -> return@withContext embedded?.let { LyricsResult.Found(it, LyricsSource.Embedded) } ?: LyricsResult.Offline
             else -> try {
+                embedded?.let { onEmbedded(LyricsResult.Found(it, LyricsSource.Embedded)) }
                 fetch(song).also { writeCache(cacheFile, it); trimCacheOnce() }
             } catch (e: CancellationException) {
                 throw e

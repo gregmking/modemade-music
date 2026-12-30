@@ -25,8 +25,8 @@
     <string name="ui_parity_sleep_description">Stop music after a set time</string>
     <string name="ui_parity_normalization_description">Play all songs at a similar volume</string>
     <string name="ui_parity_crossfade_description">Overlap the end of one song with the start of the next</string>
-    <string name="ui_parity_lyrics_online_privacy">Searching for lyrics sends the song’s title, artist, album and length to LRCLIB. Other songs are never sent.</string>
-    <string name="ui_parity_lyrics_enable_detail">This song’s title, artist, album and length will be sent to LRCLIB. Other songs are only sent when you search for their lyrics. You can turn this off in Settings.</string>
+    <string name="ui_parity_lyrics_online_privacy">While lyrics are open, each song’s title, artist, album and length are sent to LRCLIB to search for its lyrics. Nothing is sent while they’re closed.</string>
+    <string name="ui_parity_lyrics_enable_detail">While lyrics are open, each song’s title, artist, album and length will be sent to LRCLIB to search for its lyrics. You can turn this off in Settings.</string>
     <string name="ui_parity_lyrics_lookup_disclosure">Search LRCLIB for lyrics? The song’s title, artist, album and length will be sent.</string>
     <string name="ui_parity_lyrics_allow_lookup">Search for lyrics</string>
     <string name="ui_parity_lyrics_failed">Couldn’t search for lyrics</string>
