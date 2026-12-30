@@ -626,7 +626,7 @@ class MusicViewModel @Inject constructor(
     private fun small(key: String?) = library.smallArt(key)?.takeIf { it.isFile }?.absolutePath
     private fun large(key: String?) = library.largeArt(key)?.takeIf { it.isFile }?.absolutePath
     fun refreshPermission() = library.refreshPermission()
-    fun refresh() = library.refresh()
+    fun refresh() = library.refresh(asked = true)
     fun rescan() = library.rescan()
     fun setFolderEnabled(path: String, enabled: Boolean) = library.setFolderEnabled(path, enabled)
     fun finishFolderSetup() = library.finishFolderSetup()

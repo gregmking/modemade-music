@@ -180,6 +180,17 @@ class IncrementalScanTest {
     }
 
     @Test
+    fun albumsWithoutCovers_areCheckedWithoutAWord_untilSomeoneAsks() = runBlocking {
+        apply(read = library)
+        assertEquals(3, db.albums().getAll().size)
+        scanner.extractArtwork(refreshAll = false)
+        assertEquals(ScanState.Idle, scanner.state.value)
+        // Asked for while it runs, it shows how far it is.
+        scanner.announce()
+        assertEquals(ScanState.Artwork(3, 3), scanner.state.value)
+    }
+
+    @Test
     fun artworkStore_scaledTo_clampsExtremeAspectRatioToAtLeastOnePixel() {
         val store = ArtworkStore(context, context.contentResolver)
         val banner = Bitmap.createBitmap(2048, 1, Bitmap.Config.ARGB_8888)

@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -50,6 +49,28 @@ class LibraryScanner @Inject constructor(
 ) {
     private val _state = MutableStateFlow<ScanState>(ScanState.Idle)
     val state: StateFlow<ScanState> = _state.asStateFlow()
+
+    /** The artwork step of the running scan, and whether anyone is to know of it. Both guarded by this scanner. */
+    private var artwork: ScanState.Artwork? = null
+    private var telling = false
+
+    /** Someone asked for a scan and waits for it: a check that ran without a word shows from here on. */
+    @Synchronized fun announce() {
+        telling = true
+        artwork?.let { _state.value = it }
+    }
+
+    @Synchronized private fun artworkAt(step: ScanState.Artwork) {
+        artwork = step
+        if (telling) _state.value = step
+    }
+
+    @Synchronized private fun over() {
+        artwork = null
+        telling = false
+        _state.value = ScanState.Idle
+    }
+
     // Existing active keys can be upgraded from their stored URI; historic orphan volumes
     // are unknowable. Upgrade within the first successful transaction, before removing rows.
     private var keysUpgraded = false
@@ -127,7 +148,7 @@ class LibraryScanner @Inject constructor(
             ScanResult(added, toRead.size - added, removed.size, wanted.size, System.currentTimeMillis() - started)
                 .also { Log.i(TAG, "Scan done: $it") }
         } finally {
-            _state.value = ScanState.Idle
+            over()
         }
     }
 
@@ -308,9 +329,9 @@ class LibraryScanner @Inject constructor(
             val songsByAlbum = db.songs().getAll().groupBy { it.albumId }
             val done = AtomicInteger(0)
             // Albums with no cover are looked at again each time the app starts. That isn't worth
-            // mentioning, unless one turns out to have a cover after all.
-            val telling = AtomicBoolean(refreshAll || touchedAlbums.isNotEmpty())
-            if (telling.get()) _state.value = ScanState.Artwork(0, pending.size)
+            // mentioning, unless one turns out to have a cover after all or someone asks.
+            if (refreshAll || touchedAlbums.isNotEmpty()) announce()
+            artworkAt(ScanState.Artwork(0, pending.size))
             // Batches, so lists update in visible steps instead of re-querying after every album.
             pending.chunked(48).forEach { batch ->
                 val results = batch.map { album ->
@@ -320,9 +341,8 @@ class LibraryScanner @Inject constructor(
                             .orEmpty()
                         val key = tracks.firstNotNullOfOrNull { art.extract(it.uri.toUri()) }
                         if (key == null) coverlessAlbums.add(album.id) else coverlessAlbums.remove(album.id)
-                        if (key != null) telling.set(true)
-                        val count = done.incrementAndGet()
-                        if (telling.get()) _state.value = ScanState.Artwork(count, pending.size)
+                        if (key != null) announce()
+                        artworkAt(ScanState.Artwork(done.incrementAndGet(), pending.size))
                         album to key
                     }
                 }.awaitAll()
