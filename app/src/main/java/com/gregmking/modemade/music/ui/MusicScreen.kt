@@ -205,9 +205,9 @@ private fun MusicScreenContent(
     } }
     val external = playback.current?.isExternal == true
     val permittedLibrary = library.permissionGranted && library.onboarded
-    LaunchedEffect(navigation.playerOpen,permittedLibrary) {
-        // Search is a window of its own, over the player.
-        if (search.isOpen && (navigation.playerOpen || !permittedLibrary)) search.close()
+    LaunchedEffect(navigation.playerOpen,permittedLibrary,library.restored) {
+        // Search is a window of its own, over the player. Until the library is read, nobody knows it can't be searched.
+        if (search.isOpen && (navigation.playerOpen || (library.restored && !permittedLibrary))) search.close()
         if(!permittedLibrary && notices.current?.action != null) notices.dismiss()
     }
     // Liked again some other way, there's nothing left to undo.
@@ -215,12 +215,12 @@ private fun MusicScreenContent(
         val unliked = notices.current?.key as? Long
         if (unliked != null && unliked in library.likedIds) notices.dismiss()
     }
-    // Opening the app while music plays goes straight to the player, once per launch.
+    // Opening the app while music plays goes straight to the player, once per launch, unless you're already searching.
     var launchChecked by rememberSaveable { mutableStateOf(!openPlayerIfPlaying) }
     LaunchedEffect(permittedLibrary, playback.connected, launchChecked) {
         if (!launchChecked && permittedLibrary && playback.connected) {
             launchChecked = true
-            if (playback.playing && playback.current != null) navigation.playerOpen = true
+            if (playback.playing && playback.current != null && !search.isOpen) navigation.playerOpen = true
         }
     }
     LaunchedEffect(shortcutRequest,permittedLibrary,library.loading,playback.connected) {

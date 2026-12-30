@@ -55,11 +55,15 @@ class MusicNoticesTest {
         currentIndex = 0, playOrder = listOf(0), durationMs = 60000L, positionMs = 0L)
     private var message by mutableStateOf<String?>(null)
 
+    private var library by mutableStateOf(MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false, tracks = songs, restored = true))
+    private var now by mutableStateOf(PlaybackState())
+
     private fun show(playback: PlaybackState = PlaybackState(connected = true), launch: Boolean = false) {
         val state = MusicParityState(
             collections = MusicCollectionsUiState(loading = false, playlists = listOf(MusicPlaylistSummaryUi(5L, "Road trip", 60, null))),
             playlist = MusicPlaylistDetailUiState(5L, "Road trip", loading = false,
                 entries = songs.mapIndexed { i, s -> MusicPlaylistEntryUi(i, s) }, editable = true, slotIds = songs.map { it.id }))
+        now = playback
         val parity = recording<MusicParityActions>()
         val basic = recording<MusicActions>()
         rule.mainClock.autoAdvance = false
@@ -67,8 +71,7 @@ class MusicNoticesTest {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
                 val host = MusicParityHost(state, parity, LyricsPresentation(), {}, {}, {}, {}, message, { message = it }, { message = null })
                 CompositionLocalProvider(LocalMusicParity provides host) {
-                    MusicScreen(MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false, tracks = songs),
-                        playback, basic, {}, {}, openPlayerIfPlaying = launch)
+                    MusicScreen(library, now, basic, {}, {}, openPlayerIfPlaying = launch)
                 }
             }
         }
@@ -136,5 +139,38 @@ class MusicNoticesTest {
     @Test fun launchingWhilePausedDoesNot() {
         show(playing.copy(playing = false), launch = true)
         rule.onNodeWithContentDescription("Close player").assertDoesNotExist()
+    }
+
+    private val searchField = hasSetTextAction() and hasAnyAncestor(isDialog())
+
+    private fun openSearch() {
+        // A field with these words, or an icon that goes by them, depending on the skin.
+        rule.onNodeWithContentDescription("Search your music").performClick()
+        settle()
+        rule.onNode(searchField).assertExists()
+    }
+
+    @Test fun musicFoundPlayingLeavesASearchAlone() {
+        show(PlaybackState(), launch = true)
+        openSearch()
+        rule.runOnIdle { now = playing }
+        settle()
+        rule.onNode(searchField).assertExists()
+        rule.onNodeWithContentDescription("Close player").assertDoesNotExist()
+    }
+
+    @Test fun aSearchWaitsForTheLibraryToBeRead() {
+        show()
+        openSearch()
+        val read = library
+        rule.runOnIdle { library = MusicLibraryUiState() }
+        settle()
+        rule.runOnIdle { library = read }
+        settle()
+        rule.onNode(searchField).assertExists()
+        // Without permission there's nothing to search.
+        rule.runOnIdle { library = MusicLibraryUiState(restored = true) }
+        settle()
+        rule.onNode(searchField).assertDoesNotExist()
     }
 }
