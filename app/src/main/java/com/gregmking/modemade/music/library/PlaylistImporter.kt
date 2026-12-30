@@ -73,14 +73,18 @@ class PlaylistImporter @Inject constructor(
 
     internal companion object {
         internal fun importName(displayName: String?, fallback: String): String =
-            displayName?.takeIf { it.length <= 512 }?.substringBeforeLast('.')?.trim()
+            displayName?.takeIf { it.length <= 512 }?.substringBeforeLast('.')?.replace(PLAYLIST_EXTENSION, "")?.trim()
                 ?.takeIf { it.isNotBlank() && it.length <= 200 } ?: fallback
+
+        /** Left over when the app that saved the file added its own extension: "Mix.m3u8.m3u". */
+        private val PLAYLIST_EXTENSION = Regex("""\.m3u8?$""", RegexOption.IGNORE_CASE)
 
         /** Whether a file's [name] is [likedName], allowing the " (1)" Android adds to a second copy. */
         internal fun isLikedSongs(name: String, likedName: String): Boolean =
             name.replace(COPY_NUMBER, "").trim().equals(likedName, ignoreCase = true)
 
-        private val COPY_NUMBER = Regex("""\s*\(\d{1,4}\)$""")
+        // Two digits at most, so a list named for a year, "Liked songs (2024)", stays a playlist.
+        private val COPY_NUMBER = Regex("""\s*\([1-9]\d?\)$""")
 
         /** Far more than any real playlist: 5 MiB is around 50,000 entries. */
         const val MAX_BYTES = 5 * 1024 * 1024

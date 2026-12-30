@@ -85,6 +85,14 @@ class LikedSongsImportTest {
     }
 
     @Test
+    fun aSecondExtensionDoesNotHideTheName() {
+        assertEquals(SmartList.Liked.id, import("Liked songs.m3u8.m3u", "1.flac")?.playlistId)
+        assertEquals("Road trip", import("Road trip.m3u8.m3u", "1.flac")?.name)
+        assertEquals(listOf(1L), liked())
+        assertEquals(listOf("Road trip"), playlists())
+    }
+
+    @Test
     fun likedSongsFileWithNothingFoundChangesNothing() {
         assertNull(import("Liked songs.m3u8", "gone.flac")?.playlistId)
         assertEquals(emptyList<Long>(), liked())
@@ -108,5 +116,6 @@ class LikedSongsImportTest {
         assertFalse(match("Liked songs by Band"))
         assertFalse(match("My liked songs"))
         assertFalse(match("Liked songs (live)"))
+        assertFalse(match("Liked songs (2024)"))
     }
 }
