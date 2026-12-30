@@ -48,7 +48,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
     if (ready) shown[0] = latest
     val search = if (ready) latest else shown[0]?.takeUnless { it.isEmpty }
     if (search == null) {
-        AppStatus(StatusKind.Loading, stringResource(R.string.ui_music_search_loading))
+        AppLoadingPage(stringResource(R.string.ui_music_search_loading), Modifier.imePadding(), top = 0.dp, bottom = 0.dp)
         return
     }
     val parity = LocalMusicParity.current

@@ -1,6 +1,7 @@
 package com.gregmking.modemade.music.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -306,12 +307,13 @@ private fun MusicScreenContent(
     } else if (!library.permissionGranted) {
         MusicPermissionPage(onRequestPermission,onAppSettings,
             openExternalPlayer = if (external) ({ navigation.playerOpen = true }) else null)
-    } else if (!library.onboarded) {
-        MusicFolderSetupPage(library,actions)
-    } else {
-        BackHandler(navigation.canBack) { navigation.back() }
-        PlatformMusicContent(library,playback,presentedActions,navigation,playbackPosition,searchState)
-        MusicParityOverlays(library,playback,presentedActions,navigation)
+    } else Crossfade(library.onboarded, animationSpec = Modemade.tokens.motion.fadeSpec, label = "set-up") { ready ->
+        if (!ready) MusicFolderSetupPage(library,actions)
+        else {
+            BackHandler(navigation.canBack) { navigation.back() }
+            PlatformMusicContent(library,playback,presentedActions,navigation,playbackPosition,searchState)
+            MusicParityOverlays(library,playback,presentedActions,navigation)
+        }
     }
 }
 
@@ -384,30 +386,21 @@ private fun MusicPermissionPage(onRequestPermission: () -> Unit, onAppSettings: 
 @Composable
 private fun MusicFolderSetupPage(library: MusicLibraryUiState, actions: MusicActions) {
     AppScaffold(stringResource(R.string.ui_music_folders), emptyList(), 0, {}, showHeader = false) {
-        if (library.setupStarted) {
+        // Once it's done this page still shows for a moment, on its way out.
+        if ((library.setupStarted || library.onboarded) && !library.setupScanFailed) MusicImportPage()
+        else if (library.setupStarted) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 AppText(stringResource(R.string.ui_music_folders), role = TextRole.Display, modifier = Modifier.semantics { heading() })
-                if (library.setupScanFailed) {
-                    AppStatus(StatusKind.Error, stringResource(R.string.ui_music_scan_failed),
-                        detail = stringResource(R.string.ui_music_scan_failed_detail),
-                        action = LabeledAction(stringResource(R.string.ui_music_retry), actions::finishFolderSetup))
-                    AppButton(stringResource(R.string.ui_music_change_folders), actions::cancelFolderSetup, kind = ButtonKind.Text)
-                } else {
-                    AppStatus(StatusKind.Loading, scanLabel(library.scan) ?: stringResource(R.string.ui_music_loading))
-                }
+                AppStatus(StatusKind.Error, stringResource(R.string.ui_music_scan_failed),
+                    detail = stringResource(R.string.ui_music_scan_failed_detail),
+                    action = LabeledAction(stringResource(R.string.ui_music_retry), actions::finishFolderSetup))
+                AppButton(stringResource(R.string.ui_music_change_folders), actions::cancelFolderSetup, kind = ButtonKind.Text)
             }
         } else {
             MusicFolderList(library, actions, setup = true)
         }
     }
-}
-
-@Composable
-private fun scanLabel(scan: MusicScanUi): String? = when (scan) {
-    MusicScanUi.Idle -> null
-    is MusicScanUi.Tags -> stringResource(R.string.ui_music_scan_tags, scan.done, scan.total)
-    is MusicScanUi.Artwork -> stringResource(R.string.ui_music_scan_artwork, scan.done, scan.total)
 }
 
 @Composable
@@ -417,9 +410,9 @@ internal fun MusicFolderList(library: MusicLibraryUiState, actions: MusicActions
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(PlatformFolderSide, 16.dp + LocalPageTop.current, PlatformFolderSide, 16.dp)) {
             item("title") { PlatformFolderIntro(stringResource(R.string.ui_music_folders), stringResource(R.string.ui_music_folders_intro)) }
             if (!library.foldersLoaded) item("loading") {
-                AppStatus(if (library.scanFailed) StatusKind.Error else StatusKind.Loading,
-                    stringResource(if (library.scanFailed) R.string.ui_music_scan_failed else R.string.ui_music_loading),
-                    action = if (library.scanFailed) LabeledAction(stringResource(R.string.ui_music_retry), actions::refresh) else null)
+                if (library.scanFailed) AppStatus(StatusKind.Error, stringResource(R.string.ui_music_scan_failed),
+                    action = LabeledAction(stringResource(R.string.ui_music_retry), actions::refresh))
+                else MusicListLoading(stringResource(R.string.ui_music_loading))
             }
             else if (library.folders.isEmpty()) item("empty") {
                 AppStatus(StatusKind.Empty, stringResource(R.string.ui_music_folders_empty),
@@ -439,11 +432,11 @@ internal fun MusicFolderList(library: MusicLibraryUiState, actions: MusicActions
             val nothingChosen = setup && library.folders.isNotEmpty() && chosen == 0
             if (setup && library.folders.isNotEmpty()) AppText(if (nothingChosen) stringResource(R.string.ui_music_folders_choose_one)
                 else pluralStringResource(R.plurals.ui_music_songs_chosen, chosen, chosen), role = TextRole.Supporting, tone = TextTone.Secondary)
-            AppButton(stringResource(if (setup) R.string.ui_music_continue else R.string.ui_music_rescan),
+            AppButton(scanLine()?.label?.takeIf { !setup } ?: stringResource(if (setup) R.string.ui_music_continue else R.string.ui_music_rescan),
                 if (setup) actions::finishFolderSetup else actions::rescan, Modifier.fillMaxWidth(),
-                enabled = library.scan == MusicScanUi.Idle && !nothingChosen)
+                enabled = !library.scanning && !nothingChosen)
             AppButton(stringResource(R.string.ui_music_refresh), actions::refresh, Modifier.fillMaxWidth(), kind = ButtonKind.Text,
-                enabled = library.scan == MusicScanUi.Idle)
+                enabled = !library.scanning)
         }
     }
 }
@@ -638,7 +631,6 @@ private fun MusicDetailPage(page: MusicPage, library: MusicLibraryUiState, playb
 @Composable
 private fun MusicProblems(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Modemade.tokens.spacing.page + Modemade.tokens.spacing.textInset)) {
-        scanLabel(library.scan)?.let { AppText(it, Modifier.padding(vertical = 6.dp), TextRole.Caption, TextTone.Secondary) }
         if (library.scanFailed) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.ui_music_scan_failed), Modifier.weight(1f), TextRole.Supporting, TextTone.Error)
             AppButton(stringResource(R.string.ui_music_retry), actions::rescan, kind = ButtonKind.Text)
@@ -781,11 +773,11 @@ private fun MusicEmptyLibrary(tab: MusicTab, library: MusicLibraryUiState, actio
         MusicTab.Albums -> R.string.ui_music_albums
         else -> R.string.ui_music_songs
     })
+    if (library.loading) return AppLoadingPage(stringResource(R.string.ui_music_opening_library))
+    if (library.scanning) return MusicImportPage()
     LazyColumn(contentPadding = musicPagePadding()) {
         item {
-            if (library.loading || library.scan != MusicScanUi.Idle)
-                AppStatus(StatusKind.Loading, scanLabel(library.scan) ?: stringResource(R.string.ui_music_loading))
-            else if (library.scanFailed)
+            if (library.scanFailed)
                 AppStatus(StatusKind.Error, stringResource(R.string.ui_music_scan_failed), action = LabeledAction(stringResource(R.string.ui_music_retry), actions::rescan))
             else PlatformMusicEmpty(name, stringResource(R.string.ui_music_empty_title), stringResource(R.string.ui_music_empty_detail_library),
                 LabeledAction(stringResource(R.string.ui_music_empty_action), chooseFolder))

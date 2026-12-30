@@ -251,12 +251,16 @@ class LibraryRepository @Inject constructor(
         }
     }
 
-    /** Check for changes now, as after deleting a file (a quick check, not a full re-read). */
-    fun refresh() { requests.trySend(Unit) }
+    /** Check for changes now, as after deleting a file (a quick check, not a full re-read). [asked] if someone waits for it. */
+    fun refresh(asked: Boolean = false) {
+        if (asked) scanner.announce()
+        requests.trySend(Unit)
+    }
 
     /** Manual Rescan in Settings: re-reads every file and cover. */
     fun rescan() {
         fullPending.set(true)
+        scanner.announce()
         requests.trySend(Unit)
     }
 

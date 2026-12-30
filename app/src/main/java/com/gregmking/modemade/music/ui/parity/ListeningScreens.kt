@@ -51,7 +51,7 @@ internal fun MusicStatisticsScreen(
         val ready = state.recapReadyYear != null
         if (state.years.isNotEmpty() && ready) item("recap") { RecapLinks(state,openRecap) }
         when {
-            summary == null -> item("loading") { AppStatus(StatusKind.Loading,stringResource(R.string.ui_music_loading)) }
+            summary == null -> item("loading") { MusicListLoading(stringResource(R.string.ui_music_loading_listening)) }
             summary.isEmpty -> item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_no_listening),
                 detail = stringResource(R.string.ui_parity_listening_empty)) }
             else -> {

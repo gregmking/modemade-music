@@ -38,6 +38,7 @@ import com.gregmking.modemade.music.lyrics.LyricsViewModel
 import com.gregmking.modemade.music.presentation.MusicViewModel
 import com.gregmking.modemade.music.presentation.MusicStatisticsUiState
 import com.gregmking.modemade.music.playback.SoundLevelStore
+import com.gregmking.modemade.music.ui.LocalMusicScan
 import com.gregmking.modemade.music.ui.LocalSongLevels
 import com.gregmking.modemade.music.ui.MusicScreen
 import com.gregmking.modemade.music.ui.ViewModelMusicActions
@@ -131,7 +132,10 @@ class MainActivity : ComponentActivity() {
         val giveUpAt = SystemClock.uptimeMillis() + FIRST_FRAME_LIMIT_MS
         content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                val ready = (model.libraryState.value.restored && model.settingsState.value.restored) ||
+                val library = model.libraryState.value
+                // A library that is nearly read is worth the wait too: it then opens in one go.
+                val opening = library.permissionGranted && library.onboarded && library.loading
+                val ready = (library.restored && !opening && model.settingsState.value.restored) ||
                     SystemClock.uptimeMillis() >= giveUpAt
                 if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
                 return ready
@@ -182,7 +186,7 @@ class MainActivity : ComponentActivity() {
             ModemadeTheme(SelectedSkin,ThemeMode.valueOf(settings.themeMode.name)) {
                 PlatformMusicHaptics {
                     FoldAwareWindow {
-                        CompositionLocalProvider(LocalMusicParity provides parity, LocalSongLevels provides songLevels) {
+                        CompositionLocalProvider(LocalMusicParity provides parity, LocalSongLevels provides songLevels, LocalMusicScan provides model.scanState) {
                             MusicScreen(
                                 library = library,
                                 searchState = search,

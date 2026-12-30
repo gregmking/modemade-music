@@ -337,6 +337,9 @@ class MusicParityRenderTest {
                 }
             }
         }
+        // A short wait isn't mentioned.
+        rule.onNodeWithText("Looking for lyrics…").assertDoesNotExist()
+        rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithText("Looking for lyrics…").assertIsDisplayed()
         rule.runOnIdle {
             result.value = LyricsPresentation(request,LyricsState.Found(

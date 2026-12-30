@@ -37,7 +37,9 @@ internal fun PlatformMusicHeading(title: String, count: String?, shuffle: Labele
         if (shuffle != null) NothingActionCard(stringResource(R.string.shuffle_all), shuffle.onClick, Modifier.padding(top = 16.dp), shuffle.enabled) {
             AppSymbol(UiSymbol.Shuffle, modifier = Modifier.size(22.dp))
         }
-        if (sort != null && sort.labels.isNotEmpty()) NothingListHead(count, sort.line, stringResource(R.string.ui_music_sort)) { choosing = true }
+        val scan = if (shuffle != null) scanLine() else null
+        if (sort != null && sort.labels.isNotEmpty()) NothingListHead(scan?.label ?: count, sort.line, stringResource(R.string.ui_music_sort),
+            mark = scan?.let { { AppProgressLine(it.progress, Modifier.width(49.dp)) } }) { choosing = true }
         else if (count != null) NothingListHead(count, null)
     }
     if (choosing && sort != null) PlatformMusicPanel(stringResource(if (sort.grid != null) R.string.ui_music_sort_and_view else R.string.ui_music_sort), { choosing = false }) {
@@ -120,6 +122,9 @@ internal fun PlatformMusicEmpty(page: String, title: String, detail: String, act
 }
 
 internal val PlatformFolderSide = 12.dp
+
+/** Whether a setting has an icon before its name. */
+internal const val PlatformSettingIcons = false
 
 @Composable
 internal fun PlatformFolderIntro(title: String, intro: String) = Column(Modifier.padding(bottom = 16.dp)) {

@@ -25,6 +25,7 @@ import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.selectedSkinNotices
 import com.gregmking.modemade.music.ui.MusicModalPanel
+import com.gregmking.modemade.music.ui.MusicPanelLoading
 import com.gregmking.modemade.music.ui.PlatformMusicSection
 import com.gregmking.modemade.music.ui.PlatformSleepStatus
 import kotlinx.coroutines.Dispatchers
@@ -201,7 +202,7 @@ internal fun MusicNoticesContent() {
         value = withContext(Dispatchers.IO) { runCatching { selectedSkinNotices(context) }.getOrDefault("") }
     }
     when {
-        text == null -> AppStatus(StatusKind.Loading, stringResource(R.string.ui_parity_notices_loading))
+        text == null -> MusicPanelLoading(stringResource(R.string.ui_parity_notices_loading))
         text.isNullOrBlank() -> AppStatus(StatusKind.Error, stringResource(R.string.ui_parity_notices_unavailable))
         else -> SelectionContainer { AppText(text.orEmpty(), Modifier.fillMaxWidth().padding(16.dp), TextRole.Body) }
     }

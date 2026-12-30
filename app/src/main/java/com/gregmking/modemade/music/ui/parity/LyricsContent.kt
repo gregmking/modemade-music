@@ -82,7 +82,7 @@ internal fun MusicLyricsContent(
                 action = LabeledAction(stringResource(R.string.ui_parity_lyrics_allow_lookup),authorize))
         }
         LyricsState.Loading -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-            AppStatus(StatusKind.Loading,stringResource(R.string.ui_parity_lyrics_loading))
+            AppLoading(stringResource(R.string.ui_parity_lyrics_loading))
         }
         LyricsState.Offline -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
             AppStatus(StatusKind.Error,stringResource(R.string.ui_parity_lyrics_offline),
