@@ -44,6 +44,17 @@ class UserDataRepository @Inject constructor(private val db: MusicDatabase) {
         if (liked) dao.like(LikedEntity(songId, System.currentTimeMillis())) else dao.unlike(songId)
     }
 
+    /**
+     * Likes [songIds], given newest like first as the Liked songs list shows them. A playlist file
+     * doesn't say when each song was liked, so they go in that order below the likes already here.
+     * Songs that are already liked keep their place.
+     */
+    suspend fun addLikes(songIds: List<Long>) = db.withTransaction {
+        val now = System.currentTimeMillis()
+        val newest = dao.oldestLike()?.let { minOf(it - 1, now) } ?: now
+        dao.likeIfNew(songIds.distinct().mapIndexed { i, song -> LikedEntity(song, newest - i) })
+    }
+
     /** Adds a listen of [songId] to the history, [playedMs] into it; returns its row, for [extendPlay]. */
     suspend fun recordPlay(songId: Long, playedMs: Long): Long {
         val now = System.currentTimeMillis()
