@@ -1,6 +1,7 @@
 package com.gregmking.modemade.music.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -81,7 +82,11 @@ internal fun MusicImportPage() {
 /** Waiting for part of a list, in the middle of what the list has left. */
 @Composable
 internal fun LazyItemScope.MusicListLoading(title: String, scene: EmptyScene = EmptyScene.Library) =
-    Box(Modifier.fillParentMaxHeight(0.6f).fillMaxWidth(), contentAlignment = Alignment.Center) { AppLoading(title, scene = scene) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // At least this high, and higher where the words need it.
+        Spacer(Modifier.fillParentMaxHeight(0.6f))
+        AppLoading(title, Modifier.padding(vertical = 24.dp), scene = scene)
+    }
 
 /** Waiting inside a panel, which is only as high as what is in it. */
 @Composable
