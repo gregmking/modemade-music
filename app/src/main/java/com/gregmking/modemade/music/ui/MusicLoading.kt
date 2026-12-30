@@ -24,6 +24,7 @@ import com.gregmking.modemade.design.api.EmptyScene
 import com.gregmking.modemade.design.api.LoadingStage
 import com.gregmking.modemade.design.api.Modemade
 import com.gregmking.modemade.design.api.SettingTone
+import com.gregmking.modemade.design.api.UiSlot
 import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.design.api.ink
 import com.gregmking.modemade.design.api.rememberLoadingStage
@@ -86,7 +87,11 @@ internal fun LazyItemScope.MusicListLoading(title: String, scene: EmptyScene = E
 @Composable
 internal fun MusicPanelLoading(title: String) = AppLoading(title, Modifier.fillMaxWidth().padding(vertical = 32.dp))
 
-/** A setting's icon, which gives way to a sign that it is being carried out. */
+/** A setting's icon, which gives way to a sign that it is being carried out. See [musicSettingEnd] for rows without icons. */
 @Composable
 internal fun MusicSettingIcon(symbol: UiSymbol, tone: SettingTone, busy: Boolean, progress: (() -> Float)? = null) =
     AppSettingBadge(tone) { if (busy) AppBusyMark(progress = progress, size = 20.dp, color = Modemade.ink) else AppSymbol(symbol) }
+
+/** The same sign at the end of the row, where a setting has no icon to take the place of. */
+internal fun musicSettingEnd(busy: Boolean, progress: (() -> Float)? = null): UiSlot? =
+    if (PlatformSettingIcons || !busy) null else ({ AppBusyMark(progress = progress, size = 20.dp) })

@@ -125,6 +125,9 @@ internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, titl
 
 internal val PlatformFolderSide = 16.dp
 
+/** Whether a setting has an icon before its name. */
+internal const val PlatformSettingIcons = true
+
 @Composable
 internal fun PlatformFolderIntro(title: String, intro: String) = Column(Modifier.padding(bottom = 20.dp)) {
     Text(title, Modifier.namesPage(title).semantics { heading() }, style = Modemade.tokens.typography.hero)

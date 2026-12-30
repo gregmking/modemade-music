@@ -27,6 +27,7 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.settings.ThemeMode
 import com.gregmking.modemade.music.ui.MusicActions
 import com.gregmking.modemade.music.ui.MusicSettingIcon
+import com.gregmking.modemade.music.ui.musicSettingEnd
 import com.gregmking.modemade.music.ui.scanLine
 import com.gregmking.modemade.music.ui.PlatformMusicHeading
 import com.gregmking.modemade.music.ui.PlatformMusicSection
@@ -83,6 +84,7 @@ internal fun MusicSettingsScreen(
                 val scan = scanLine()
                 AppListRow(stringResource(R.string.ui_music_rescan),
                     leading = { MusicSettingIcon(UiSymbol.Refresh, SettingTone.Green, scan != null, scan?.progress) },
+                    trailing = musicSettingEnd(scan != null, scan?.progress),
                     subtitle = scan?.label ?: settings.lastSyncedAt?.let { stringResource(R.string.ui_parity_last_synced,
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(Date(it))) },
                     groupPosition = GroupPosition(1,2),onClick = basic::rescan)
@@ -95,11 +97,13 @@ internal fun MusicSettingsScreen(
             val restoring = state.backupActivity != null && !backingUp
             AppListGroup {
                 AppListRow(stringResource(if (backingUp) R.string.ui_parity_backing_up else R.string.ui_parity_backup_file),leading = { MusicSettingIcon(UiSymbol.Download, SettingTone.Cool, backingUp) },
+                    trailing = musicSettingEnd(backingUp),
                     groupPosition = GroupPosition(0,2),enabled = state.backupActivity == null,onClick = {
                         try { writer.launch("Modemade Music backup.json") }
                         catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_backup_failed)) }
                     })
                 AppListRow(stringResource(if (restoring) R.string.ui_parity_restoring else R.string.ui_parity_restore_file),leading = { MusicSettingIcon(UiSymbol.Undo, SettingTone.Cool, restoring) },
+                    trailing = musicSettingEnd(restoring),
                     groupPosition = GroupPosition(1,2),enabled = state.backupActivity == null,onClick = { restoreConfirm = true })
             }
         }

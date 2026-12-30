@@ -123,6 +123,9 @@ internal fun PlatformMusicEmpty(page: String, title: String, detail: String, act
 
 internal val PlatformFolderSide = 12.dp
 
+/** Whether a setting has an icon before its name. */
+internal const val PlatformSettingIcons = false
+
 @Composable
 internal fun PlatformFolderIntro(title: String, intro: String) = Column(Modifier.padding(bottom = 16.dp)) {
     NothingTitle(title)
