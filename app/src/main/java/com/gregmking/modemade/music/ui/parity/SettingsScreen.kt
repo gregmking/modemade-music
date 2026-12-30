@@ -139,7 +139,9 @@ internal fun backupMessage(resources: Resources,outcome: BackupOutcome): String 
         backupCountMessage(resources, R.string.ui_parity_backup_done,it.likes.size,it.playlists.size,it.plays.size)
     } ?: resources.getString(R.string.ui_parity_backup_failed)
     is BackupOutcome.Restored -> outcome.result?.let {
-        backupCountMessage(resources, R.string.ui_parity_restore_done,it.likes,it.playlists,it.plays)
+        if (it.likes == 0 && it.playlists == 0 && it.plays == 0) resources.getString(
+            if (it.settings || it.folderChanges.isNotEmpty()) R.string.ui_parity_restore_settings_only else R.string.ui_parity_restore_nothing_new)
+        else backupCountMessage(resources, R.string.ui_parity_restore_done,it.likes,it.playlists,it.plays)
     } ?: resources.getString(R.string.ui_parity_restore_failed)
 }
 
