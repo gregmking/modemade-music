@@ -103,7 +103,7 @@ internal fun PlatformMusicDetailHero(hero: MusicHero, play: LabeledAction, shuff
     val colors = Modemade.tokens.colors
     val shape = if (hero.artist) appPortraitShape(0) else RoundedCornerShape(CoverCorner)
     MaterialCoverHead(hero.title, { side ->
-        MusicArtwork(hero.artwork, Modifier.size(side).then(if (hero.coverKey != null) Modifier.pageCover(hero.coverKey, shape) else Modifier).clip(shape),
+        MusicArtwork(hero.artwork, Modifier.size(side).clip(shape),
             if (hero.artist) UiSymbol.Artists else UiSymbol.Albums, hero.title)
     }, Modifier.padding(bottom = 16.dp), Modifier.namesPage(hero.title), lines = {
         val style = MaterialTheme.typography.bodyMedium
