@@ -27,7 +27,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.gregmking.modemade.design.api.ThemeMode
-import com.gregmking.modemade.music.BuildConfig
 import com.gregmking.modemade.music.decodeImagesOnAnyComputer
 import com.gregmking.modemade.music.library.model.AlbumSort
 import com.gregmking.modemade.music.library.model.ArtistSort
@@ -368,13 +367,7 @@ class MusicRenderTest {
         rule.waitForIdle()
     }
 
-    private fun capture(name: String) {
-        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
-        assertTrue(bitmap.width > 0 && bitmap.height > 0)
-        val output = File("build/music-renders/${BuildConfig.FLAVOR}/$name.png")
-        output.parentFile?.mkdirs()
-        output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100,it)) }
-    }
+    private fun capture(name: String) = rule.onRoot().savePicture(name)
 
     private fun testArtwork(): String {
         val app = ApplicationProvider.getApplicationContext<Application>()

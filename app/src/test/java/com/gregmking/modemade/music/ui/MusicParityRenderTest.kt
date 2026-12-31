@@ -5,7 +5,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import android.app.Application
-import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
@@ -30,7 +29,6 @@ import com.gregmking.modemade.design.api.rememberAppSearchState
 import com.gregmking.modemade.design.api.SurfaceTone
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
-import com.gregmking.modemade.music.BuildConfig
 import com.gregmking.modemade.music.ExternalNavigationRequest
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.library.ListeningSummary
@@ -54,7 +52,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 import java.lang.reflect.Proxy
 import java.time.LocalDate
 
@@ -503,11 +500,5 @@ class MusicParityRenderTest {
         rule.mainClock.advanceTimeBy(450L)
         rule.waitForIdle()
     }
-    private fun capture(name: String) {
-        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
-        assertTrue(bitmap.width>0 && bitmap.height>0)
-        val output = File("build/music-renders/${BuildConfig.FLAVOR}/$name.png")
-        output.parentFile?.mkdirs()
-        output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
-    }
+    private fun capture(name: String) = rule.onRoot().savePicture(name)
 }
