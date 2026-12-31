@@ -28,7 +28,7 @@ Reference: [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/v1.9.3), c
 - [x] Portable backup/restore (songs missing, moved, duplicated, changed duration, unresolved references, idempotent re-import) and database migration tests; never wipe user-owned data for a schema change.
 - [x] Album artwork and optional online lyrics lookup (embedded preference, conservative identity matching and verified cache behavior); explicit privacy controls.
 - [x] Gapless playback, optional crossfade/ReplayGain, sleep timer, external audio intents and session resume.
-- [x] The home screen widget has eight layouts, from 2×1 to 4×4. Each look lays them out and draws the cover, progress and time; what they show and what their buttons do is shared. Progress moves every few seconds while the screen is on. With nothing playing, Play shuffles all songs.
+- [x] The home screen widget has eight sizes, from 2×1 to 4×4. Each look lays them out and draws the cover, progress and time; what they show and what their buttons do is shared. Progress moves every few seconds while the screen is on. With nothing playing, Play shuffles all songs.
 - [x] A second widget, Jump back in, has the last three albums played, and a tap plays one.
 - [x] The launcher says Music. The full name stays in the app's settings and notices.
 - [ ] Glyph Matrix on a Nothing Phone (3): written and compiled against a stand-in, off until the owner adds Nothing's kit, not tried on a phone. See `modemade-ui/docs/glyph-matrix.md`.

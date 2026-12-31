@@ -12,6 +12,7 @@ import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import com.gregmking.modemade.design.api.WidgetCover
+import com.gregmking.modemade.design.api.setCover
 import com.gregmking.modemade.design.api.widgetCoverFile
 import com.gregmking.modemade.music.MainActivity
 import com.gregmking.modemade.music.MusicApplication
@@ -93,9 +94,7 @@ class JumpBackWidget : AppWidgetProvider() {
                 setViewVisibility(place.album, if (album == null) View.INVISIBLE else View.VISIBLE)
                 if (album == null) continue
                 val picture = cover(album.artPath)?.let { SelectedSkin.widgetCover(it, (COVER_DP * density).roundToInt(), place.shape, density) }
-                setViewVisibility(place.cover, if (picture == null) View.GONE else View.VISIBLE)
-                setViewVisibility(place.placeholder, if (picture == null) View.VISIBLE else View.GONE)
-                if (picture != null) setImageViewBitmap(place.cover, picture)
+                setCover(place.cover, picture, place.placeholder)
                 setTextViewText(place.label, album.title)
                 setContentDescription(place.album, context.getString(R.string.jump_back_play, album.title))
                 setOnClickPendingIntent(place.album, MusicWidget.broadcastIntent(context, MusicWidget.ACTION_PLAY_ALBUM, 20 + index, album.id))

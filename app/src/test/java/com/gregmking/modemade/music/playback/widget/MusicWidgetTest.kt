@@ -21,6 +21,7 @@ import com.gregmking.modemade.design.api.WidgetCover
 import com.gregmking.modemade.design.api.WidgetInk
 import com.gregmking.modemade.design.api.WidgetLook
 import com.gregmking.modemade.design.api.widgetLook
+import com.gregmking.modemade.music.BuildConfig
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.playback.PlayArgs
@@ -91,6 +92,15 @@ class MusicWidgetTest {
             if (view.findViewById<View>(R.id.music_widget_title) != null) assertTrue(tier.name, view.texts().containsAll(listOf("Morning Light", "Juniper Vale")))
             assertEquals(tier.name, "Pause", view.findViewById<View>(R.id.music_widget_play_pause).contentDescription)
         }
+    }
+
+    @Test fun `three cells wide it's the strip without Next or the progress`() {
+        fun shown(tier: WidgetTier, state: WidgetState, id: Int) = draw(tier, state, look()).findViewById<View>(id)?.visibility == View.VISIBLE
+        for (tier in listOf(WidgetTier.Row, WidgetTier.LowRow)) for (state in listOf(song, idle)) for (id in listOf(R.id.music_widget_next, R.id.music_widget_progress))
+            assertFalse("$tier", shown(tier, state, id))
+        // Nothing's strip has neither, and says how far along it is around the cover.
+        val pixel = BuildConfig.FLAVOR == "material"
+        for (id in listOf(R.id.music_widget_next, R.id.music_widget_progress)) assertEquals(pixel, shown(WidgetTier.Strip, song, id))
     }
 
     @Test fun `with nothing playing Play shuffles, once there are songs to shuffle`() {

@@ -5,12 +5,10 @@ package com.gregmking.modemade.music.playback.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.appwidget.AppWidgetProviderInfo
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.format.DateUtils
@@ -32,8 +30,10 @@ import com.gregmking.modemade.design.api.WidgetLooks
 import com.gregmking.modemade.design.api.WidgetPaint
 import com.gregmking.modemade.design.api.WidgetRole
 import com.gregmking.modemade.design.api.fitButton
-import com.gregmking.modemade.design.api.setPictures
-import com.gregmking.modemade.design.api.widgetInk
+import com.gregmking.modemade.design.api.setCover
+import com.gregmking.modemade.design.api.setProgress
+import com.gregmking.modemade.design.api.setRing
+import com.gregmking.modemade.design.api.updateWidgetPreview
 import com.gregmking.modemade.music.MainActivity
 import com.gregmking.modemade.music.MusicApplication
 import com.gregmking.modemade.music.R
@@ -46,12 +46,12 @@ import com.gregmking.modemade.music.playback.PlaybackService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.delay
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -127,10 +127,6 @@ class MusicWidget : AppWidgetProvider() {
         private const val KEY_NEXT = "can_next"
         private const val KEY_POSITION = "position"
         private const val KEY_DURATION = "duration"
-        private const val KEY_PREVIEW_AT = "preview_at"
-
-        /** Android allows a widget preview only a few times an hour; a recent song is enough. */
-        private const val PREVIEW_EVERY_MS = 6 * 60 * 60 * 1000L
 
         internal const val ACTION_PLAY_PAUSE = "com.gregmking.modemade.music.widget.PLAY_PAUSE"
         internal const val ACTION_NEXT = "com.gregmking.modemade.music.widget.NEXT"
@@ -265,22 +261,13 @@ class MusicWidget : AppWidgetProvider() {
 
         /**
          * Android 15+ shows a generated preview in the widget picker: the real widget with nothing
-         * playing, instead of a static layout. At most every [PREVIEW_EVERY_MS], since Android limits
-         * how often it may be set.
+         * playing, instead of a static layout.
          */
         private fun updatePreview(context: Context) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val now = System.currentTimeMillis()
-            if (now - prefs.getLong(KEY_PREVIEW_AT, 0L) in 0 until PREVIEW_EVERY_MS) return
             // The picker shows the widget at the size it starts at.
-            val views = bindLayout(context, WidgetTier.Strip, emptyState(), look = null, canShuffle = true)
-            val set = AppWidgetManager.getInstance(context).setWidgetPreview(
-                ComponentName(context, MusicWidget::class.java),
-                AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
-                views,
-            )
-            if (set) prefs.edit { putLong(KEY_PREVIEW_AT, now) }
+            updateWidgetPreview(context, MusicWidget::class.java, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)) {
+                bindLayout(context, WidgetTier.Strip, emptyState(), look = null, canShuffle = true)
+            }
         }
 
         private fun saveState(context: Context, state: WidgetState) {
@@ -364,23 +351,18 @@ class MusicWidget : AppWidgetProvider() {
             }
 
         private fun RemoteViews.bindCover(tier: WidgetTier, state: WidgetState, look: WidgetLook?, shuffles: Boolean) {
-            setViewVisibility(R.id.music_widget_art, if (look != null) View.VISIBLE else View.GONE)
-            for (id in intArrayOf(R.id.music_widget_art_placeholder, R.id.music_widget_art_shape)) setViewVisibility(id, if (look != null) View.GONE else View.VISIBLE)
             setImageViewResource(R.id.music_widget_art_placeholder, if (shuffles) R.drawable.music_widget_ic_shuffle else R.drawable.music_widget_ic_music_note)
-            if (look != null) setImageViewBitmap(R.id.music_widget_art, when (tier.layout) {
-                R.layout.music_widget_square -> look.whole
-                R.layout.music_widget_wide, R.layout.music_widget_column, R.layout.music_widget_tall -> look.large
-                else -> look.row
-            })
+            setCover(R.id.music_widget_art, when (tier.layout) {
+                R.layout.music_widget_square -> look?.whole
+                R.layout.music_widget_wide, R.layout.music_widget_column, R.layout.music_widget_tall -> look?.large
+                else -> look?.row
+            }, R.id.music_widget_art_placeholder, R.id.music_widget_art_shape)
         }
 
         private fun RemoteViews.bindTime(context: Context, tier: WidgetTier, state: WidgetState, look: WidgetLook?, timed: Boolean) {
             val now = SystemClock.elapsedRealtime()
             val position = (state.positionMs + if (state.playing) now - state.at else 0L).coerceIn(0L, state.durationMs.coerceAtLeast(0L))
             val fraction = if (timed) position.toFloat() / state.durationMs else -1f
-            val density = context.resources.displayMetrics.density
-            fun px(dp: Int) = (dp * density).roundToInt()
-            fun ink(dark: Boolean) = SelectedSkin.widgetInk(context, look, dark)
 
             setViewVisibility(R.id.music_widget_time, if (timed) View.VISIBLE else View.GONE)
             if (timed) {
@@ -391,21 +373,15 @@ class MusicWidget : AppWidgetProvider() {
                 setChronometer(R.id.music_widget_time, now - position, words, state.playing)
             }
 
-            fun ring(dark: Boolean) = if (tier.ringDp == 0) null else SelectedSkin.widgetRing(px(tier.ringDp), density, fraction, ink(dark))
-            val (ringLight, ringDark) = ring(dark = false) to ring(dark = true)
-            setViewVisibility(R.id.music_widget_ring, if (ringLight != null) View.VISIBLE else View.GONE)
-            if (ringLight != null && ringDark != null) setPictures(R.id.music_widget_ring, ringLight, ringDark)
-
+            val ring = setRing(context, SelectedSkin, look, R.id.music_widget_ring, tier.ringDp, fraction)
             // A ring already says it, and large text takes the room.
-            val drawn = timed && tier.progressDp > 0 && !(tier == WidgetTier.Strip && (ringLight != null || context.resources.configuration.fontScale > PROGRESS_UP_TO))
+            val drawn = timed && tier.progressDp > 0 && !(tier == WidgetTier.Strip && (ring || context.resources.configuration.fontScale > PROGRESS_UP_TO))
             setViewVisibility(R.id.music_widget_progress, if (drawn) View.VISIBLE else View.GONE)
             if (!drawn) return
             val heard = state.mediaId?.let { levels?.invoke(it) }
             // Under two lines, two cells high, there's room for a line and not for a graph.
             val height = if (tier.tight) minOf(SelectedSkin.widgetProgressHeight, 16) else SelectedSkin.widgetProgressHeight
-            fun picture(dark: Boolean) = SelectedSkin.widgetProgress(px(tier.progressDp), px(height), density, fraction, ink(dark),
-                { heard?.at(it, state.durationMs) ?: UNHEARD })
-            setPictures(R.id.music_widget_progress, picture(dark = false), picture(dark = true))
+            setProgress(context, SelectedSkin, look, R.id.music_widget_progress, tier.progressDp, height, fraction, level = { heard?.at(it, state.durationMs) ?: UNHEARD })
         }
 
         private fun RemoteViews.bindColors(state: WidgetState, look: WidgetLook?) = WidgetPaint(this, SelectedSkin, look).run {
@@ -462,7 +438,10 @@ class MusicWidget : AppWidgetProvider() {
                 else -> open
             })
             button(R.id.music_widget_next, state.canNext, broadcastIntent(context, ACTION_NEXT, 2))
-            if (tier.layout == R.layout.music_widget_strip || tier.layout == R.layout.music_widget_square) setViewVisibility(R.id.music_widget_next, if (hasSong) View.VISIBLE else View.GONE)
+            when (tier.layout) {
+                R.layout.music_widget_row -> setViewVisibility(R.id.music_widget_next, View.GONE)
+                R.layout.music_widget_strip, R.layout.music_widget_square -> setViewVisibility(R.id.music_widget_next, if (hasSong) View.VISIBLE else View.GONE)
+            }
             button(R.id.music_widget_previous, state.canPrevious, broadcastIntent(context, ACTION_PREVIOUS, 3))
 
             // Only the largest has a row of buttons that would look broken without it.

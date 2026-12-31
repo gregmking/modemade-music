@@ -650,7 +650,7 @@ internal class PathlessOrphanIndex(
 /** Which backup operation is currently running, if any. */
 enum class BackupActivity { BackingUp, Restoring }
 
-/** Completed backup or restore result, delivered to the shell snackbar host. */
+/** Completed backup or restore result, shown by the shell as a message. */
 sealed interface BackupOutcome {
     data class BackedUp(val contents: BackupContents?) : BackupOutcome
     data class Restored(val result: RestoreResult?) : BackupOutcome

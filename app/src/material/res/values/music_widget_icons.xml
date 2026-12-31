@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The shared icons, under the names the widgets and launcher shortcuts use in both skins. -->
+    <drawable name="music_widget_ic_favorite">@drawable/modemade_ic_favorite</drawable>
+    <drawable name="music_widget_ic_favorite_filled">@drawable/modemade_ic_favorite_filled</drawable>
+    <drawable name="music_widget_ic_music_note">@drawable/modemade_ic_music_note</drawable>
+    <drawable name="music_widget_ic_pause_fill">@drawable/modemade_ic_pause_fill</drawable>
+    <drawable name="music_widget_ic_play_arrow_fill">@drawable/modemade_ic_play_arrow_fill</drawable>
+    <drawable name="music_widget_ic_repeat">@drawable/modemade_ic_repeat</drawable>
+    <drawable name="music_widget_ic_repeat_one">@drawable/modemade_ic_repeat_one</drawable>
+    <drawable name="music_widget_ic_search">@drawable/modemade_ic_search</drawable>
+    <drawable name="music_widget_ic_shuffle">@drawable/modemade_ic_shuffle</drawable>
+    <drawable name="music_widget_ic_skip_next_fill">@drawable/modemade_ic_skip_next_fill</drawable>
+    <drawable name="music_widget_ic_skip_previous_fill">@drawable/modemade_ic_skip_previous_fill</drawable>
+</resources>

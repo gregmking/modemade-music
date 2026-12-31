@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- One row looks the same however wide it is. -->
-    <item name="music_widget_row" type="layout">@layout/music_widget_strip</item>
-</resources>
