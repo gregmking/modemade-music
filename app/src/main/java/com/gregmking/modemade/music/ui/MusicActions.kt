@@ -33,7 +33,6 @@ internal interface MusicActions {
     fun clearUpNext()
 }
 
-
 /** A row tap (or its menu Play action) starts at the song in exactly the displayed collection. */
 internal sealed interface MusicTrackContext {
     data object AllSongs : MusicTrackContext

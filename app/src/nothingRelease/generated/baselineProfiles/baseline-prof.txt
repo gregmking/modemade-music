@@ -30905,7 +30905,7 @@ HSPLcom/gregmking/modemade/music/presentation/MusicViewModel;->setSearchQuery(Lj
 HSPLcom/gregmking/modemade/music/presentation/MusicViewModel;->small(Ljava/lang/String;)Ljava/lang/String;
 HSPLcom/gregmking/modemade/music/presentation/MusicViewModel;->smartName(Lcom/gregmking/modemade/music/library/SmartList;)Ljava/lang/String;
 PLcom/gregmking/modemade/music/presentation/MusicViewModel;->statsArtworkPath(Ljava/lang/String;Z)Ljava/lang/String;
-PLcom/gregmking/modemade/music/presentation/MusicViewModel;->trackMetadata(JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+PLcom/gregmking/modemade/music/presentation/MusicViewModel;->metadata(JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 Lcom/gregmking/modemade/music/presentation/MusicViewModel$$ExternalSyntheticLambda12;
 HSPLcom/gregmking/modemade/music/presentation/MusicViewModel$$ExternalSyntheticLambda12;-><init>()V
 HSPLcom/gregmking/modemade/music/presentation/MusicViewModel$$ExternalSyntheticLambda12;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
@@ -31163,9 +31163,9 @@ PLcom/gregmking/modemade/music/presentation/MusicViewModel$statsState$2;->create
 PLcom/gregmking/modemade/music/presentation/MusicViewModel$statsState$2;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 PLcom/gregmking/modemade/music/presentation/MusicViewModel$statsState$2;->invoke(Lkotlin/Triple;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 PLcom/gregmking/modemade/music/presentation/MusicViewModel$statsState$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
-PLcom/gregmking/modemade/music/presentation/MusicViewModel$trackMetadata$2;-><init>(Lcom/gregmking/modemade/music/presentation/MusicViewModel;JLkotlin/coroutines/Continuation;)V
-PLcom/gregmking/modemade/music/presentation/MusicViewModel$trackMetadata$2;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
-PLcom/gregmking/modemade/music/presentation/MusicViewModel$trackMetadata$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
+PLcom/gregmking/modemade/music/presentation/MusicViewModel$metadata$2;-><init>(Lcom/gregmking/modemade/music/presentation/MusicViewModel;JLkotlin/coroutines/Continuation;)V
+PLcom/gregmking/modemade/music/presentation/MusicViewModel$metadata$2;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
+PLcom/gregmking/modemade/music/presentation/MusicViewModel$metadata$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Lcom/gregmking/modemade/music/presentation/MusicViewModel_HiltModules$KeyModule;
 HSPLcom/gregmking/modemade/music/presentation/MusicViewModel_HiltModules$KeyModule;->provide()Z
 Lcom/gregmking/modemade/music/presentation/MusicViewModel_HiltModules_BindsModule_Binds_LazyMapKey;
