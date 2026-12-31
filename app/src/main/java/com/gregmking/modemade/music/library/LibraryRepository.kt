@@ -44,10 +44,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -77,29 +75,12 @@ class LibraryRepository @Inject constructor(
      */
     val songs: Flow<List<SongEntity>> = db.songs().observeAll().shareIn(scope, SharingStarted.Eagerly, replay = 1)
     val detailOrder: Flow<List<SongDetailOrder>> = db.songs().observeDetailOrder()
-    val rawGenres: Flow<List<String>> = db.songs().observeGenres()
     val songsWithGenre: Flow<List<SongEntity>> = songs.map { all -> all.filter { !it.genre.isNullOrEmpty() } }
     val stats: Flow<LibraryStats> = db.songs().observeLibraryStats()
-    val albumDatesAdded: Flow<Map<Long, Long>> = db.songs().observeAlbumDatesAdded()
-        .map { rows -> rows.associate { it.albumId to it.dateAdded } }
     val folders: Flow<List<FolderEntity>> = db.folders().observePresent()
     val scanState: StateFlow<ScanState> = scanner.state
     val lastSyncedAt: Flow<Long?> = settings.lastSyncedAt
 
-    /** Shared cover-art lookup map, built off the main thread so every screen has covers on frame 1. */
-    val covers: StateFlow<Covers> = db.albums().observeArtKeys()
-        .map { rows -> Covers(rows.associate { it.id to it.artKey }, ::smallArt) }
-        .flowOn(Dispatchers.Default)
-        .stateIn(scope, SharingStarted.Eagerly, Covers())
-
-    /** Shared album color seed map, live, built off the main thread. */
-    val seeds: StateFlow<Map<Long, Int>> = db.albums().observeSeedColors()
-        .map { rows -> rows.associate { it.id to it.seedColor } }
-        .flowOn(Dispatchers.Default)
-        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
-
-    fun artist(id: Long): Flow<ArtistEntity?> = db.artists().observe(id)
-    fun album(id: Long): Flow<AlbumEntity?> = db.albums().observe(id)
     suspend fun song(id: Long): SongEntity? = songsByIds(listOf(id)).firstOrNull()
 
     /** Resolve only indexed, permission-authorized IDs; retain order and repeated queue entries. */

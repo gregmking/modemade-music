@@ -160,7 +160,6 @@
     <string name="ui_parity_play_top_song">Play top song</string>
     <string name="ui_parity_share_recap">Share</string>
     <string name="ui_recap_share_title">My %1$d in music</string>
-    <string name="ui_recap_share_days">%1$d days</string>
     <string name="ui_recap_time_this_year">%1$s of music this year</string>
     <string name="ui_recap_time_that_year">%1$s of music in %2$d</string>
     <string name="ui_recap_busiest">You listened the most on %1$s.</string>

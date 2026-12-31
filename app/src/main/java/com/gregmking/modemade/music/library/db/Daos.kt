@@ -51,9 +51,6 @@ interface SongDao {
     @Query("SELECT COUNT(*) FROM song")
     fun observeCount(): Flow<Int>
 
-    @Query("SELECT DISTINCT genre FROM song WHERE genre IS NOT NULL AND genre != ''")
-    fun observeGenres(): Flow<List<String>>
-
     @Query(
         """SELECT
              (SELECT COUNT(*) FROM song) AS songs,
@@ -62,9 +59,6 @@ interface SongDao {
              (SELECT COALESCE(SUM(durationMs), 0) FROM song) AS durationMs""",
     )
     fun observeLibraryStats(): Flow<LibraryStats>
-
-    @Query("SELECT albumId, MAX(dateAdded) AS dateAdded FROM song GROUP BY albumId")
-    fun observeAlbumDatesAdded(): Flow<List<AlbumDateAdded>>
 
     /** Newest albums first, keeping each album's songs together in track order (matches Sorting.songs DateAdded). */
     @Query(
@@ -103,12 +97,6 @@ interface SongDao {
 interface AlbumDao {
     @Query("SELECT * FROM album ORDER BY sortTitle")
     fun observeAll(): Flow<List<AlbumEntity>>
-
-    @Query("SELECT id, artKey FROM album")
-    fun observeArtKeys(): Flow<List<AlbumArtKey>>
-
-    @Query("SELECT id, seedColor FROM album WHERE seedColor IS NOT NULL")
-    fun observeSeedColors(): Flow<List<AlbumSeedColor>>
 
     @Query("SELECT * FROM album")
     suspend fun getAll(): List<AlbumEntity>

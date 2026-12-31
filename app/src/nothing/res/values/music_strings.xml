@@ -48,4 +48,5 @@
     <string name="ui_recap_days_in_a_row">%1$s Your longest streak was %2$d days.</string>
     <string name="ui_recap_hours_short">%1$d hr</string>
     <string name="ui_recap_hours_minutes_short">%1$d hr %2$d min</string>
+    <string name="ui_recap_share_days">%1$d days</string>
 </resources>

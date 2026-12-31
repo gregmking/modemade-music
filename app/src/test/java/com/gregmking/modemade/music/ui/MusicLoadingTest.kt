@@ -1,20 +1,16 @@
 package com.gregmking.modemade.music.ui
 
 import android.app.Application
-import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import com.gregmking.modemade.music.BuildConfig
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicAlbumUi
@@ -23,7 +19,6 @@ import com.gregmking.modemade.music.presentation.MusicScanUi
 import com.gregmking.modemade.music.presentation.MusicTrackUi
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +26,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** What the app shows while it reads the music on the phone. */
 @RunWith(RobolectricTestRunner::class)
@@ -112,10 +106,5 @@ class MusicLoadingTest {
         rule.onNodeWithText("Reading song info", substring = true).assertDoesNotExist()
     }
 
-    private fun capture(name: String) {
-        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
-        val output = File("build/music-renders/${BuildConfig.FLAVOR}/$name.png")
-        output.parentFile?.mkdirs()
-        output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-    }
+    private fun capture(name: String) = rule.onRoot().savePicture(name)
 }

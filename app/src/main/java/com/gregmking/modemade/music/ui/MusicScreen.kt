@@ -447,7 +447,7 @@ internal fun MusicLibraryScaffold(library: MusicLibraryUiState, playback: Playba
     val parity = LocalMusicParity.current
     val browseState = rememberSaveableStateHolder()
     val field = nav.search.field
-    // The presenter debounces/cancels stale queries and uses Refrain's normalized
+    // The presenter debounces/cancels stale queries and uses the normalized
     // indexed search off the UI thread. Never scan the entire library on a keystroke.
     LaunchedEffect(field) {
         snapshotFlow { field.text.toString().trim() }.collect { actions.setSearchQuery(it) }

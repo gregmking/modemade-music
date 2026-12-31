@@ -14,7 +14,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Album covers for Android Auto. Covers live in Refrain's private files, which Auto can't
+ * Album covers for Android Auto. Covers live in the app's private files, which Auto can't
  * open, so this hands them out read-only, by file name, to Auto (checked: see [CarIds.isCar])
  * and nothing else.
  */

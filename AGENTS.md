@@ -2,7 +2,7 @@
 
 ## Scope
 
-Modemade Music is a fresh, local-first Android music-player project, not a rebrand in place of Refrain. The parity candidate integrates the pinned shared UI, shared local library, one Media3 media-library service and skin-specific real renderer; see [README](README.md), [architecture](ARCHITECTURE.md), [feature parity](docs/feature-parity.md), and [privacy scope](PRIVACY.md). Do not claim a feature is supported until implemented and verified.
+Modemade Music is a fresh, local-first Android music-player project, not a rebrand in place of Refrain. It integrates the pinned shared UI, shared local library, one Media3 media-library service and skin-specific real renderer; see [README](README.md), [architecture](ARCHITECTURE.md), [feature parity](docs/feature-parity.md), [library and data](docs/library-and-data.md), and [privacy scope](PRIVACY.md). Do not claim a feature is supported until implemented and verified.
 
 - Kotlin/Compose, AGP built-in Kotlin, Android 13+; use the checked-in Gradle wrapper with JDK 21 and JVM 17 app bytecode. Versions are in `gradle/libs.versions.toml` and `app/build.gradle.kts`.
 - Run the full both-flavor CI command from [CONTRIBUTING](CONTRIBUTING.md) before proposing a merge. Report checks actually run and any device/network/toolchain limits.

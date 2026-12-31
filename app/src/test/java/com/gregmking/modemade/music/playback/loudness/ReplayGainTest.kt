@@ -34,7 +34,7 @@ class ReplayGainTest {
     }
 
     @Test
-    fun gain_aimsAtRefrainsTarget_andRespectsThePeak() {
+    fun gain_aimsAtTheTarget_andRespectsThePeak() {
         // -18 → -16 LUFS is 2 dB louder than the tag says.
         assertEquals(-4.0, ReplayGain(trackGain = -6.0).gainDb(album = false)!!, 1e-9)
         // +5 dB would push a 0.9 peak past -1 dBFS; it stops at about +0.08 dB.

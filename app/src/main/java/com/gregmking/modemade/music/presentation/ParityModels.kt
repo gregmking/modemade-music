@@ -40,7 +40,6 @@ data class MusicStatisticsUiState(
     val years: List<Int> = emptyList(),
     val recapYear: Int? = null,
     val recap: ListeningSummary? = null,
-    val todayMinutes: Long? = null,
     val weeklyMinutes: Long? = null,
     val recapReadyYear: Int? = null,
 )
