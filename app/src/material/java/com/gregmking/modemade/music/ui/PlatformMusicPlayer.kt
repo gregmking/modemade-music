@@ -127,11 +127,11 @@ internal fun PlatformMusicLyrics(parts: MusicPlayerParts) {
     }
 }
 
-/** The line being sung stands out in weight and ink; its size stays, so the lines around it don't move. */
+/** The line being sung stands out in ink alone. Every line has one size and weight, so none wraps differently when its turn comes. */
 @Composable
 internal fun PlatformLyricLine(text: String, time: String, place: LyricPlace, modifier: Modifier) {
     val now = place == LyricPlace.Current
-    val alpha by animateFloatAsState(if (now) 1f else 0.74f, tween(240), label = "lyric-ink")
-    AppStyledText(text, MaterialTheme.typography.headlineMedium.copy(lineHeight = 36.sp, fontWeight = if (now) FontWeight.Bold else FontWeight.Medium),
+    val alpha by animateFloatAsState(if (now) 1f else 0.65f, tween(240), label = "lyric-ink")
+    AppStyledText(text, MaterialTheme.typography.headlineMedium.copy(lineHeight = 36.sp, fontWeight = FontWeight.Bold),
         modifier.padding(horizontal = 12.dp, vertical = 10.dp), onQuietContainer.copy(alpha = alpha))
 }
