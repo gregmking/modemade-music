@@ -39,7 +39,7 @@ data class ReplayGain(
         }
 
     /**
-     * The gain to Refrain's target, using the album's values for [album] when the file has them,
+     * The gain to the app's target, using the album's values for [album] when the file has them,
      * and kept below what the peak allows, the same as a measured gain. With no peak known (Opus
      * R128 tags carry none) a song is never raised, since nothing says how far it could go.
      * Album gain is held under the album's peak, so every track of the album gets the same gain;

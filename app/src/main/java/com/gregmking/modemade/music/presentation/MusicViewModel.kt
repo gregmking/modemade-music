@@ -477,15 +477,12 @@ class MusicViewModel @Inject constructor(
                 val selected = year?.takeIf { it in years }
                 val latest = if (date.month == Month.DECEMBER) date.year else date.year - 1
                 val ready = latest.takeIf { (date.month == Month.DECEMBER || date.dayOfYear <= 7) && it in years }
-                val todayRange = StatsRange(date.atStartOfDay(zone).toInstant().toEpochMilli(), date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
                 MusicStatisticsUiState(
                     period = period,
                     summary = listeningStats.summary(StatsRange.of(period, now, firstDay), zone),
                     years = years,
                     recapYear = selected,
                     recap = selected?.let { listeningStats.summary(StatsRange.year(it, zone), zone) },
-                    todayMinutes = listeningStats.minutes(todayRange),
-                    weeklyMinutes = listeningStats.minutes(StatsRange.of(StatsPeriod.Week, now, firstDay)),
                     recapReadyYear = ready,
                 )
             }.flowOn(Dispatchers.IO).routeStatsState(viewModelScope, MusicStatisticsUiState())

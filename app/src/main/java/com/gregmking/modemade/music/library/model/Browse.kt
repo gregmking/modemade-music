@@ -85,13 +85,6 @@ object Genres {
         for (s in songs) for (g in split(s.genre)) if (id(g) == id) return g
         return null
     }
-
-    /** Number of distinct genres across raw genre tags, without building or sorting song lists. */
-    fun count(rawGenres: Collection<String>): Int {
-        val seen = HashSet<String>()
-        for (raw in rawGenres) for (g in split(raw)) seen += g.lowercase(Locale.ROOT)
-        return seen.size
-    }
 }
 
 /** A subfolder: [coverAlbumId] is the album of the first song it plays, for its cover. */

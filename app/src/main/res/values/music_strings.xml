@@ -89,7 +89,6 @@
     <string name="ui_music_sort_letters">%1$s, A to Z</string>
     <string name="ui_music_sort_newest">%1$s, newest first</string>
     <string name="ui_music_sort_and_view">Sort and view</string>
-    <string name="ui_music_list_two">%1$s, %2$s</string>
     <string name="ui_music_hours_and">%1$s %2$s</string>
     <string name="ui_music_played_today">Played today</string>
     <string name="ui_music_played_last_night">Played last night</string>

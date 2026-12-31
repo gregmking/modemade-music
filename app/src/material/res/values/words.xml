@@ -26,4 +26,5 @@
     <string name="ui_recap_together_second">%1$s. Next was %2$s.</string>
     <string name="ui_recap_hours_minutes_short">%1$d hr %2$d min</string>
     <string name="ui_recap_days_in_a_row">%1$s Your longest streak was %2$d days.</string>
+    <string name="ui_music_list_two">%1$s, %2$s</string>
 </resources>

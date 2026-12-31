@@ -9,7 +9,7 @@ import android.util.Log
 import com.gregmking.modemade.music.playback.ExternalAudioAccess
 
 /**
- * Receives "Open with Refrain" for an audio file and hands it to [MainActivity], then closes;
+ * Receives "Open with" for an audio file and hands it to [MainActivity], then closes;
  * it never shows. Going through here means every open reaches the app: Android would otherwise
  * just bring back an app window already opened with the same file, without saying it was asked
  * again. The read permission for the file comes along, so the app can keep playing it.

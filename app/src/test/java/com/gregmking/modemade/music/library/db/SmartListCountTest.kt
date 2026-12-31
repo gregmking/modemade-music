@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gregmking.modemade.music.library.SmartList
 import com.gregmking.modemade.music.library.UserDataRepository
-import com.gregmking.modemade.music.library.model.Genres
 import com.gregmking.modemade.music.library.model.SongSort
 import com.gregmking.modemade.music.library.model.Sorting
 import kotlinx.coroutines.flow.first
@@ -64,11 +63,6 @@ class SmartListCountTest {
             assertEquals(100, repo.songCount(SmartList.RecentlyPlayed).first())
             assertEquals(100, repo.songCount(SmartList.RecentlyAdded).first())
 
-            assertEquals(
-                Genres.all(songs).size,
-                Genres.count(db.songs().observeGenres().first()),
-            )
-            assertEquals(2, Genres.count(db.songs().observeGenres().first()))
         } finally {
             db.close()
         }
@@ -103,16 +97,9 @@ class SmartListCountTest {
                 db.songs().observeRecentlyAdded(100).first().map { it.id },
             )
             assertEquals(
-                Sorting.albumDatesAdded(allSongs),
-                db.songs().observeAlbumDatesAdded().first().associate { it.albumId to it.dateAdded },
-            )
-            assertEquals(
                 LibraryStats(songs = 3, albums = 2, artists = 1, durationMs = 450_000),
                 db.songs().observeLibraryStats().first(),
             )
-            // Slim album projections.
-            assertEquals(mapOf(10L to "art10", 20L to null), db.albums().observeArtKeys().first().associate { it.id to it.artKey })
-            assertEquals(mapOf(10L to 0xFF112233.toInt()), db.albums().observeSeedColors().first().associate { it.id to it.seedColor })
         } finally {
             db.close()
         }

@@ -68,15 +68,6 @@ internal object SleepArgs {
  * Only shown where one is installed.
  */
 object Equalizer {
-    fun intent(context: Context, audioSession: Int): Intent =
-        Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
-            .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSession)
-            .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-            .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-
-    fun available(context: Context): Boolean =
-        Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).resolveActivity(context.packageManager) != null
-
     /** Tells equalizers our session opened or closed, so their settings apply to it. */
     fun announce(context: Context, audioSession: Int, open: Boolean) {
         val action = if (open) AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION else AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION

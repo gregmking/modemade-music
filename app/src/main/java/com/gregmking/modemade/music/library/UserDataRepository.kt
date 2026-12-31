@@ -158,13 +158,6 @@ class UserDataRepository @Inject constructor(private val db: MusicDatabase) {
         }
     }
 
-    /** Undoes [removeFromPlaylist]: puts [songId] back at [position], or at the end if the list has since shrunk. */
-    suspend fun insertIntoPlaylist(playlistId: Long, position: Int, songId: Long) = db.withTransaction {
-        val ids = dao.playlistSongIds(playlistId).toMutableList()
-        ids.add(position.coerceIn(0, ids.size), songId)
-        setPlaylistSongs(playlistId, ids)
-    }
-
     /** Guard undo against edits made after the removal, including invisible slots. */
     suspend fun insertIntoPlaylist(playlistId: Long, position: Int, songId: Long, expectedSlots: List<Long>): Boolean =
         withPlaylistEdit(playlistId, onBusy = { false }) {
