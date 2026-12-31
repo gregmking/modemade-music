@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.design.api.handOverLaunch
+import com.gregmking.modemade.music.library.LibrarySnapshot
 import com.gregmking.modemade.music.lyrics.LyricsViewModel
 import com.gregmking.modemade.music.presentation.MusicViewModel
 import com.gregmking.modemade.music.presentation.MusicStatisticsUiState
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.collect
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var levels: SoundLevelStore
+    @Inject lateinit var snapshot: LibrarySnapshot
     private val model: MusicViewModel by viewModels()
     private val lyricsModel: LyricsViewModel by viewModels()
     private val externalNavigation: ExternalNavigationState by viewModels()
@@ -240,6 +242,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Covers permission changes made outside the app as well as the request callback.
         model.refreshPermission()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Android backs the app up while it's closed.
+        if (!isChangingConfigurations) snapshot.saveSoon()
     }
 
     private companion object {

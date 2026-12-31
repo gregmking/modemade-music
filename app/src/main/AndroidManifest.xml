@@ -22,6 +22,8 @@
     <application
         android:name=".MusicApplication"
         android:allowBackup="true"
+        android:backupAgent=".library.LibraryBackupAgent"
+        android:fullBackupOnly="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:appCategory="audio"
         android:enableOnBackInvokedCallback="true"
