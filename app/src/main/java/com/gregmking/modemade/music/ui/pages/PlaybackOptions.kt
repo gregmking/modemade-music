@@ -112,7 +112,10 @@ internal fun MusicPlaybackPreferences(
     var preview by remember { mutableStateOf<Float?>(null) }
     val value = crossfadeSeconds.coerceIn(0, 12)
     val shown = preview?.let { (it * 12f).roundToInt() } ?: value
-    val count = if (lyricsOnline != null) 3 else 2
+    val equalizer = rememberEqualizerIntent(audioSessionId)
+    var equalizerFailed by remember(audioSessionId) { mutableStateOf(false) }
+    val openEqualizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+    val count = 2 + (if (lyricsOnline != null) 1 else 0) + (if (equalizer != null) 1 else 0)
     PlatformMusicSection(stringResource(R.string.ui_playback))
     AppListGroup {
         AppToggle(stringResource(R.string.ui_normalization), normalizationEnabled, setNormalization,
@@ -145,8 +148,13 @@ internal fun MusicPlaybackPreferences(
         if (lyricsOnline != null) AppToggle(stringResource(R.string.ui_lyrics_online), lyricsOnline, setLyricsOnline,
             detail = stringResource(R.string.ui_lyrics_online_privacy), groupPosition = GroupPosition(2, count),
             leading = { AppSettingIcon(UiSymbol.Lyrics, SettingTone.Warm) })
+        if (equalizer != null) AppListRow(stringResource(R.string.ui_equalizer),
+            leading = { AppSettingIcon(UiSymbol.Equalizer, SettingTone.Warm) },
+            trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(count - 1, count), onClick = {
+                equalizerFailed = try { openEqualizer.launch(equalizer); false } catch (_: ActivityNotFoundException) { true } catch (_: SecurityException) { true }
+            })
     }
-    MusicEqualizerAction(audioSessionId)
+    if (equalizerFailed) AppText(stringResource(R.string.ui_equalizer_unavailable), role = TextRole.Supporting, tone = TextTone.Error)
 }
 
 @Composable
@@ -172,25 +180,16 @@ internal fun MusicThemePreferences(
     }
 }
 
-/** Android manages effects for this actual Media3 session; hide the control if there is no handler. */
+/** Android manages effects for this actual Media3 session; null if there is no handler, so that the control is hidden. */
 @Composable
-internal fun MusicEqualizerAction(audioSessionId: Int) {
+private fun rememberEqualizerIntent(audioSessionId: Int): Intent? {
     val context = LocalContext.current
-    var failed by remember(audioSessionId) { mutableStateOf(false) }
-    val intent = remember(context, audioSessionId) {
+    return remember(context, audioSessionId) {
         Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
             .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
             .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
             .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-    }
-    val available = remember(context, audioSessionId) { audioSessionId > 0 && intent.resolveActivity(context.packageManager) != null }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
-    if (available) {
-        AppListRow(stringResource(R.string.ui_equalizer), leading = { AppSettingIcon(UiSymbol.Equalizer, SettingTone.Warm) },
-            trailing = { AppSymbol(UiSymbol.ChevronRight) }, onClick = {
-                failed = try { launcher.launch(intent); false } catch (_: ActivityNotFoundException) { true } catch (_: SecurityException) { true }
-            })
-        if (failed) AppText(stringResource(R.string.ui_equalizer_unavailable), role = TextRole.Supporting, tone = TextTone.Error)
+            .takeIf { audioSessionId > 0 && it.resolveActivity(context.packageManager) != null }
     }
 }
 

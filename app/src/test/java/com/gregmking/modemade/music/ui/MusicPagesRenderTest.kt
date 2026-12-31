@@ -7,7 +7,13 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.media.audiofx.AudioEffect
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
@@ -50,6 +56,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.lang.reflect.Proxy
@@ -478,6 +486,26 @@ class MusicPagesRenderTest {
         settle()
         rule.onNodeWithText("December 20",substring=true,useUnmergedTree=true).assertExists()
         capture("recap-light")
+    }
+
+    @Test fun theEqualizerKeepsItsDistanceFromTheSettingAboveIt() {
+        val app = RuntimeEnvironment.getApplication()
+        val panel = ComponentName("com.example.equalizer", "Panel")
+        shadowOf(app.packageManager).run {
+            addOrUpdateActivity(ActivityInfo().apply { packageName = panel.packageName; name = panel.className })
+            addIntentFilterForActivity(panel, IntentFilter(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply { addCategory(Intent.CATEGORY_DEFAULT) })
+        }
+        rule.setContent {
+            ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
+                AppSurface(Modifier.fillMaxSize(), SurfaceTone.Page) {
+                    Column { MusicPlaybackPreferences(false, {}, 0, {}, true, {}, audioSessionId = 1) }
+                }
+            }
+        }
+        val lyrics = rule.onNode(hasText("Online lyrics") and isToggleable()).fetchSemanticsNode().boundsInRoot
+        val equalizer = rule.onNode(hasText("Equalizer") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("$lyrics $equalizer", equalizer.top > lyrics.bottom)
+        capture("settings-playback")
     }
 
     private fun likedState(songs: List<MusicTrackUi>) = MusicPagesState(collections = MusicCollectionsUiState(loading = false),
