@@ -41,7 +41,6 @@ import com.gregmking.modemade.music.playback.SoundLevelStore
 import com.gregmking.modemade.music.ui.LocalMusicScan
 import com.gregmking.modemade.music.ui.LocalSongLevels
 import com.gregmking.modemade.music.ui.MusicScreen
-import com.gregmking.modemade.music.ui.ViewModelMusicActions
 import com.gregmking.modemade.music.ui.parity.*
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -174,10 +173,8 @@ class MainActivity : ComponentActivity() {
             }
             val playbackPosition = remember(playbackValue) { { playbackValue.value.positionMs } }
             val songLevels = remember(levels) { { id: Long -> levels.of(id.toString()) } }
-            val actions = remember(model) { ViewModelMusicActions(model) }
-            val parityActions = remember(model) { ViewModelParityActions(model) }
             val parityState = MusicParityState(collections,playlist,genre,folder,stats,settings,fileBusy,backupActivity)
-            val parity = MusicParityHost(parityState,parityActions,lyrics,
+            val parity = MusicParityHost(parityState,model,lyrics,
                 showLyrics = lyricsModel::show,
                 hideLyrics = lyricsModel::hide,
                 allowLyrics = { model.setLyricsOnline(true) },
@@ -192,7 +189,7 @@ class MainActivity : ComponentActivity() {
                                 searchState = search,
                                 playback = playback,
                                 playbackPosition = playbackPosition,
-                                actions = actions,
+                                actions = model,
                                 onRequestPermission = { requestAudio.launch(Manifest.permission.READ_MEDIA_AUDIO) },
                                 notificationOpenRequest = pendingNotificationOpen,
                                 shortcutRequest = pendingShortcut,

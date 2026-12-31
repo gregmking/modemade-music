@@ -264,26 +264,22 @@ class PlaybackService : MediaLibraryService() {
         return result()
     }
 
-    private suspend fun playPlaylistSlot(id: Long, position: Int, expectedId: Long): SessionResult {
-        val requested = ++generation
-        pendingInstall = null
-        pendingPlay?.complete(Unit)
-        val barrier = CompletableDeferred<Unit>()
-        pendingPlay = barrier
-        try {
-            awaitAudioPreferences()
-            val selection = queues.playlistSlot(id, position, expectedId)
-            if (requested != generation) return result(SessionError.ERROR_INVALID_STATE)
-            if (!permitted()) { permissionLost(); return result(SessionError.ERROR_PERMISSION_DENIED) }
-            if (selection == null) { publishError(R.string.music_playback_unavailable); return result(SessionError.ERROR_BAD_VALUE) }
-            return beginIndexed(selection.first, selection.second, false)
-        } finally {
-            barrier.complete(Unit)
-            if (pendingPlay === barrier) pendingPlay = null
+    private suspend fun playPlaylistSlot(id: Long, position: Int, expectedId: Long): SessionResult =
+        playLatest(shuffle = false) { queues.playlistSlot(id, position, expectedId) }
+
+    private suspend fun playContext(context: PlayContext, startId: Long?, shuffle: Boolean): SessionResult = playLatest(shuffle) {
+        val queue = queues.build(context)
+        val start = when {
+            queue.items.isEmpty() -> -1
+            startId != null -> queue.items.indexOfFirst { it.mediaId == startId.toString() }
+            shuffle -> Random.nextInt(queue.items.size)
+            else -> 0
         }
+        if (start < 0) null else queue to start
     }
 
-    private suspend fun playContext(context: PlayContext, startId: Long?, shuffle: Boolean): SessionResult {
+    /** Plays what [find] comes up with, a queue and where to start in it, unless something else was asked for meanwhile. */
+    private suspend fun playLatest(shuffle: Boolean, find: suspend () -> Pair<Queue, Int>?): SessionResult {
         val requested = ++generation
         pendingInstall = null
         pendingPlay?.complete(Unit)
@@ -291,23 +287,11 @@ class PlaybackService : MediaLibraryService() {
         pendingPlay = barrier
         try {
             awaitAudioPreferences()
-            val queue = queues.build(context)
+            val found = find()
             if (requested != generation) return result(SessionError.ERROR_INVALID_STATE)
             if (!permitted()) { permissionLost(); return result(SessionError.ERROR_PERMISSION_DENIED) }
-            if (queue.items.isEmpty()) {
-                publishError(R.string.music_playback_unavailable)
-                return result(SessionError.ERROR_BAD_VALUE)
-            }
-            val start = when {
-                startId != null -> queue.items.indexOfFirst { it.mediaId == startId.toString() }
-                shuffle -> Random.nextInt(queue.items.size)
-                else -> 0
-            }
-            if (start < 0) {
-                publishError(R.string.music_playback_unavailable)
-                return result(SessionError.ERROR_BAD_VALUE)
-            }
-            return beginIndexed(queue, start, shuffle)
+            if (found == null) { publishError(R.string.music_playback_unavailable); return result(SessionError.ERROR_BAD_VALUE) }
+            return beginIndexed(found.first, found.second, shuffle)
         } finally {
             barrier.complete(Unit)
             if (pendingPlay === barrier) pendingPlay = null

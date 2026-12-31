@@ -1,5 +1,7 @@
 package com.gregmking.modemade.music.presentation
 
+import com.gregmking.modemade.music.ui.MusicActions
+import com.gregmking.modemade.music.ui.parity.MusicParityActions
 import android.app.PendingIntent
 import android.content.ClipData
 import android.content.Context
@@ -59,7 +61,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.asStateFlow
-import java.time.Month
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.WeekFields
@@ -135,7 +136,7 @@ data class MusicLibraryUiState(
 /** The two skins receive identical immutable library and playback state, with ID-based actions. */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
-class MusicViewModel @Inject constructor(
+internal class MusicViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val userData: UserDataRepository,
     private val settings: SettingsRepository,
@@ -145,7 +146,7 @@ class MusicViewModel @Inject constructor(
     private val backup: BackupCoordinator,
     private val fileOpener: FileOpener,
     @ApplicationContext private val context: Context,
-) : ViewModel() {
+) : ViewModel(), MusicActions, MusicParityActions {
     private data class RawLibrary(val tracks: List<SongEntity>, val albums: List<AlbumEntity>, val artists: List<ArtistEntity>, val order: List<SongDetailOrder>)
     private data class Sorts(val artist: ArtistSort, val album: AlbumSort, val song: SongSort)
     private data class Presentation(
@@ -322,14 +323,14 @@ class MusicViewModel @Inject constructor(
             }.flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun selectPlaylist(id: Long?) { selectedPlaylist.value = id }
-    fun playPlaylist(id: Long, shuffle: Boolean = false) = withPlaybackSelection {
+    override fun selectPlaylist(id: Long?) { selectedPlaylist.value = id }
+    override fun playPlaylist(id: Long, shuffle: Boolean) = withPlaybackSelection {
         connection.play(PlayContext.Playlist(id), shuffle = shuffle)
     }
-    fun playPlaylistTrack(id: Long, songId: Long) = withPlaybackSelection {
+    override fun playPlaylistTrack(id: Long, songId: Long) = withPlaybackSelection {
         connection.play(PlayContext.Playlist(id), startSongId = songId)
     }
-    fun playPlaylistSlot(id: Long, position: Int, expectedSongId: Long) {
+    override fun playPlaylistSlot(id: Long, position: Int, expectedSongId: Long) {
         if (SmartList.of(id) != null) playPlaylistTrack(id, expectedSongId)
         else if (id > 0 && position >= 0) withPlaybackSelection { connection.playPlaylistSlot(id, position, expectedSongId) }
     }
@@ -343,9 +344,9 @@ class MusicViewModel @Inject constructor(
                 ?: MusicGenreDetailUiState(id, "", emptyList())
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun selectGenre(id: Long?) { selectedGenre.value = id }
-    fun playGenre(id: Long, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Genre(id), shuffle = shuffle) }
-    fun playGenreTrack(id: Long, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Genre(id), startSongId = songId) }
+    override fun selectGenre(id: Long?) { selectedGenre.value = id }
+    override fun playGenre(id: Long, shuffle: Boolean) = withPlaybackSelection { connection.play(PlayContext.Genre(id), shuffle = shuffle) }
+    override fun playGenreTrack(id: Long, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Genre(id), startSongId = songId) }
 
     private val selectedFolder = MutableStateFlow<String?>(null)
     val folderDetailState: StateFlow<MusicFolderDetailUiState?> =
@@ -360,18 +361,18 @@ class MusicViewModel @Inject constructor(
             }
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun selectFolder(path: String?) { selectedFolder.value = path }
-    fun playFolder(path: String, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Folder(Folders.id(path)), shuffle = shuffle) }
-    fun playFolderTrack(path: String, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Folder(Folders.id(path)), startSongId = songId) }
+    override fun selectFolder(path: String?) { selectedFolder.value = path }
+    override fun playFolder(path: String, shuffle: Boolean) = withPlaybackSelection { connection.play(PlayContext.Folder(Folders.id(path)), shuffle = shuffle) }
+    override fun playFolderTrack(path: String, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Folder(Folders.id(path)), startSongId = songId) }
 
-    fun artistLikedTracks(artistId: Long): Flow<List<MusicTrackUi>> =
+    override fun artistLikedTracks(artistId: Long): Flow<List<MusicTrackUi>> =
         combine(userData.likedBy(artistId), trackIndex, library.hasPermission) { songs, index, granted ->
             if (granted) songs.mapNotNull { index?.get(it.id) } else emptyList()
         }.flowOn(Dispatchers.Default)
-    fun playArtistLiked(artistId: Long, shuffle: Boolean = false) = withPlaybackSelection {
+    override fun playArtistLiked(artistId: Long, shuffle: Boolean) = withPlaybackSelection {
         connection.play(PlayContext.LikedByArtist(artistId), shuffle = shuffle)
     }
-    fun playArtistLikedTrack(artistId: Long, songId: Long) = withPlaybackSelection {
+    override fun playArtistLikedTrack(artistId: Long, songId: Long) = withPlaybackSelection {
         connection.play(PlayContext.LikedByArtist(artistId), startSongId = songId)
     }
 
@@ -386,40 +387,40 @@ class MusicViewModel @Inject constructor(
         }
     }
 
-    fun createPlaylist(name: String, trackIds: List<Long> = emptyList(), onCreated: (Long?) -> Unit = {}) {
+    override fun createPlaylist(name: String, trackIds: List<Long>, onCreated: (Long?) -> Unit) {
         if (name.isBlank()) { onCreated(null); return }
         action<Long?>(null, onCreated) { userData.createPlaylist(name, library.songsByIds(trackIds).map { it.id }) }
     }
-    fun renamePlaylist(id: Long, name: String, onResult: (Boolean) -> Unit = {}) {
+    override fun renamePlaylist(id: Long, name: String, onResult: (Boolean) -> Unit) {
         if (id <= 0 || name.isBlank()) { onResult(false); return }
         action(false, onResult) {
             if (userData.playlist(id).first() == null) false
             else { userData.renamePlaylist(id, name); true }
         }
     }
-    fun deletePlaylist(id: Long, onResult: (Boolean) -> Unit = {}) {
+    override fun deletePlaylist(id: Long, onResult: (Boolean) -> Unit) {
         if (id <= 0) { onResult(false); return }
         action(false, onResult) {
             if (userData.playlist(id).first() == null) false
             else { userData.deletePlaylist(id); true }
         }
     }
-    fun addPlaylistTracks(id: Long, trackIds: List<Long>, onResult: (Int?) -> Unit = {}) {
+    override fun addPlaylistTracks(id: Long, trackIds: List<Long>, onResult: (Int?) -> Unit) {
         if (id <= 0) { onResult(null); return }
         action<Int?>(null, onResult) {
             if (userData.playlist(id).first() == null) null
             else userData.addToPlaylist(id, library.songsByIds(trackIds).map { it.id })
         }
     }
-    fun reorderPlaylist(id: Long, positions: List<Int>, expectedSlots: List<Long>, onResult: (Boolean) -> Unit = {}) {
+    override fun reorderPlaylist(id: Long, positions: List<Int>, expectedSlots: List<Long>, onResult: (Boolean) -> Unit) {
         if (id <= 0) { onResult(false); return }
         action(false, onResult) { userData.reorderPlaylist(id, positions, expectedSlots) }
     }
-    fun removePlaylistTrack(id: Long, position: Int, expectedSlots: List<Long>, onResult: (Long?) -> Unit = {}) {
+    override fun removePlaylistTrack(id: Long, position: Int, expectedSlots: List<Long>, onResult: (Long?) -> Unit) {
         if (id <= 0) { onResult(null); return }
         action<Long?>(null, onResult) { userData.removeFromPlaylist(id, position, expectedSlots) }
     }
-    fun undoRemovePlaylistTrack(id: Long, position: Int, songId: Long, expectedSlots: List<Long>, onResult: (Boolean) -> Unit = {}) {
+    override fun undoRemove(id: Long, position: Int, songId: Long, expectedSlots: List<Long>, onResult: (Boolean) -> Unit) {
         if (id <= 0) { onResult(false); return }
         action(false, onResult) { userData.insertIntoPlaylist(id, position, songId, expectedSlots) }
     }
@@ -451,7 +452,7 @@ class MusicViewModel @Inject constructor(
             }
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicSearchUiState())
 
-    fun setSearchQuery(query: String) { searchQuery.value = query }
+    override fun setSearchQuery(query: String) { searchQuery.value = query }
 
     private val statsPeriod = MutableStateFlow(StatsPeriod.Week)
     private val recapYear = MutableStateFlow<Int?>(null)
@@ -461,9 +462,7 @@ class MusicViewModel @Inject constructor(
                 val zone = ZoneId.systemDefault()
                 val now = ZonedDateTime.now(zone)
                 val week = StatsRange.of(StatsPeriod.Week, now, WeekFields.of(Locale.getDefault()).firstDayOfWeek)
-                val latest = if (date.month == Month.DECEMBER) date.year else date.year - 1
-                val ready = latest.takeIf { (date.month == Month.DECEMBER || date.dayOfYear <= 7) &&
-                    listeningStats.hasRecap(it, zone) }
+                val ready = newRecapYear(date)?.takeIf { listeningStats.hasRecap(it, zone) }
                 MusicListeningHomeUiState(listeningStats.minutes(week), ready)
             }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), MusicListeningHomeUiState())
 
@@ -475,21 +474,19 @@ class MusicViewModel @Inject constructor(
                 val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
                 val years = recapYears(listeningStats.playYears(zone), date)
                 val selected = year?.takeIf { it in years }
-                val latest = if (date.month == Month.DECEMBER) date.year else date.year - 1
-                val ready = latest.takeIf { (date.month == Month.DECEMBER || date.dayOfYear <= 7) && it in years }
                 MusicStatisticsUiState(
                     period = period,
                     summary = listeningStats.summary(StatsRange.of(period, now, firstDay), zone),
                     years = years,
                     recapYear = selected,
                     recap = selected?.let { listeningStats.summary(StatsRange.year(it, zone), zone) },
-                    recapReadyYear = ready,
+                    recapReadyYear = newRecapYear(date)?.takeIf { it in years },
                 )
             }.flowOn(Dispatchers.IO).routeStatsState(viewModelScope, MusicStatisticsUiState())
 
-    fun selectStatsPeriod(period: StatsPeriod) { statsPeriod.value = period }
-    fun selectRecapYear(year: Int?) { recapYear.value = year }
-    fun statsArtworkPath(artKey: String?, large: Boolean = false): String? = if (large) this.large(artKey) else small(artKey)
+    override fun selectStatsPeriod(period: StatsPeriod) { statsPeriod.value = period }
+    override fun selectRecapYear(year: Int?) { recapYear.value = year }
+    override fun statsArtworkPath(artKey: String?, large: Boolean): String? = if (large) this.large(artKey) else small(artKey)
 
     private data class PlaybackSettings(val theme: ThemeMode, val lyrics: Boolean, val normalize: Boolean, val crossfade: Int)
     val settingsState: StateFlow<MusicSettingsUiState> =
@@ -498,26 +495,26 @@ class MusicViewModel @Inject constructor(
             MusicSettingsUiState(prefs.theme, prefs.lyrics, prefs.normalize, prefs.crossfade, synced, stats, restored = true)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MusicSettingsUiState())
 
-    fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { settings.setThemeMode(mode) } }
-    fun setLyricsOnline(enabled: Boolean) { viewModelScope.launch { settings.setLyricsOnline(enabled) } }
-    fun setNormalization(enabled: Boolean) { viewModelScope.launch { settings.setNormalizeVolume(enabled) } }
-    fun setCrossfadeSeconds(seconds: Int) { viewModelScope.launch { settings.setCrossfadeSeconds(seconds) } }
-    fun setSleepTimer(minutes: Int) = withPlaybackAccess { connection.setSleepTimer(minutes) }
+    override fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { settings.setThemeMode(mode) } }
+    override fun setLyricsOnline(enabled: Boolean) { viewModelScope.launch { settings.setLyricsOnline(enabled) } }
+    override fun setNormalization(enabled: Boolean) { viewModelScope.launch { settings.setNormalizeVolume(enabled) } }
+    override fun setCrossfadeSeconds(seconds: Int) { viewModelScope.launch { settings.setCrossfadeSeconds(seconds) } }
+    override fun setSleepTimer(minutes: Int) = withPlaybackAccess { connection.setSleepTimer(minutes) }
 
     // The caller launches SAF document pickers; only the explicitly returned content URI is used.
     val backupActivity = backup.activity
     val backupOutcomes = backup.outcomes
-    fun backUp(uri: Uri): Boolean = uri.scheme == "content" && backup.backUp(uri)
-    fun restore(uri: Uri): Boolean {
+    override fun backUp(uri: Uri): Boolean = uri.scheme == "content" && backup.backUp(uri)
+    override fun restore(uri: Uri): Boolean {
         library.refreshPermission()
         return library.hasPermission.value && uri.scheme == "content" && backup.restore(uri)
     }
     private val _playlistFileBusy = MutableStateFlow(false)
     val playlistFileBusy = _playlistFileBusy.asStateFlow()
-    fun importPlaylist(uri: Uri, onResult: (ImportResult?) -> Unit = {}) {
+    override fun importPlaylist(uri: Uri, onResult: (ImportResult?) -> Unit) {
         playlistFileAction<ImportResult?>(uri, null, onResult) { playlistImporter.import(uri) }
     }
-    fun exportPlaylist(id: Long, uri: Uri, onResult: (Boolean) -> Unit = {}) {
+    override fun exportPlaylist(id: Long, uri: Uri, onResult: (Boolean) -> Unit) {
         playlistFileAction(uri, false, onResult) {
             val smart = SmartList.of(id)
             val songs = if (smart != null) userData.songs(smart).first()
@@ -570,13 +567,13 @@ class MusicViewModel @Inject constructor(
     fun lyricsRequest(trackId: Long): LyricsRequest? = trackIndex.value?.get(trackId)?.let {
         LyricsRequest(Uri.parse(it.uri), it.title, it.artist, it.album, it.durationMs)
     }
-    fun currentLyricsRequest(): LyricsRequest? = playbackState.value.current?.let { current ->
+    override fun currentLyricsRequest(): LyricsRequest? = playbackState.value.current?.let { current ->
         trackIndex.value?.get(current.id)?.let { lyricsRequest(it.id) }
             ?: LyricsRequest(current.uri?.let(Uri::parse), current.title, current.artist, current.album, current.durationMs)
     }
 
     // Local file tools never act on arbitrary caller URIs; resolve the indexed ID first.
-    suspend fun trackMetadata(id: Long): MusicTrackMetadata? = withContext(Dispatchers.IO) {
+    override suspend fun metadata(id: Long): MusicTrackMetadata? = withContext(Dispatchers.IO) {
         val row = library.song(id) ?: return@withContext null
         val track = trackIndex.value?.get(id) ?: return@withContext null
         val details = try {
@@ -592,7 +589,7 @@ class MusicViewModel @Inject constructor(
         presentTrackMetadata(row, track, details.first, details.second, details.third)
     }
 
-    suspend fun shareTrack(id: Long): Intent? = withContext(Dispatchers.IO) {
+    override suspend fun shareTrack(id: Long): Intent? = withContext(Dispatchers.IO) {
         val row = library.song(id) ?: return@withContext null
         val uri = Uri.parse(row.uri)
         try {
@@ -604,7 +601,7 @@ class MusicViewModel @Inject constructor(
     }
 
     /** Only creates Android's own confirmation prompt. The renderer launches its IntentSender. */
-    suspend fun deleteTrackRequest(id: Long): PendingIntent? = withContext(Dispatchers.IO) {
+    override suspend fun deleteTrackRequest(id: Long): PendingIntent? = withContext(Dispatchers.IO) {
         val row = library.song(id) ?: return@withContext null
         try {
             MediaStore.createDeleteRequest(context.contentResolver, listOf(Uri.parse(row.uri)))
@@ -623,54 +620,54 @@ class MusicViewModel @Inject constructor(
     private fun small(key: String?) = library.smallArt(key)?.takeIf { it.isFile }?.absolutePath
     private fun large(key: String?) = library.largeArt(key)?.takeIf { it.isFile }?.absolutePath
     fun refreshPermission() = library.refreshPermission()
-    fun refresh() = library.refresh(asked = true)
-    fun rescan() = library.rescan()
-    fun setFolderEnabled(path: String, enabled: Boolean) = library.setFolderEnabled(path, enabled)
-    fun finishFolderSetup() = library.finishFolderSetup()
-    fun cancelFolderSetup() = library.cancelFolderSetup()
-    fun setAlbumsAsGrid(grid: Boolean) { viewModelScope.launch { settings.setAlbumsAsGrid(grid) } }
-    fun setArtistSort(sort: ArtistSort) { viewModelScope.launch { settings.setArtistSort(sort) } }
-    fun setAlbumSort(sort: AlbumSort) { viewModelScope.launch { settings.setAlbumSort(sort) } }
-    fun setSongSort(sort: SongSort) { viewModelScope.launch { settings.setSongSort(sort) } }
-    fun playTrack(id: Long, albumId: Long? = null) = withPlaybackSelection {
+    override fun refresh() = library.refresh(asked = true)
+    override fun rescan() = library.rescan()
+    override fun setFolderEnabled(path: String, enabled: Boolean) = library.setFolderEnabled(path, enabled)
+    override fun finishFolderSetup() = library.finishFolderSetup()
+    override fun cancelFolderSetup() = library.cancelFolderSetup()
+    override fun albumsAsGrid(grid: Boolean) { viewModelScope.launch { settings.setAlbumsAsGrid(grid) } }
+    override fun setArtistSort(sort: ArtistSort) { viewModelScope.launch { settings.setArtistSort(sort) } }
+    override fun setAlbumSort(sort: AlbumSort) { viewModelScope.launch { settings.setAlbumSort(sort) } }
+    override fun setSongSort(sort: SongSort) { viewModelScope.launch { settings.setSongSort(sort) } }
+    override fun playTrack(id: Long, albumId: Long?) = withPlaybackSelection {
         connection.play(albumId?.let { PlayContext.Album(it) } ?: PlayContext.AllSongs, startSongId = id)
     }
-    fun playAlbum(id: Long, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Album(id), shuffle = shuffle) }
-    fun playArtist(id: Long, shuffle: Boolean = false) = withPlaybackSelection { connection.play(PlayContext.Artist(id), shuffle = shuffle) }
-    fun playArtistTrack(artistId: Long, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Artist(artistId), startSongId = songId) }
-    fun shuffleAll() = withPlaybackSelection { connection.play(PlayContext.AllSongs, shuffle = true) }
-    fun setLiked(id: Long, liked: Boolean) = withPermission {
+    override fun playAlbum(id: Long, shuffle: Boolean) = withPlaybackSelection { connection.play(PlayContext.Album(id), shuffle = shuffle) }
+    override fun playArtist(id: Long, shuffle: Boolean) = withPlaybackSelection { connection.play(PlayContext.Artist(id), shuffle = shuffle) }
+    override fun playArtistTrack(artistId: Long, songId: Long) = withPlaybackSelection { connection.play(PlayContext.Artist(artistId), startSongId = songId) }
+    override fun shuffleAll() = withPlaybackSelection { connection.play(PlayContext.AllSongs, shuffle = true) }
+    override fun setLiked(id: Long, liked: Boolean) = withPermission {
         viewModelScope.launch {
             if (library.song(id) != null) userData.setLiked(id, liked)
         }
     }
-    fun enqueue(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue("song", id, next) }
-    fun enqueueAlbum(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.Album(id).kind, id, next) }
-    fun enqueueArtist(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.Artist(id).kind, id, next) }
-    fun enqueuePlaylist(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.Playlist(id).kind, id, next) }
-    fun enqueueGenre(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.Genre(id).kind, id, next) }
-    fun enqueueFolder(path: String, next: Boolean = false) = withPlaybackSelection {
+    override fun enqueue(id: Long, next: Boolean) = withPlaybackSelection { connection.enqueue("song", id, next) }
+    override fun enqueueAlbum(id: Long, next: Boolean) = withPlaybackSelection { connection.enqueue(PlayContext.Album(id).kind, id, next) }
+    override fun enqueueArtist(id: Long, next: Boolean) = withPlaybackSelection { connection.enqueue(PlayContext.Artist(id).kind, id, next) }
+    override fun enqueuePlaylist(id: Long, next: Boolean) = withPlaybackSelection { connection.enqueue(PlayContext.Playlist(id).kind, id, next) }
+    override fun enqueueGenre(id: Long, next: Boolean) = withPlaybackSelection { connection.enqueue(PlayContext.Genre(id).kind, id, next) }
+    override fun enqueueFolder(path: String, next: Boolean) = withPlaybackSelection {
         val id = Folders.id(path)
         connection.enqueue(PlayContext.Folder(id).kind, id, next)
     }
-    fun enqueueArtistLiked(id: Long, next: Boolean = false) = withPlaybackSelection { connection.enqueue(PlayContext.LikedByArtist(id).kind, id, next) }
-    fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long) = withPermission {
+    override fun enqueueArtistLiked(id: Long, next: Boolean) = withPlaybackSelection { connection.enqueue(PlayContext.LikedByArtist(id).kind, id, next) }
+    override fun moveQueue(from: Int, to: Int, expectedId: Long, queueRevision: Long, expectedTargetId: Long) = withPermission {
         connection.moveQueue(from, to, expectedId, queueRevision, expectedTargetId)
     }
-    fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long) = withPermission {
+    override fun removeQueueIndex(canonicalIndex: Int, expectedId: Long, queueRevision: Long) = withPermission {
         connection.removeQueueIndex(canonicalIndex, expectedId, queueRevision)
     }
-    fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long) = withPlaybackSelection {
+    override fun playQueueIndex(index: Int, expectedId: Long, queueRevision: Long) = withPlaybackSelection {
         connection.playQueueIndex(index, expectedId, queueRevision)
     }
-    fun clearUpNext() = withPermission { connection.clearUpNext() }
-    fun togglePlaying() = withPlaybackSelectionAccess { connection.togglePlaying() }
-    fun seekTo(positionMs: Long) = withPlaybackAccess { connection.seekTo(positionMs) }
-    fun previous() = withPlaybackSelectionAccess { connection.previous() }
-    fun next() = withPlaybackSelectionAccess { connection.next() }
-    fun toggleShuffle() = withPlaybackAccess { connection.toggleShuffle() }
-    fun cycleRepeat() = withPlaybackAccess { connection.cycleRepeat() }
-    fun connectPlayback() {
+    override fun clearUpNext() = withPermission { connection.clearUpNext() }
+    override fun togglePlaying() = withPlaybackSelectionAccess { connection.togglePlaying() }
+    override fun seekTo(positionMs: Long) = withPlaybackAccess { connection.seekTo(positionMs) }
+    override fun previous() = withPlaybackSelectionAccess { connection.previous() }
+    override fun next() = withPlaybackSelectionAccess { connection.next() }
+    override fun toggleShuffle() = withPlaybackAccess { connection.toggleShuffle() }
+    override fun cycleRepeat() = withPlaybackAccess { connection.cycleRepeat() }
+    override fun connectPlayback() {
         library.refreshPermission()
         connection.connect() // the controller itself enforces library permission or a valid external grant
     }

@@ -20,4 +20,11 @@ class RecapYearsTest {
         assertEquals(listOf(2026, 2023), recapYears(listOf(2023, 2026), LocalDate.of(2026, 12, 15)))
         assertEquals(listOf(2023), recapYears(listOf(2023, 2026), LocalDate.of(2026, 11, 30)))
     }
+
+    @Test fun aRecapIsNewFromDecemberThroughTheFirstWeekOfJanuary() {
+        assertEquals(null, newRecapYear(LocalDate.of(2026, 11, 30)))
+        assertEquals(2026, newRecapYear(LocalDate.of(2026, 12, 1)))
+        assertEquals(2026, newRecapYear(LocalDate.of(2027, 1, 7)))
+        assertEquals(null, newRecapYear(LocalDate.of(2027, 1, 8)))
+    }
 }

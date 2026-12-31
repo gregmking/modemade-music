@@ -23,8 +23,12 @@ internal fun today(
     }
 }.distinctUntilChanged()
 
+private fun lastRecapYear(today: LocalDate): Int = if (today.month == Month.DECEMBER) today.year else today.year - 1
+
+/** The year whose Recap is new, from December 1 through January 7. It still needs listening in that year. */
+internal fun newRecapYear(today: LocalDate): Int? =
+    lastRecapYear(today).takeIf { today.month == Month.DECEMBER || today.dayOfYear <= 7 }
+
 /** The current year becomes a Recap in December; gap years never acquire fake recaps. */
-internal fun recapYears(playYears: Collection<Int>, today: LocalDate): List<Int> {
-    val last = if (today.month == Month.DECEMBER) today.year else today.year - 1
-    return playYears.asSequence().filter { it <= last }.distinct().sortedDescending().toList()
-}
+internal fun recapYears(playYears: Collection<Int>, today: LocalDate): List<Int> =
+    playYears.asSequence().filter { it <= lastRecapYear(today) }.distinct().sortedDescending().toList()
