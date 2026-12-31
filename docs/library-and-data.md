@@ -4,7 +4,7 @@ Where this code came from, what it stores, and the limits it keeps. PRIVACY.md h
 
 ## Source
 
-The media scanner, Room models and migrations, folder choices, metadata grouping and matching, cover cache, user data, settings, presenters, playback features, manifest and backup rules are adapted from Greg King's MIT-licensed [Refrain v1.9.3](https://github.com/gregmking/Refrain/tree/711d7d3b56832b8f6f97a116242ef65b163a1960). Copyright (c) 2026 Greg King; see LICENSE. The tests derived from it use made-up names, metadata and lyric fragments. No music, artwork or lyric recordings are bundled.
+The media scanner, Room models and migrations, folder choices, metadata grouping and matching, cover cache, user data, settings, presenters, playback features, manifest and backup rules are adapted from Greg King's MIT-licensed Refrain v1.9.3 (commit `711d7d3b56832b8f6f97a116242ef65b163a1960`). Copyright (c) 2026 Greg King; see LICENSE. The tests derived from it use made-up names, metadata and lyric fragments. No music, artwork or lyric recordings are bundled.
 
 Music has its own package, settings and database. It never reads or migrates Refrain's data. The database keeps the source schema and migrations, with destructive fallback disabled. Some tables and preferences that no screen shows are kept on purpose, for library identity and migration.
 
