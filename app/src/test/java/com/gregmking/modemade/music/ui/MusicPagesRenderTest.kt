@@ -143,6 +143,45 @@ class MusicPagesRenderTest {
         capture("full-$scene-controls")
     }
 
+    @Test fun theSongsNameOpensItsAlbumAtTheSong() = opensAlbumAtSong(1f)
+
+    @Test @Config(qualifiers = "w900dp-h700dp-land-mdpi")
+    fun theSongsNameOpensItsAlbumAtTheSongInAWideWindow() = opensAlbumAtSong(1f)
+
+    @Test fun theSongsNameOpensItsAlbumAtTheSongInLargeText() = opensAlbumAtSong(1.5f)
+
+    /** Another album is open under the player, so its page is leaving while the song's arrives. */
+    private fun opensAlbumAtSong(scale: Float) {
+        rule.mainClock.autoAdvance = false
+        val calls = mutableListOf<Pair<String, List<Any?>>>()
+        val host = MusicPagesHost(MusicPagesState(), recording<MusicPageActions>(calls), LyricsPresentation(), {}, {}, {}, {}, null, {}, {})
+        val song = MusicTrackUi(1L, "Track 1", "Juniper Vale", "Northline", 10L, 20L, 252000L, "content://test/1", null, null, 1, 1)
+        val songs = (1..40).map { song.copy(id = it.toLong(), title = "Track $it", trackNo = it, discNo = if (it <= 20) 1 else 2, uri = "content://test/$it") }
+        val other = song.copy(id = 99L, title = "Elsewhere", album = "Other Album", albumId = 11L, uri = "content://test/99")
+        val library = MusicLibraryUiState(permissionGranted = true, onboarded = true, loading = false, foldersLoaded = true,
+            tracks = songs + other, albumTracks = mapOf(10L to songs, 11L to listOf(other)),
+            albums = listOf(MusicAlbumUi(10L, "Northline", "Juniper Vale", 20L, 40, 7560000L, null, null),
+                MusicAlbumUi(11L, "Other Album", "Juniper Vale", 20L, 1, 252000L, null, null)))
+        val playing = songs[34]
+        val playback = PlaybackState(connected = true, queue = listOf(PlaybackTrack(playing.id, playing.uri, playing.title, playing.artist, playing.album, playing.durationMs)),
+            playOrder = listOf(0), currentIndex = 0, durationMs = 252000L, playing = true, showPause = true, playWhenReady = true)
+        rule.setContent {
+            CompositionLocalProvider(LocalMusicPages provides host, LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) { MusicScreen(library, playback, recording<MusicActions>(calls), {}, {}) }
+            }
+        }
+        settle()
+        // In large text the mini player covers that album.
+        if (scale == 1f) { rule.onNode(hasTitle("Other Album")).performClick(); settle(); settle() }
+        rule.onNodeWithClickLabel("Open player, Track 35").performClick()
+        settle(); settle()
+        rule.onNodeWithClickLabel("Go to album").let { if (scale > 1.3f) it.performScrollTo() else it }.performClick()
+        repeat(4) { settle() }
+        rule.onNodeWithContentDescription("Song position").assertDoesNotExist()
+        rule.onNodeWithText("Track 34").assertIsDisplayed()
+        rule.onNodeWithText("Track 36").assertIsDisplayed()
+    }
+
     @Test fun storyAreaTapsMirrorAndDoNotInterceptChildControls() {
         var rtl by mutableStateOf(false)
         val taps=mutableListOf<Int>()
