@@ -10,8 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingBottom="17dp"
-        android:paddingTop="14dp">
+        android:paddingBottom="@dimen/jump_back_bottom"
+        android:paddingTop="@dimen/jump_back_top">
 
         <TextView
             android:id="@+id/jump_back_title"
@@ -19,17 +19,17 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="20dp"
             android:ellipsize="end"
-            android:fontFamily="@font/modemade_widget_title"
+            android:fontFamily="@font/jump_back_heading"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="@string/jump_back_in"
             android:textColor="@color/modemade_widget_title"
-            android:textSize="17sp" />
+            android:textSize="@dimen/jump_back_heading_text" />
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="11dp"
+            android:layout_marginTop="@dimen/jump_back_under_heading"
             android:layout_weight="1">
 
             <LinearLayout
@@ -37,7 +37,7 @@
                 android:layout_height="match_parent"
                 android:baselineAligned="false"
                 android:orientation="horizontal"
-                android:paddingHorizontal="13dp">
+                android:paddingHorizontal="@dimen/jump_back_sides">
 
                 <LinearLayout
                     android:id="@+id/jump_back_album_1"
@@ -61,7 +61,7 @@
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
                             android:scaleType="fitCenter"
-                            android:src="@drawable/modemade_widget_flower" />
+                            android:src="@drawable/jump_back_shape_1" />
 
                         <ImageView
                             android:id="@+id/jump_back_cover_1"
@@ -78,7 +78,7 @@
                         android:layout_width="match_parent"
                         android:layout_marginHorizontal="4dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="@dimen/jump_back_under_cover"
                         android:ellipsize="end"
                         android:fontFamily="@font/modemade_widget_title"
                         android:gravity="center_horizontal"
@@ -110,7 +110,7 @@
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
                             android:scaleType="fitCenter"
-                            android:src="@drawable/modemade_widget_cushion" />
+                            android:src="@drawable/jump_back_shape_2" />
 
                         <ImageView
                             android:id="@+id/jump_back_cover_2"
@@ -127,7 +127,7 @@
                         android:layout_width="match_parent"
                         android:layout_marginHorizontal="4dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="@dimen/jump_back_under_cover"
                         android:ellipsize="end"
                         android:fontFamily="@font/modemade_widget_title"
                         android:gravity="center_horizontal"
@@ -159,7 +159,7 @@
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
                             android:scaleType="fitCenter"
-                            android:src="@drawable/modemade_widget_round" />
+                            android:src="@drawable/jump_back_shape_3" />
 
                         <ImageView
                             android:id="@+id/jump_back_cover_3"
@@ -176,7 +176,7 @@
                         android:layout_width="match_parent"
                         android:layout_marginHorizontal="4dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="@dimen/jump_back_under_cover"
                         android:ellipsize="end"
                         android:fontFamily="@font/modemade_widget_title"
                         android:gravity="center_horizontal"

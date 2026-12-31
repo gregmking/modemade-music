@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The shared icons, under the names the widgets and launcher shortcuts use in both skins. Play and pause are the widget's own. -->
+    <drawable name="music_widget_ic_favorite">@drawable/modemade_n_heart</drawable>
+    <drawable name="music_widget_ic_favorite_filled">@drawable/modemade_n_heart_filled</drawable>
+    <drawable name="music_widget_ic_music_note">@drawable/modemade_n_audio_lines</drawable>
+    <drawable name="music_widget_ic_repeat">@drawable/modemade_n_repeat</drawable>
+    <drawable name="music_widget_ic_repeat_one">@drawable/modemade_n_repeat_1</drawable>
+    <drawable name="music_widget_ic_search">@drawable/modemade_n_search</drawable>
+    <drawable name="music_widget_ic_shuffle">@drawable/modemade_n_shuffle</drawable>
+    <drawable name="music_widget_ic_skip_next_fill">@drawable/modemade_n_skip_forward</drawable>
+    <drawable name="music_widget_ic_skip_previous_fill">@drawable/modemade_n_skip_back</drawable>
+</resources>
