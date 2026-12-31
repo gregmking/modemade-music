@@ -10,20 +10,20 @@ import org.junit.Assert.assertTrue
 
 /**
  * Saves a picture of this for review, as build/music-renders/<skin>/[name].png. Covers load and fade in on the real clock, which the test's
- * own doesn't wait for, so it's taken once it has looked the same [still] times in a row.
+ * own doesn't wait for, so it's taken once it has stopped changing.
  */
-internal fun SemanticsNodeInteraction.savePicture(name: String, still: Int = 2) {
+internal fun SemanticsNodeInteraction.savePicture(name: String) {
     var picture = captureToImage().asAndroidBitmap()
-    var same = 1
+    var still = false
     repeat(50) {
-        if (same >= still) return@repeat
+        if (still) return@repeat
         Thread.sleep(200)
         val next = captureToImage().asAndroidBitmap()
-        same = if (next.sameAs(picture)) same + 1 else 1
+        still = next.sameAs(picture)
         picture = next
     }
-    assertTrue("$name never stood still", same >= still)
     val output = File("build/music-renders/${BuildConfig.FLAVOR}", "$name.png")
     output.parentFile!!.mkdirs()
     output.outputStream().use { assertTrue(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    assertTrue("$name never stood still", still)
 }

@@ -63,10 +63,6 @@ internal object SleepArgs {
     fun minutes(args: Bundle): Int = args.getInt(MINUTES, OFF)
 }
 
-/**
- * The system's equalizer panel (MusicFX on Pixels) or an equalizer app, for our audio session.
- * Only shown where one is installed.
- */
 object Equalizer {
     /** Tells equalizers our session opened or closed, so their settings apply to it. */
     fun announce(context: Context, audioSession: Int, open: Boolean) {

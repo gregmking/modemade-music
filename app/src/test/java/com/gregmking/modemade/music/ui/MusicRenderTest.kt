@@ -164,6 +164,7 @@ class MusicRenderTest {
             }
         }
         settle()
+        waitForCoverDecode()
         capture("albums-large-text")
         rule.onNodeWithClickLabel("Open player, Morning Light").performClick()
         settle()
