@@ -56,7 +56,7 @@ internal fun PlatformMusicPlayer(parts: MusicPlayerParts) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    AppStyledText(parts.track.title, type.headline, Modifier.semantics { heading() }.basicMarquee(), maxLines = 1)
+                    AppStyledText(parts.track.title, type.headline, parts.albumLink().semantics { heading() }.basicMarquee(), maxLines = 1)
                     AppStyledText(parts.artistLine(), type.body, parts.artistLink(), colors.secondaryText, maxLines = 1)
                     facts(parts.facts)?.let { AppStyledText(it, type.supporting, color = colors.secondaryText, maxLines = 1) }
                 }

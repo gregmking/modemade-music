@@ -35,6 +35,15 @@ class MusicPresentationTest {
         assertEquals(tracks, sections.flatMap { it.second })
     }
 
+    @Test fun aSongsRowCountsTheAlbumsHeadAndItsDiscHeadings() {
+        val one = listOf(track(1, "A"), track(2, "B"))
+        val two = listOf(track(3, "C"))
+        assertEquals(2, albumRowIndex(listOf(one), 2))
+        assertEquals(3, albumRowIndex(listOf(one, two), 2))
+        assertEquals(5, albumRowIndex(listOf(one, two), 3))
+        assertEquals(null, albumRowIndex(listOf(one, two), 9))
+    }
+
     private fun track(id: Long, title: String, album: Long = 10L, disc: Int? = null, no: Int? = null) =
         MusicTrackUi(id,title,"Artist","Album",album,1L,1000L,"content://test/$id",null,null,no,disc)
 }

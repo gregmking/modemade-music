@@ -50,6 +50,7 @@ import com.gregmking.modemade.music.library.model.SongSort
 import com.gregmking.modemade.music.library.model.TagNormalizer
 import com.gregmking.modemade.music.presentation.*
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 
 internal enum class MusicTab { Artists, Albums, Songs, Library }
 internal enum class MusicRoute {
@@ -77,6 +78,8 @@ internal class MusicNavigation(val search: AppSearchState) {
     var playerMore by mutableStateOf(false)
     var trackMenu by mutableStateOf<TrackMenuRequest?>(null)
     var groupMenu by mutableStateOf<MusicGroupTarget?>(null)
+    /** The song an album's page is to show when it opens. */
+    var songToShow by mutableStateOf<Long?>(null)
     private val history = mutableStateListOf<MusicDestination>()
     /** The page on screen, and the one Back returns to. */
     val page get() = route?.let { MusicPage(it, id, path, history.size + 1) } ?: MusicPage.Root
@@ -91,6 +94,8 @@ internal class MusicNavigation(val search: AppSearchState) {
         search.stepAside()
         this.route = route; this.id = id; this.path = path
     }
+    /** Leaves the player for the album, at one of its songs. */
+    fun openAlbumAt(albumId: Long, songId: Long) { closePlayer(); songToShow = songId; open(MusicRoute.Album, albumId) }
     /** Picking from the list beside a page swaps that page, so Back doesn't step through each one looked at. */
     fun replace(route: MusicRoute, id: Long) { history.clear(); this.route = null; open(route, id) }
     var besideList by mutableStateOf(false)
@@ -328,7 +333,7 @@ private fun MusicPageOverlays(library: MusicLibraryUiState, playback: PlaybackSt
     if (track != null) {
         fun dismiss() { nav.trackMenu = null; nav.playerMore = false }
         MusicSongToolsPanel(track,library,playback,pages.state,actions,pages.actions,play = menu?.play ?: actions::togglePlaying,
-            goAlbum = { nav.closePlayer(); nav.open(MusicRoute.Album,it) },
+            goAlbum = { nav.openAlbumAt(it,track.id) },
             goArtist = { nav.closePlayer(); nav.open(MusicRoute.Artist,it) },
             onDismiss = ::dismiss,onMessage = pages.onMessage,showPlay = menu != null,
             playerRows = if (menu != null) null else ({ PlayerRows(library,playback,nav,pages.onMessage) }))
@@ -823,6 +828,34 @@ private fun LazyListScope.trackRows(tracks: List<MusicTrackUi>, library: MusicLi
     }
 }
 
+/** Where a song is in an album's list: under the album's head, and a heading for each disc when there are more. */
+internal fun albumRowIndex(discs: List<List<MusicTrackUi>>, songId: Long): Int? {
+    var row = 1
+    discs.forEach { songs ->
+        if (discs.size > 1) row++
+        val at = songs.indexOfFirst { it.id == songId }
+        if (at >= 0) return row + at
+        row += songs.size
+    }
+    return null
+}
+
+/** Brings the song the album was opened for into view, unless all of it already is. */
+@Composable
+private fun ShowSong(nav: MusicNavigation, list: LazyListState, discs: List<List<MusicTrackUi>>) {
+    val song = nav.songToShow ?: return
+    // Another album's page can still be on its way out; the request isn't for that one.
+    val row = remember(discs, song) { albumRowIndex(discs, song) } ?: return
+    LaunchedEffect(song, row) {
+        val layout = snapshotFlow { list.layoutInfo }.first { it.totalItemsCount > row }
+        val seen = layout.visibleItemsInfo.firstOrNull { it.index == row }
+        val end = layout.viewportEndOffset - layout.afterContentPadding
+        // A quarter of the way down, like the current line of the lyrics.
+        if (seen == null || seen.offset < 0 || seen.offset + seen.size > end) list.scrollToItem(row, -layout.viewportSize.height / 4)
+        nav.songToShow = null
+    }
+}
+
 @Composable
 private fun MusicDetail(page: MusicPage, list: LazyListState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation) {
     val pages = LocalMusicPages.current
@@ -857,19 +890,22 @@ private fun MusicDetail(page: MusicPage, list: LazyListState, library: MusicLibr
             val album = remember(library.albums, page.id) { library.albums.firstOrNull { it.id == page.id } }
             val tracks = library.albumTracks[page.id].orEmpty()
             if (album == null) AppStatus(StatusKind.Empty, stringResource(R.string.ui_music_empty_detail))
-            else MusicSwipeList(Modifier.fillMaxSize(), list, contentPadding = musicPagePadding()) {
-                item("album-hero") {
-                    PlatformMusicDetailHero(MusicHero(album.title, album.artist, album.largeArtworkPath ?: album.artworkPath, tracks.size, album.durationMs,
-                        year = album.year, quality = albumQuality(tracks), onByline = { nav.open(MusicRoute.Artist, album.artistId) }),
-                        LabeledAction(stringResource(R.string.ui_music_play), { actions.playAlbum(album.id) }, playback.connected && tracks.isNotEmpty(), { AppSymbol(UiSymbol.Play) }),
-                        LabeledAction(stringResource(R.string.ui_music_shuffle), { actions.playAlbum(album.id, true) }, playback.connected && tracks.isNotEmpty(), { AppSymbol(UiSymbol.Shuffle) }))
+            else {
+                val discs = remember(tracks) { tracks.groupBy { it.discNo ?: 1 } }
+                ShowSong(nav, list, discs.values.toList())
+                MusicSwipeList(Modifier.fillMaxSize(), list, contentPadding = musicPagePadding()) {
+                    item("album-hero") {
+                        PlatformMusicDetailHero(MusicHero(album.title, album.artist, album.largeArtworkPath ?: album.artworkPath, tracks.size, album.durationMs,
+                            year = album.year, quality = albumQuality(tracks), onByline = { nav.open(MusicRoute.Artist, album.artistId) }),
+                            LabeledAction(stringResource(R.string.ui_music_play), { actions.playAlbum(album.id) }, playback.connected && tracks.isNotEmpty(), { AppSymbol(UiSymbol.Play) }),
+                            LabeledAction(stringResource(R.string.ui_music_shuffle), { actions.playAlbum(album.id, true) }, playback.connected && tracks.isNotEmpty(), { AppSymbol(UiSymbol.Shuffle) }))
+                    }
+                    discs.forEach { (disc,rows) ->
+                        if(discs.size>1) item("disc-$disc") { PlatformMusicSection(stringResource(R.string.ui_disc,disc)) }
+                        trackRows(rows, library, playback, actions, nav, MusicTrackContext.Album(album.id), album.artist)
+                    }
+                    item("album-foot") { PlatformMusicListFoot(tracks.size, album.durationMs) }
                 }
-                val discs = tracks.groupBy { it.discNo ?: 1 }
-                discs.forEach { (disc,rows) ->
-                    if(discs.size>1) item("disc-$disc") { PlatformMusicSection(stringResource(R.string.ui_disc,disc)) }
-                    trackRows(rows, library, playback, actions, nav, MusicTrackContext.Album(album.id), album.artist)
-                }
-                item("album-foot") { PlatformMusicListFoot(tracks.size, album.durationMs) }
             }
         }
         MusicRoute.Artist -> {
