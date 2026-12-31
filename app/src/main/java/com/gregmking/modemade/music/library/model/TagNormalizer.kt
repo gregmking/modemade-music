@@ -2,6 +2,7 @@ package com.gregmking.modemade.music.library.model
 
 import java.text.Normalizer
 import java.util.Locale
+import com.gregmking.modemade.common.searchKey
 
 /**
  * Pure functions that turn raw, messy tag values into clean, sortable library data.
@@ -22,7 +23,6 @@ object TagNormalizer {
     private val leadingArticle = Regex("^(the|a|an)\\s+", RegexOption.IGNORE_CASE)
     private val leadingSymbols = Regex("^[^\\p{L}\\p{N}]+")
     private val allMarks = Regex("\\p{M}+")
-    private val combiningMarks = Regex("\\p{Mn}+")
     private val nonWordChars = Regex("[^\\p{L}\\p{M}\\p{N}]+")
     private val nonAlphaNum = Regex("[^\\p{L}\\p{N}]+")
 
@@ -96,13 +96,6 @@ object TagNormalizer {
         }
         return hash
     }
-
-    /**
-     * Text as search compares it: lowercase, accents removed ("Ólafur" -> "olafur", "Ça" -> "ca").
-     * The search index stores names this way and queries are folded the same.
-     */
-    fun searchKey(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(combiningMarks, "").lowercase(Locale.ROOT)
 
     /**
      * A search query's words, each folded by [searchKey]: "Dark Sid" -> ["dark", "sid"]. Marks

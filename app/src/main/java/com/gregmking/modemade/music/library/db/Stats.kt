@@ -3,6 +3,7 @@ package com.gregmking.modemade.music.library.db
 import androidx.room.Dao
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
+import com.gregmking.modemade.common.ListenTime
 
 /*
  * Listening stats, read from the play history. Every query takes a time range in epoch
@@ -53,9 +54,6 @@ data class TopAlbum(
     val artKey: String?,
     val seedColor: Int?,
 )
-
-/** When a listen began, and how long it played. */
-data class ListenTime(val playedAt: Long, val ms: Long)
 
 /** Changes whenever a listen is added or an in-progress listen's played time grows. */
 data class PlayStamp(val count: Int, val totalMs: Long)

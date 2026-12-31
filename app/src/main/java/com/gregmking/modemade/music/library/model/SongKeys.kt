@@ -1,6 +1,7 @@
 package com.gregmking.modemade.music.library.model
 
 import java.util.Locale
+import com.gregmking.modemade.common.searchKey
 import com.gregmking.modemade.music.library.db.SongEntity
 
 /**
@@ -17,7 +18,7 @@ object SongKeys {
 
     /** Pathless keys remain distinct from volume/folder-qualified song keys. */
     internal fun identityNames(title: String, artist: String, album: String): List<String> =
-        listOf(title, artist, album).map(TagNormalizer::searchKey)
+        listOf(title, artist, album).map(::searchKey)
 
     internal fun identityKey(title: String, artist: String, album: String, durationMs: Long?, rounded: Boolean = false): String {
         val names = identityNames(title, artist, album)
@@ -89,9 +90,9 @@ object SongKeys {
     fun tags(relativePath: String, title: String, artist: String, album: String, durationMs: Long, uri: String? = null): String =
         qualify(listOf(
             relativePath.trimEnd('/').lowercase(Locale.ROOT),
-            TagNormalizer.searchKey(title),
-            TagNormalizer.searchKey(artist),
-            TagNormalizer.searchKey(album),
+            searchKey(title),
+            searchKey(artist),
+            searchKey(album),
             ((durationMs + 500) / 1000).toString(),
         ).joinToString("\u001F"), volume(uri))
 }

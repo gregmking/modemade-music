@@ -6,12 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
-import android.graphics.Canvas
-import android.graphics.drawable.Icon
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.createBitmap
+import com.gregmking.modemade.design.api.shortcutIcon
 
 /**
  * Long-press shortcuts on the launcher icon: Shuffle all, Liked songs, and Search.
@@ -51,7 +48,7 @@ object AppShortcuts {
         action: String,
     ): ShortcutInfo = ShortcutInfo.Builder(context, id)
         .setShortLabel(context.getString(label))
-        .setIcon(adaptiveShortcutIcon(context, iconRes))
+        .setIcon(SelectedSkin.shortcutIcon(context, iconRes))
         .setIntent(intent(context, action))
         .build()
 
@@ -60,21 +57,4 @@ object AppShortcuts {
         Intent(context, MainActivity::class.java)
             .setAction(action)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-
-    /** Renders a Material You tinted adaptive shortcut icon matching Pixel's first-party apps. */
-    private fun adaptiveShortcutIcon(context: Context, @DrawableRes iconRes: Int): Icon {
-        val size = 108
-        val bitmap = createBitmap(size, size)
-        val canvas = Canvas(bitmap)
-        val bg = ContextCompat.getColor(context, SelectedSkin.widgetColors.accent)
-        val fg = ContextCompat.getColor(context, SelectedSkin.widgetColors.onAccent)
-        canvas.drawColor(bg)
-        ContextCompat.getDrawable(context, iconRes)?.mutate()?.let { drawable ->
-            drawable.setTint(fg)
-            val pad = (size * 0.30f).toInt()
-            drawable.setBounds(pad, pad, size - pad, size - pad)
-            drawable.draw(canvas)
-        }
-        return Icon.createWithAdaptiveBitmap(bitmap)
-    }
 }

@@ -1,5 +1,7 @@
 package com.gregmking.modemade.music.library.model
 
+import com.gregmking.modemade.common.searchKey
+
 /** Raw tag values from one source (the file itself, or MediaStore's copy). All nullable, all untrusted. */
 data class RawTags(
     val title: String? = null,
@@ -33,7 +35,7 @@ object SongResolver {
     /** Discard an invalid tag and let the ordinary lower-priority source/fallback win. */
     internal fun boundedRaw(value: String?): String? = value?.takeIf { it.length <= MAX_LABEL_CHARS }
     private fun label(value: String?): String? = TagNormalizer.clean(boundedRaw(value))
-        ?.takeIf { TagNormalizer.searchKey(it).length <= MAX_LABEL_CHARS }
+        ?.takeIf { searchKey(it).length <= MAX_LABEL_CHARS }
 
     fun resolve(file: RawTags, store: RawTags, fileName: String, relativePath: String): ResolvedTags {
         val folder = TagNormalizer.lastFolder(relativePath)

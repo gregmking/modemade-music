@@ -14,11 +14,11 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
+import com.gregmking.modemade.common.StatsPeriod
+import com.gregmking.modemade.common.playedMinutes
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.library.ListeningSummary
-import com.gregmking.modemade.music.library.StatsPeriod
-import com.gregmking.modemade.music.library.playedMinutes
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicStatisticsUiState

@@ -1,5 +1,6 @@
 package com.gregmking.modemade.music.presentation
 
+import com.gregmking.modemade.common.searchKey
 import com.gregmking.modemade.music.library.SearchResults
 import com.gregmking.modemade.music.library.db.PlaylistSummary
 import com.gregmking.modemade.music.library.db.SongEntity
@@ -31,7 +32,7 @@ internal fun liveSearchUi(
     if (q.isEmpty()) return@flatMapLatest flowOf(SearchUi("", SearchResults.Empty))
     val words = TagNormalizer.searchWords(q)
     if (words.isEmpty()) return@flatMapLatest flowOf(SearchUi(q, SearchResults.Empty))
-    fun matches(name: String) = words.isNotEmpty() && TagNormalizer.searchKey(name).let { key -> words.all { it in key } }
+    fun matches(name: String) = words.isNotEmpty() && searchKey(name).let { key -> words.all { it in key } }
     // Re-run FTS when the library changes; re-filter genres and playlists live as they update.
     val dbResults = songs.mapLatest { search(q) }
     combine(dbResults, genres, playlists) { results, allGenres, allPlaylists ->

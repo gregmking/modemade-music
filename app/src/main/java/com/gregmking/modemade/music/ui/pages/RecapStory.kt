@@ -2,9 +2,9 @@ package com.gregmking.modemade.music.ui.pages
 
 import android.content.res.Resources
 import android.text.format.DateFormat
+import com.gregmking.modemade.common.playedMinutes
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.library.ListeningSummary
-import com.gregmking.modemade.music.library.playedMinutes
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import java.text.NumberFormat
 import java.time.LocalDate
