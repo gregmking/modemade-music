@@ -147,6 +147,13 @@ internal class MusicPlayerParts(
     @Composable
     fun artistLine() = if (playback.buffering) stringResource(R.string.ui_music_buffering) else track.artist
 
+    /** On the song's name: opens its album, at the song. Not clipped, which would cut into large letters. */
+    @Composable
+    fun albumLink(modifier: Modifier = Modifier): Modifier = if (known == null) modifier
+        else modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_go_album)) {
+            nav.openAlbumAt(known.albumId, known.id)
+        }
+
     @Composable
     fun artistLink(modifier: Modifier = Modifier): Modifier = if (known == null) modifier
         else modifier.clip(Modemade.tokens.shapes.control).clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_go_artist)) {
@@ -308,7 +315,7 @@ private fun PlayerControls(parts: MusicPlayerParts) = Column(Modifier.fillMaxWid
     parts.Problems()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            AppStyledText(parts.track.title, Modemade.tokens.typography.hero, Modifier.semantics { heading() }, maxLines = 4)
+            AppStyledText(parts.track.title, Modemade.tokens.typography.hero, parts.albumLink().semantics { heading() }, maxLines = 4)
             AppText(parts.artistLine(), parts.artistLink(Modifier.heightIn(min = 48.dp)).wrapContentHeight(), TextRole.Title, TextTone.Secondary, maxLines = 2)
         }
         parts.Like()

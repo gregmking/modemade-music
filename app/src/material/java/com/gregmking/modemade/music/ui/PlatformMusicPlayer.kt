@@ -81,7 +81,7 @@ internal fun PlatformMusicPlayer(parts: MusicPlayerParts) {
         stage = {
             MaterialPlayerStage(parts.track.title, { side ->
                 MusicSkipSlide(parts.cover, Skip, Modifier.size(side).clip(RoundedCornerShape(PlayerCorner))) { MusicCover(it, Modifier.size(side)) }
-            }, beside = { parts.Like() }) {
+            }, beside = { parts.Like() }, titleModifier = parts.albumLink()) {
                 // The time under the finger takes this line's place.
                 val quiet by animateFloatAsState(if (parts.scrubbing) 0f else 1f, tween(140), label = "artist")
                 AppStyledText(parts.artistLine(), type.bodyLarge, parts.artistLink(Modifier.alpha(quiet)), colors.secondaryText, maxLines = 1)
