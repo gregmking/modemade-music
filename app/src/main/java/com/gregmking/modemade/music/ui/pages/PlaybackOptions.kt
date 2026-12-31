@@ -57,7 +57,7 @@ internal fun MusicSleepTimerPanel(
         endOfSong -> stringResource(R.string.ui_sleep_end_status)
         endsAt > 0L -> stringResource(R.string.ui_sleep_countdown,
             String.format(locale, "%d:%02d", remaining / 60L, remaining % 60L))
-        else -> stringResource(R.string.ui_sleep_description)
+        else -> null
     }
     // Screen readers get the actual deadline only when the timer changes, not every tick.
     val announcement = if (endsAt > 0L) stringResource(R.string.ui_sleep_deadline,
@@ -71,9 +71,9 @@ internal fun MusicSleepTimerPanel(
     )
     MusicModalPanel(stringResource(R.string.ui_sleep_timer), onDismiss) {
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item("status") {
+            if (status != null) item("status") {
                 PlatformSleepStatus(status, timerOn, Modifier.clearAndSetSemantics {
-                    liveRegion = LiveRegionMode.Polite; contentDescription = announcement
+                    liveRegion = LiveRegionMode.Polite; contentDescription = announcement ?: status
                 })
             }
             if (endsAt > 0L) item("extend") {

@@ -55,7 +55,7 @@
     <string name="ui_music_empty_action">Choose a folder</string>
     <string name="ui_music_empty_detail">No songs here</string>
     <string name="ui_music_permission_title">Your music, right here</string>
-    <string name="ui_music_permission_detail">Let Music find the audio on this phone so it can play it. Your files stay where they are.</string>
+    <string name="ui_music_permission_detail">Let Music find the audio on this phone so it can play it.</string>
     <string name="ui_music_permission_allow">Allow access</string>
     <string name="ui_music_permission_settings">Open settings</string>
     <string name="ui_music_folders">Music folders</string>

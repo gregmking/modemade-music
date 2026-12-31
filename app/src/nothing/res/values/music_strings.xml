@@ -4,7 +4,7 @@
     <string name="ui_music_empty_title">No music on this phone</string>
     <string name="ui_music_empty_detail_library">Add music files to your phone to see them here</string>
     <string name="ui_music_permission_title">Allow access to music</string>
-    <string name="ui_music_permission_detail">Music needs access to the audio files on your phone. Your files stay where they are.</string>
+    <string name="ui_music_permission_detail">Music needs access to the audio files on your phone.</string>
     <string name="ui_music_folders_intro">Choose which folders to include in your library</string>
     <string name="ui_music_folders_empty_detail">Add music files to your phone, then refresh</string>
     <string name="ui_music_folders_choose_one">Choose at least one folder that contains songs</string>
@@ -22,10 +22,9 @@
     <!-- Under the artist in the player: the song's place on its album. -->
     <string name="ui_music_fact_track">Track %1$d of %2$d</string>
 
-    <string name="ui_sleep_description">Stop music after a set time</string>
     <string name="ui_normalization_description">Play all songs at a similar volume</string>
     <string name="ui_crossfade_description">Overlap the end of one song with the start of the next</string>
-    <string name="ui_lyrics_online_privacy">While lyrics are open, each song’s title, artist, album and length are sent to LRCLIB to search for its lyrics. Nothing is sent while they’re closed.</string>
+    <string name="ui_lyrics_online_privacy">While lyrics are open, each song’s title, artist, album and length are sent to LRCLIB to search for its lyrics.</string>
     <string name="ui_lyrics_enable_detail">While lyrics are open, each song’s title, artist, album and length will be sent to LRCLIB to search for its lyrics. You can turn this off in Settings.</string>
     <string name="ui_lyrics_lookup_disclosure">Search LRCLIB for lyrics? The song’s title, artist, album and length will be sent.</string>
     <string name="ui_lyrics_allow_lookup">Search for lyrics</string>
@@ -40,7 +39,6 @@
 
     <string name="ui_no_listening">No listening history yet</string>
     <string name="ui_listening_empty">Play music to see your top songs, artists and albums</string>
-    <string name="ui_listening_private">Your listening history stays on this phone</string>
     <string name="ui_estimated_history">Some older listening times are estimated</string>
     <string name="ui_peak_hour">Most active around %1$s · %2$d min</string>
     <string name="ui_peak_day">Most active on %1$s · %2$d min</string>

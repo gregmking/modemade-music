@@ -9,11 +9,9 @@
     <string name="ui_music_folders_empty_detail">Copy music to this phone, then refresh</string>
     <string name="ui_music_folders_choose_one">Choose at least one folder with songs</string>
     <string name="music_widget_description">See what’s playing and control playback</string>
-    <string name="ui_sleep_description">Music stops when the timer ends</string>
     <string name="ui_no_playlists">Playlists you create appear here</string>
     <string name="ui_no_listening">No listening yet</string>
-    <string name="ui_listening_private">Your top songs appear here after you play music. Your history stays on this phone.</string>
-    <string name="ui_listening_empty">Your top songs appear here after you play music. Your history stays on this phone.</string>
+    <string name="ui_listening_empty">Your top songs appear here after you play music</string>
     <string name="ui_estimated_history">Some older listening times are estimates</string>
     <string name="ui_delete_track_confirm">“%1$s” will be permanently deleted from this phone. Android will ask you to confirm.</string>
     <string name="ui_recap_song">Your most played song</string>
