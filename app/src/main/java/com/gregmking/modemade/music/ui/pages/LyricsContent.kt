@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.clickable
@@ -38,7 +38,7 @@ internal fun MusicLyricsContent(
 ) {
     if (request == null) {
         Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-            AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_lyrics_unavailable))
+            AppStatus(StatusKind.Empty,stringResource(R.string.ui_lyrics_unavailable))
         }
         return
     }
@@ -46,20 +46,20 @@ internal fun MusicLyricsContent(
     var confirmEnable by remember(request) { mutableStateOf(false) }
     // Offered only while online lyrics are off; once on, opening this view looks them up.
     val authorize = { confirmEnable=true }
-    if(confirmEnable) AppDialog(stringResource(R.string.ui_parity_lyrics_enable_title),stringResource(R.string.ui_parity_lyrics_enable_detail),
-        stringResource(R.string.ui_parity_lyrics_enable_confirm),stringResource(R.string.ui_parity_cancel),
+    if(confirmEnable) AppDialog(stringResource(R.string.ui_lyrics_enable_title),stringResource(R.string.ui_lyrics_enable_detail),
+        stringResource(R.string.ui_lyrics_enable_confirm),stringResource(R.string.ui_cancel),
         onConfirm={confirmEnable=false;allowOnline()},onDismiss={confirmEnable=false})
     when (current) {
         is LyricsState.Found -> Column(modifier.fillMaxSize()) {
             val sourceLabel = when (current.source) {
-                LyricsSource.Embedded -> R.string.ui_parity_lyrics_source_embedded
-                LyricsSource.Cached -> R.string.ui_parity_lyrics_source_cached
-                LyricsSource.Online -> R.string.ui_parity_lyrics_source_online
+                LyricsSource.Embedded -> R.string.ui_lyrics_source_embedded
+                LyricsSource.Cached -> R.string.ui_lyrics_source_cached
+                LyricsSource.Online -> R.string.ui_lyrics_source_online
             }
             if (canOfferSyncedLookup(request, current, onlineSettingEnabled)) {
-                AppText(stringResource(R.string.ui_parity_lyrics_lookup_disclosure), Modifier.padding(horizontal = 16.dp),
+                AppText(stringResource(R.string.ui_lyrics_lookup_disclosure), Modifier.padding(horizontal = 16.dp),
                     role = TextRole.Supporting, tone = TextTone.Secondary)
-                AppButton(stringResource(R.string.ui_parity_lyrics_lookup_synced), authorize,
+                AppButton(stringResource(R.string.ui_lyrics_lookup_synced), authorize,
                     modifier = Modifier.padding(horizontal = 16.dp), kind = ButtonKind.Text)
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -71,32 +71,32 @@ internal fun MusicLyricsContent(
                         item("source") { LyricsSourceNote(stringResource(sourceLabel)) }
                     }
                     Lyrics.Instrumental -> Box(Modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-                        AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_lyrics_instrumental))
+                        AppStatus(StatusKind.Empty,stringResource(R.string.ui_lyrics_instrumental))
                     }
                 }
             }
         }
         LyricsState.LookupOff -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-            AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_lyrics_not_embedded),
-                detail = stringResource(R.string.ui_parity_lyrics_lookup_disclosure),
-                action = LabeledAction(stringResource(R.string.ui_parity_lyrics_allow_lookup),authorize))
+            AppStatus(StatusKind.Empty,stringResource(R.string.ui_lyrics_not_embedded),
+                detail = stringResource(R.string.ui_lyrics_lookup_disclosure),
+                action = LabeledAction(stringResource(R.string.ui_lyrics_allow_lookup),authorize))
         }
         LyricsState.Loading -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-            AppLoading(stringResource(R.string.ui_parity_lyrics_loading))
+            AppLoading(stringResource(R.string.ui_lyrics_loading))
         }
         LyricsState.Offline -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-            AppStatus(StatusKind.Error,stringResource(R.string.ui_parity_lyrics_offline),
+            AppStatus(StatusKind.Error,stringResource(R.string.ui_lyrics_offline),
                 action = LabeledAction(stringResource(R.string.ui_music_retry),retry))
         }
         LyricsState.Failed -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-            AppStatus(StatusKind.Error,stringResource(R.string.ui_parity_lyrics_failed),
+            AppStatus(StatusKind.Error,stringResource(R.string.ui_lyrics_failed),
                 action = LabeledAction(stringResource(R.string.ui_music_retry),retry))
         }
         LyricsState.NotFound -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-            AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_lyrics_unavailable))
+            AppStatus(StatusKind.Empty,stringResource(R.string.ui_lyrics_unavailable))
         }
         LyricsState.Untagged -> Box(modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-            AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_lyrics_untagged))
+            AppStatus(StatusKind.Empty,stringResource(R.string.ui_lyrics_untagged))
         }
     }
 }
@@ -112,7 +112,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, position: ()->Long, durationMs:
     val selectedIndex by remember(lines,position) {
         derivedStateOf(structuralEqualityPolicy()) { Lrc.activeIndex(lines,position()) }
     }
-    val currentLabel = stringResource(R.string.ui_parity_lyrics_current)
+    val currentLabel = stringResource(R.string.ui_lyrics_current)
     var manualUntil by remember { mutableLongStateOf(0L) }
     val dragging by list.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(dragging) { if(dragging) manualUntil=Long.MAX_VALUE else if(manualUntil==Long.MAX_VALUE) manualUntil=android.os.SystemClock.elapsedRealtime()+3000L }

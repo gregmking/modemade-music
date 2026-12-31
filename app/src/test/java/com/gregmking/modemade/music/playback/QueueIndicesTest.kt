@@ -8,7 +8,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class PlaybackParityStateTest {
+class QueueIndicesTest {
     @Test fun sameSessionExtrasRetainSleepAudioAndError() {
         val timer = SleepTimer(endsAt = 42_000)
         val extras = SessionExtras.bundle(timer, 9).apply {

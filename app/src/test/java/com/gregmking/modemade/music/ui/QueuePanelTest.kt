@@ -19,9 +19,9 @@ import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
-import com.gregmking.modemade.music.ui.parity.MusicParityActions
-import com.gregmking.modemade.music.ui.parity.MusicQueuePanel
-import com.gregmking.modemade.music.ui.parity.savableQueueIds
+import com.gregmking.modemade.music.ui.pages.MusicPageActions
+import com.gregmking.modemade.music.ui.pages.MusicQueuePanel
+import com.gregmking.modemade.music.ui.pages.savableQueueIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,7 +65,7 @@ class QueuePanelTest {
         var closed = false
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
-                if (!closed) MusicQueuePanel(state, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) { closed = true }
+                if (!closed) MusicQueuePanel(state, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicPageActions>(), {}) { closed = true }
             }
         }
         rule.onNodeWithText("Save as playlist").performClick()
@@ -83,7 +83,7 @@ class QueuePanelTest {
     @Test fun theHandleMovesARowForTalkBackWhereItCanGo() {
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
-                MusicQueuePanel(playback, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
+                MusicQueuePanel(playback, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicPageActions>(), {}) {}
             }
         }
         // Song 1 again, then song 2, come after the current one.
@@ -111,13 +111,13 @@ class QueuePanelTest {
     }
 
     @Test fun movingTheTopSongLaterHoldsTheListsPlace() = holdsPlace {
-        MusicQueuePanel(it, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
+        MusicQueuePanel(it, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicPageActions>(), {}) {}
     }
 
     @Test fun draggingTheHandleMovesTheSong() {
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
-                MusicQueuePanel(long, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicParityActions>(), {}) {}
+                MusicQueuePanel(long, MusicLibraryUiState(), recording<MusicActions>(), recording<MusicPageActions>(), {}) {}
             }
         }
         rule.dragFirstHandleDown(rows = 1.2f)

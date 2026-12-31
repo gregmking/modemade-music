@@ -41,7 +41,7 @@ import com.gregmking.modemade.music.playback.SoundLevelStore
 import com.gregmking.modemade.music.ui.LocalMusicScan
 import com.gregmking.modemade.music.ui.LocalSongLevels
 import com.gregmking.modemade.music.ui.MusicScreen
-import com.gregmking.modemade.music.ui.parity.*
+import com.gregmking.modemade.music.ui.pages.*
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.collect
@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
         pendingDeleteId = null
         if(id != null && result.resultCode == Activity.RESULT_OK) {
             model.onTrackDeleted(id)
-            deleteNotice = getString(R.string.ui_parity_track_deleted)
+            deleteNotice = getString(R.string.ui_track_deleted)
         }
     }
     private fun requestTrackDeletion(id:Long,request:PendingIntent):Boolean {
@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
             val failure = externalNavigation.failedNonce
             LaunchedEffect(failure) {
                 if (failure != 0L) {
-                    message = resources.getString(R.string.ui_parity_open_file_failed)
+                    message = resources.getString(R.string.ui_open_file_failed)
                     externalNavigation.clearFailure(failure)
                 }
             }
@@ -173,8 +173,8 @@ class MainActivity : ComponentActivity() {
             }
             val playbackPosition = remember(playbackValue) { { playbackValue.value.positionMs } }
             val songLevels = remember(levels) { { id: Long -> levels.of(id.toString()) } }
-            val parityState = MusicParityState(collections,playlist,genre,folder,stats,settings,fileBusy,backupActivity)
-            val parity = MusicParityHost(parityState,model,lyrics,
+            val pagesState = MusicPagesState(collections,playlist,genre,folder,stats,settings,fileBusy,backupActivity)
+            val pages = MusicPagesHost(pagesState,model,lyrics,
                 showLyrics = lyricsModel::show,
                 hideLyrics = lyricsModel::hide,
                 allowLyrics = { model.setLyricsOnline(true) },
@@ -183,7 +183,7 @@ class MainActivity : ComponentActivity() {
             ModemadeTheme(SelectedSkin,ThemeMode.valueOf(settings.themeMode.name)) {
                 PlatformMusicHaptics {
                     FoldAwareWindow {
-                        CompositionLocalProvider(LocalMusicParity provides parity, LocalSongLevels provides songLevels, LocalMusicScan provides model.scanState) {
+                        CompositionLocalProvider(LocalMusicPages provides pages, LocalSongLevels provides songLevels, LocalMusicScan provides model.scanState) {
                             MusicScreen(
                                 library = library,
                                 searchState = search,
@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 externalOpenRequest = externalNavigation.pending,
                                 onExternalOpenHandled = { nonce, ok ->
-                                    if (externalNavigation.consume(nonce) && !ok) message = resources.getString(R.string.ui_parity_open_file_failed)
+                                    if (externalNavigation.consume(nonce) && !ok) message = resources.getString(R.string.ui_open_file_failed)
                                 },
                                 onNotificationOpenHandled = { request ->
                                     if (pendingNotificationOpen == request) pendingNotificationOpen = 0L

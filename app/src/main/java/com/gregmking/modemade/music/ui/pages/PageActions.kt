@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import android.app.PendingIntent
 import android.content.Intent
@@ -12,7 +12,7 @@ import com.gregmking.modemade.music.settings.ThemeMode
 import kotlinx.coroutines.flow.Flow
 
 /** App-owned feature state. A skin renderer sees no database, repository or Media3 player. */
-internal data class MusicParityState(
+internal data class MusicPagesState(
     val collections: MusicCollectionsUiState = MusicCollectionsUiState(),
     val playlist: MusicPlaylistDetailUiState? = null,
     val genre: MusicGenreDetailUiState? = null,
@@ -23,7 +23,7 @@ internal data class MusicParityState(
     val backupActivity: BackupActivity? = null,
 )
 
-internal interface MusicParityActions {
+internal interface MusicPageActions {
     fun selectPlaylist(id: Long?)
     fun selectGenre(id: Long?)
     fun selectFolder(path: String?)

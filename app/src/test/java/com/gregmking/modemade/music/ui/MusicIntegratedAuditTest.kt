@@ -1,5 +1,5 @@
 package com.gregmking.modemade.music.ui
-import com.gregmking.modemade.music.ui.parity.*
+import com.gregmking.modemade.music.ui.pages.*
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.*

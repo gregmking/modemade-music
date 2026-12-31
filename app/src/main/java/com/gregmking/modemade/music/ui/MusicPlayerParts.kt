@@ -56,10 +56,10 @@ import com.gregmking.modemade.music.playback.RepeatMode
 import com.gregmking.modemade.music.presentation.MusicTrackMetadata
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicTrackUi
-import com.gregmking.modemade.music.ui.parity.LocalMusicParity
-import com.gregmking.modemade.music.ui.parity.MusicLyricsStage
-import com.gregmking.modemade.music.ui.parity.MusicOutput
-import com.gregmking.modemade.music.ui.parity.rememberMusicOutput
+import com.gregmking.modemade.music.ui.pages.LocalMusicPages
+import com.gregmking.modemade.music.ui.pages.MusicLyricsStage
+import com.gregmking.modemade.music.ui.pages.MusicOutput
+import com.gregmking.modemade.music.ui.pages.rememberMusicOutput
 import kotlin.math.roundToLong
 
 /** The levels recorded for a song by its media ID. Null in previews, where the bar stays even. */
@@ -126,11 +126,11 @@ internal class MusicPlayerParts(
     @Composable
     fun topActions(): List<PlayerAction> = buildList {
         if (playback.sleepTimer.on || track.isExternal)
-            add(PlayerAction(stringResource(if (playback.sleepTimer.on) R.string.ui_parity_timer_active else R.string.ui_parity_sleep_timer),
+            add(PlayerAction(stringResource(if (playback.sleepTimer.on) R.string.ui_timer_active else R.string.ui_sleep_timer),
                 UiSymbol.Timer, { nav.timerOpen = true }, checked = playback.sleepTimer.on.takeIf { it }))
         if (!track.isExternal) add(PlayerAction(stringResource(R.string.ui_music_queue), UiSymbol.Queue, { nav.queueOpen = true },
             enabled = playback.queue.isNotEmpty()))
-        if (known != null) add(PlayerAction(stringResource(R.string.ui_parity_more_options), UiSymbol.More, { nav.playerMore = true }))
+        if (known != null) add(PlayerAction(stringResource(R.string.ui_more_options), UiSymbol.More, { nav.playerMore = true }))
     }
 
     /** Only what needs saying; nothing at all while everything works. */
@@ -149,7 +149,7 @@ internal class MusicPlayerParts(
 
     @Composable
     fun artistLink(modifier: Modifier = Modifier): Modifier = if (known == null) modifier
-        else modifier.clip(Modemade.tokens.shapes.control).clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_parity_go_artist)) {
+        else modifier.clip(Modemade.tokens.shapes.control).clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_go_artist)) {
             nav.closePlayer(); nav.open(MusicRoute.Artist, known.artistId)
         }
 
@@ -196,7 +196,7 @@ internal class MusicPlayerParts(
         }), enabled = playback.connected, name = stringResource(R.string.ui_music_repeat))
 
     @Composable
-    fun lyrics() = PlayerAction(stringResource(R.string.ui_parity_lyrics), UiSymbol.Lyrics, { nav.lyricsOpen = !nav.lyricsOpen })
+    fun lyrics() = PlayerAction(stringResource(R.string.ui_lyrics), UiSymbol.Lyrics, { nav.lyricsOpen = !nav.lyricsOpen })
 
     @Composable
     fun output(): PlayerAction? = output?.let {
@@ -219,7 +219,7 @@ internal fun MusicSkipSlide(cover: SongCover, spec: FiniteAnimationSpec<IntOffse
 @Composable
 internal fun MusicPlayerPage(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, position: () -> Long) {
     val track = playback.current ?: return
-    val parity = LocalMusicParity.current
+    val pages = LocalMusicPages.current
     val known = remember(track.id, track.isExternal, library.tracks) { if (track.isExternal) null else library.tracks.firstOrNull { it.id == track.id } }
     val occurrence = playback.interactionKey()
     val preview = remember(occurrence) { mutableStateOf<Float?>(null) }
@@ -230,8 +230,8 @@ internal fun MusicPlayerPage(library: MusicLibraryUiState, playback: PlaybackSta
     val remaining = remember(occurrence, duration) { derivedStateOf {
         if (duration <= 0L) null else "\u2212" + mediaTime(duration / 1000L * 1000L - (shown() / 1000L * 1000L).coerceAtMost(duration / 1000L * 1000L))
     } }
-    val unavailable = LocalResources.current.getString(R.string.ui_parity_output_unavailable)
-    val output = rememberMusicOutput { parity.onMessage(unavailable) }
+    val unavailable = LocalResources.current.getString(R.string.ui_output_unavailable)
+    val output = rememberMusicOutput { pages.onMessage(unavailable) }
     val parts = MusicPlayerParts(track, known, playback, actions, nav, rememberSongFacts(track, known, library), track.id in library.likedIds, position,
         rememberSongLevels(playback, position), preview, { preview.value = it }, output, elapsed, remaining)
     val lyrics = nav.lyricsOpen
@@ -257,10 +257,10 @@ private fun playerFade() = androidx.compose.animation.fadeIn(androidx.compose.an
 
 @Composable
 private fun rememberSongFacts(track: PlaybackTrack, known: MusicTrackUi?, library: MusicLibraryUiState): SongFacts {
-    val parity = LocalMusicParity.current
-    val metadata by produceState<MusicTrackMetadata?>(null, known?.id, parity.actions) {
+    val pages = LocalMusicPages.current
+    val metadata by produceState<MusicTrackMetadata?>(null, known?.id, pages.actions) {
         value = null
-        value = known?.let { parity.actions.metadata(it.id) }
+        value = known?.let { pages.actions.metadata(it.id) }
     }
     val album = remember(library.albums, known?.albumId) { library.albums.firstOrNull { it.id == known?.albumId } }
     val info = metadata?.takeIf { it.track.id == known?.id }

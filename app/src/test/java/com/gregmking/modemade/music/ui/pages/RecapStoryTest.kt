@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider

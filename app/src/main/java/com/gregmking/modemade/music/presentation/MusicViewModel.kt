@@ -1,7 +1,7 @@
 package com.gregmking.modemade.music.presentation
 
 import com.gregmking.modemade.music.ui.MusicActions
-import com.gregmking.modemade.music.ui.parity.MusicParityActions
+import com.gregmking.modemade.music.ui.pages.MusicPageActions
 import android.app.PendingIntent
 import android.content.ClipData
 import android.content.Context
@@ -146,7 +146,7 @@ internal class MusicViewModel @Inject constructor(
     private val backup: BackupCoordinator,
     private val fileOpener: FileOpener,
     @ApplicationContext private val context: Context,
-) : ViewModel(), MusicActions, MusicParityActions {
+) : ViewModel(), MusicActions, MusicPageActions {
     private data class RawLibrary(val tracks: List<SongEntity>, val albums: List<AlbumEntity>, val artists: List<ArtistEntity>, val order: List<SongDetailOrder>)
     private data class Sorts(val artist: ArtistSort, val album: AlbumSort, val song: SongSort)
     private data class Presentation(
@@ -353,7 +353,7 @@ internal class MusicViewModel @Inject constructor(
         combine(selectedFolder, library.songs, trackIndex, albumIndex, library.hasPermission) { path, songs, index, albums, granted ->
             path?.takeIf { granted }?.let {
                 val contents = Folders.list(songs, it)
-                MusicFolderDetailUiState(it, Folders.name(it).ifEmpty { context.getString(R.string.ui_parity_folders_browse) },
+                MusicFolderDetailUiState(it, Folders.name(it).ifEmpty { context.getString(R.string.ui_folders_browse) },
                     contents.folders.map { folder ->
                         MusicFolderEntryUi(folder.path, folder.name, folder.songCount, folder.coverAlbumId?.let { id -> albums?.get(id)?.artworkPath })
                     },

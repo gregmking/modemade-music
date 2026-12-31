@@ -30,7 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.design.nothing.NothingDotReadout
 import com.gregmking.modemade.music.R
-import com.gregmking.modemade.music.ui.parity.LyricPlace
+import com.gregmking.modemade.music.ui.pages.LyricPlace
 
 private val Cut = tween<IntOffset>(180, easing = LinearEasing)
 

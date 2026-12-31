@@ -46,7 +46,7 @@ import com.gregmking.modemade.design.api.LabeledAction
 import com.gregmking.modemade.design.api.Modemade
 import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.music.R
-import com.gregmking.modemade.music.ui.parity.RecapStory
+import com.gregmking.modemade.music.ui.pages.RecapStory
 import androidx.compose.ui.res.stringResource
 
 private val COVER = RoundedCornerShape(16.dp)

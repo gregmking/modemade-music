@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import androidx.compose.runtime.Composable
 import com.gregmking.modemade.design.api.UiSlot

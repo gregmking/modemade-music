@@ -52,8 +52,8 @@ jobs:
           expected = ("albums-light", "album-detail-light", "player-playing-light", "player-paused-light",
                       "albums-expanded-dark", "album-detail-expanded-dark", "player-expanded-dark",
                       "albums-large-text", "player-large-text", "controls-large-text", "permission-light", "notification-player",
-                      "parity-library-light", "parity-playlist-light", "parity-external-player-light",
-                      "parity-lyrics-dark", "loading-import", "loading-covers", "parity-listening-light", "parity-recap-light",
+                      "library-light", "playlist-light", "external-player-light",
+                      "lyrics-dark", "loading-import", "loading-covers", "listening-light", "recap-light",
                         "full-portrait-initial", "full-portrait-controls", "full-narrow-initial", "full-narrow-controls",
                         "full-wide-initial", "full-wide-controls", "full-folded", "full-unfolded")
           for skin in ("material", "nothing"):

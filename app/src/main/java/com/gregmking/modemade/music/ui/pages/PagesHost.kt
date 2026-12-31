@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
@@ -15,9 +15,9 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.ui.MusicActions
 
 /** Only app-owned state and callbacks cross the two feature renderers, never an engine or repository. */
-internal data class MusicParityHost(
-    val state: MusicParityState,
-    val actions: MusicParityActions,
+internal data class MusicPagesHost(
+    val state: MusicPagesState,
+    val actions: MusicPageActions,
     val lyrics: LyricsPresentation,
     val showLyrics: (LyricsRequest)->Unit,
     val hideLyrics: ()->Unit,
@@ -29,21 +29,21 @@ internal data class MusicParityHost(
     val statsFlow: StateFlow<MusicStatisticsUiState>? = null,
     val requestDelete: (Long,android.app.PendingIntent)->Boolean = { _,_ -> false },
 )
-internal val LocalMusicParity = compositionLocalOf<MusicParityHost> { error("No MusicParityHost") }
+internal val LocalMusicPages = compositionLocalOf<MusicPagesHost> { error("No MusicPagesHost") }
 
 /** Heavy listening aggregates subscribe only in the actual Statistics/Recap destination. */
 @Composable
-internal fun MusicParityHost.routeStatistics(): MusicStatisticsUiState {
+internal fun MusicPagesHost.routeStatistics(): MusicStatisticsUiState {
     val flow = statsFlow ?: return state.stats
     val stats by flow.collectAsStateWithLifecycle()
     return stats
 }
 
 /** Says so when something is queued: a swipe or a menu tap otherwise leaves no trace. */
-internal class ConfirmingParityActions(private val actions: MusicParityActions, private val queued: (next: Boolean) -> Unit) :
-    MusicParityActions by actions {
+internal class ConfirmingPageActions(private val actions: MusicPageActions, private val queued: (next: Boolean) -> Unit) :
+    MusicPageActions by actions {
     // The same actions under a new host are the same to effects that restart when they change.
-    override fun equals(other: Any?) = other is ConfirmingParityActions && other.actions == actions
+    override fun equals(other: Any?) = other is ConfirmingPageActions && other.actions == actions
     override fun hashCode() = actions.hashCode()
     override fun enqueuePlaylist(id: Long, next: Boolean) { actions.enqueuePlaylist(id, next); queued(next) }
     override fun enqueueGenre(id: Long, next: Boolean) { actions.enqueueGenre(id, next); queued(next) }
@@ -55,8 +55,8 @@ internal class ConfirmingParityActions(private val actions: MusicParityActions, 
 
 @Composable
 internal fun MusicLyricsStage(playback: PlaybackState, position: ()->Long, actions: MusicActions, modifier: Modifier) {
-    val parity = LocalMusicParity.current
-    MusicLyricsContent(parity.actions.currentLyricsRequest(),parity.lyrics,position,playback.durationMs,
-        canSeek = playback.connected,seek = actions::seekTo,allowOnline = parity.allowLyrics,retry = parity.retryLyrics,
-        modifier = modifier,onlineSettingEnabled=parity.state.settings.lyricsOnline)
+    val pages = LocalMusicPages.current
+    MusicLyricsContent(pages.actions.currentLyricsRequest(),pages.lyrics,position,playback.durationMs,
+        canSeek = playback.connected,seek = actions::seekTo,allowOnline = pages.allowLyrics,retry = pages.retryLyrics,
+        modifier = modifier,onlineSettingEnabled=pages.state.settings.lyricsOnline)
 }

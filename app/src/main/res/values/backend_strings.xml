@@ -12,4 +12,5 @@
     <string name="playing_from_playlist">Playing from playlist</string>
     <string name="playing_from_genre">Playing from genre</string>
     <string name="playing_from_folder">Playing from folder</string>
+    <string name="imported_playlist">Imported playlist</string>
 </resources>

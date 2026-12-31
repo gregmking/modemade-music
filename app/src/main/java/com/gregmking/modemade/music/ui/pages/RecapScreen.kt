@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import android.content.ClipData
 import android.content.Context
@@ -83,14 +83,14 @@ private val RECAP_HEIGHT = 800.dp
 @Composable
 internal fun MusicRecapScreen(
     state: MusicStatisticsUiState, requestedYear: Int, library: MusicLibraryUiState, playback: PlaybackState,
-    basic: MusicActions, actions: MusicParityActions, onMessage: (String) -> Unit,
+    basic: MusicActions, actions: MusicPageActions, onMessage: (String) -> Unit,
     openAlbum: (Long) -> Unit = {}, openArtist: (Long) -> Unit = {}, close: () -> Unit = {},
 ) {
     val summary = state.recap?.takeIf { state.recapYear == requestedYear }
     if (summary == null || summary.isEmpty) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.Center) {
             if (summary == null) AppLoading(stringResource(R.string.ui_music_loading_listening))
-            else AppStatus(StatusKind.Empty, stringResource(R.string.ui_parity_no_listening))
+            else AppStatus(StatusKind.Empty, stringResource(R.string.ui_no_listening))
         }
         return
     }
@@ -119,11 +119,11 @@ internal fun MusicRecapScreen(
 
     val card = rememberGraphicsLayer()
     var sharing by remember { mutableStateOf(false) }
-    val share = LabeledAction(stringResource(R.string.ui_parity_share_recap), {
+    val share = LabeledAction(stringResource(R.string.ui_share_recap), {
         if (!sharing) {
             sharing = true
             scope.launch {
-                if (!shareRecapImage(context, card, requestedYear)) onMessage(resources.getString(R.string.ui_parity_share_failed))
+                if (!shareRecapImage(context, card, requestedYear)) onMessage(resources.getString(R.string.ui_share_failed))
                 sharing = false
             }
         }
@@ -131,11 +131,11 @@ internal fun MusicRecapScreen(
     val song = summary.topSongs.firstOrNull()?.let { top -> library.tracks.firstOrNull { it.id == top.songId } }
     val album = summary.topAlbums.firstOrNull()?.albumId?.takeIf { id -> library.albums.any { it.id == id } }
     val artist = summary.topArtists.firstOrNull()?.artistId?.takeIf { id -> library.artists.any { it.id == id } }
-    val title = stringResource(R.string.ui_parity_recap_year, requestedYear)
-    val place = stringResource(R.string.ui_parity_recap_page, pager.currentPage + 1, pager.pageCount)
+    val title = stringResource(R.string.ui_recap_year, requestedYear)
+    val place = stringResource(R.string.ui_recap_page, pager.currentPage + 1, pager.pageCount)
     val turns = listOf(
-        CustomAccessibilityAction(stringResource(R.string.ui_parity_next_card)) { advance(1) },
-        CustomAccessibilityAction(stringResource(R.string.ui_parity_previous_card)) { advance(-1) },
+        CustomAccessibilityAction(stringResource(R.string.ui_next_card)) { advance(1) },
+        CustomAccessibilityAction(stringResource(R.string.ui_previous_card)) { advance(-1) },
     )
 
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = title; stateDescription = place; customActions = turns }) {
@@ -146,9 +146,9 @@ internal fun MusicRecapScreen(
             HorizontalPager(pager, Modifier.fillMaxSize().recapStoryTaps(rtl, tap)) { index ->
                 val story = stories[index]
                 val open = when (story) {
-                    is RecapStory.Artist -> artist?.let { LabeledAction(stringResource(R.string.ui_parity_go_artist), { openArtist(it) }) }
-                    is RecapStory.Album -> album?.let { LabeledAction(stringResource(R.string.ui_parity_go_album), { openAlbum(it) }) }
-                    is RecapStory.Song -> song?.let { LabeledAction(stringResource(R.string.ui_parity_play_top_song), { basic.playTrack(it.id, it.albumId) }, playback.connected) }
+                    is RecapStory.Artist -> artist?.let { LabeledAction(stringResource(R.string.ui_go_artist), { openArtist(it) }) }
+                    is RecapStory.Album -> album?.let { LabeledAction(stringResource(R.string.ui_go_album), { openAlbum(it) }) }
+                    is RecapStory.Song -> song?.let { LabeledAction(stringResource(R.string.ui_play_top_song), { basic.playTrack(it.id, it.albumId) }, playback.connected) }
                     is RecapStory.Share -> share
                     else -> null
                 }
@@ -198,7 +198,7 @@ private suspend fun shareRecapImage(context: Context, layer: GraphicsLayer, year
             target
         } catch (e: Exception) { target.delete(); throw e }
     }
-    val title = context.getString(R.string.ui_parity_recap_year, year)
+    val title = context.getString(R.string.ui_recap_year, year)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newUri(context.contentResolver, title, uri) }

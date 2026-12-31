@@ -53,7 +53,7 @@ import com.gregmking.modemade.design.material.PlayerCorner
 import com.gregmking.modemade.design.material.onQuietContainer
 import com.gregmking.modemade.design.material.playerPage
 import com.gregmking.modemade.design.material.quietContainer
-import com.gregmking.modemade.music.ui.parity.LyricPlace
+import com.gregmking.modemade.music.ui.pages.LyricPlace
 
 private val Skip = spring(dampingRatio = 0.86f, stiffness = 260f, visibilityThreshold = IntOffset.VisibilityThreshold)
 

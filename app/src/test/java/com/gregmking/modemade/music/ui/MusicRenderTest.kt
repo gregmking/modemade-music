@@ -35,7 +35,7 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.*
 import com.gregmking.modemade.music.library.SmartList
-import com.gregmking.modemade.music.ui.parity.MusicParityState
+import com.gregmking.modemade.music.ui.pages.MusicPagesState
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -184,7 +184,7 @@ class MusicRenderTest {
             override fun playArtistTrack(artistId: Long, songId: Long) { commands.add("artist:$artistId:$songId") }
         }
         val likedSongs = MusicPlaylistSummaryUi(SmartList.Liked.id, "Liked songs", 1, null, SmartList.Liked)
-        val state = MusicParityState(collections = MusicCollectionsUiState(loading = false, playlists = listOf(likedSongs)),
+        val state = MusicPagesState(collections = MusicCollectionsUiState(loading = false, playlists = listOf(likedSongs)),
             playlist = MusicPlaylistDetailUiState(SmartList.Liked.id, "Liked songs", loading = false, entries = listOf(MusicPlaylistEntryUi(0, liked))))
         rule.setContent {
             MusicTestTheme(state = state, calls = actions.commands) {

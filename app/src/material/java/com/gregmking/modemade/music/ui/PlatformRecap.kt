@@ -65,7 +65,7 @@ import com.gregmking.modemade.design.material.posterFigure
 import com.gregmking.modemade.design.material.posterFoot
 import com.gregmking.modemade.design.material.posterText
 import com.gregmking.modemade.music.R
-import com.gregmking.modemade.music.ui.parity.RecapStory
+import com.gregmking.modemade.music.ui.pages.RecapStory
 
 private val OnAlbumShape = Color(0xFFE4FBE6)
 
