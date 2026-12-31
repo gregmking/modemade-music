@@ -4,8 +4,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.gregmking.modemade.common.searchKey
 import com.gregmking.modemade.music.library.model.SongKeys
-import com.gregmking.modemade.music.library.model.TagNormalizer
 
 @Database(
     entities = [
@@ -66,7 +66,7 @@ abstract class MusicDatabase : RoomDatabase() {
                     }
                 }
                 rows.forEach { (id, text) ->
-                    db.execSQL("UPDATE search SET text = ? WHERE rowid = ?", arrayOf<Any>(TagNormalizer.searchKey(text), id))
+                    db.execSQL("UPDATE search SET text = ? WHERE rowid = ?", arrayOf<Any>(searchKey(text), id))
                 }
             }
         }

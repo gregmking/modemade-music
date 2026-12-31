@@ -5,6 +5,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.gregmking.modemade.common.searchKey
 
 class TagNormalizerTest {
 
@@ -74,9 +75,9 @@ class TagNormalizerTest {
 
     @Test
     fun searchKey_foldsCaseAndAccents() {
-        assertEquals("olafur arnalds", TagNormalizer.searchKey("Ólafur Arnalds"))
-        assertEquals("ca plane", TagNormalizer.searchKey("Ça plane"))
-        assertEquals("beyonce", TagNormalizer.searchKey("BEYONCÉ"))
+        assertEquals("olafur arnalds", searchKey("Ólafur Arnalds"))
+        assertEquals("ca plane", searchKey("Ça plane"))
+        assertEquals("beyonce", searchKey("BEYONCÉ"))
     }
 
     @Test
@@ -90,11 +91,11 @@ class TagNormalizerTest {
     @Test
     fun keys_ignoreThePhonesLanguage() {
         val default = java.util.Locale.getDefault()
-        val english = Triple(TagNormalizer.sortKey("IRIS"), TagNormalizer.identity("IRIS"), TagNormalizer.searchKey("IRIS"))
+        val english = Triple(TagNormalizer.sortKey("IRIS"), TagNormalizer.identity("IRIS"), searchKey("IRIS"))
         try {
             java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr"))
-            assertEquals(english, Triple(TagNormalizer.sortKey("IRIS"), TagNormalizer.identity("IRIS"), TagNormalizer.searchKey("IRIS")))
-            assertEquals("iris", TagNormalizer.searchKey("IRIS"))
+            assertEquals(english, Triple(TagNormalizer.sortKey("IRIS"), TagNormalizer.identity("IRIS"), searchKey("IRIS")))
+            assertEquals("iris", searchKey("IRIS"))
         } finally {
             java.util.Locale.setDefault(default)
         }

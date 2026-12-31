@@ -1,5 +1,7 @@
 package com.gregmking.modemade.music.ui
 
+import com.gregmking.modemade.common.ListenPatterns
+import com.gregmking.modemade.common.StatsPeriod
 import com.gregmking.modemade.design.api.PaneWindow
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.platform.LocalDensity
@@ -32,9 +34,7 @@ import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.music.ExternalNavigationRequest
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.library.ListeningSummary
-import com.gregmking.modemade.music.library.ListenPatterns
 import com.gregmking.modemade.music.library.SmartList
-import com.gregmking.modemade.music.library.StatsPeriod
 import com.gregmking.modemade.music.library.db.ListenTotals
 import com.gregmking.modemade.music.library.db.TopSong
 import com.gregmking.modemade.music.lyrics.*

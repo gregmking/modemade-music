@@ -1,7 +1,7 @@
 package com.gregmking.modemade.music.presentation
 
+import com.gregmking.modemade.common.StatsPeriod
 import com.gregmking.modemade.music.library.ListeningSummary
-import com.gregmking.modemade.music.library.StatsPeriod
 import com.gregmking.modemade.music.library.db.LibraryStats
 import com.gregmking.modemade.music.library.db.PlaylistTrack
 import com.gregmking.modemade.music.library.db.SongEntity

@@ -3,8 +3,8 @@ package com.gregmking.modemade.music.library.db
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gregmking.modemade.common.StatsRange
 import com.gregmking.modemade.music.library.ListeningStats
-import com.gregmking.modemade.music.library.StatsRange
 import com.gregmking.modemade.music.library.UserDataRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

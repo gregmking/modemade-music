@@ -1,5 +1,6 @@
 package com.gregmking.modemade.music.library.scan
 
+import com.gregmking.modemade.common.searchKey
 import com.gregmking.modemade.music.library.db.AlbumEntity
 import com.gregmking.modemade.music.library.db.ArtistEntity
 import com.gregmking.modemade.music.library.db.SearchEntry
@@ -57,7 +58,7 @@ internal class Aggregates(
                 )
             }
 
-            fun key(text: String) = TagNormalizer.searchKey(text)
+            fun key(text: String) = searchKey(text)
             val search = buildList {
                 artists.forEach { add(SearchEntry(0, key(it.name), "artist", it.id)) }
                 albums.forEach { add(SearchEntry(0, key("${it.title} ${it.artistName}"), "album", it.id)) }

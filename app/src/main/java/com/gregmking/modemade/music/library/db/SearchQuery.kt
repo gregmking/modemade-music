@@ -6,7 +6,7 @@ import com.gregmking.modemade.music.library.model.TagNormalizer
 
 /**
  * Search queries over the search table, which holds each name folded by
- * TagNormalizer.searchKey. Every word must appear somewhere in the name ("light" finds
+ * searchKey. Every word must appear somewhere in the name ("light" finds
  * "Lanternlight"); names with a word that starts with the first one come first, then by name.
  */
 internal object SearchQuery {

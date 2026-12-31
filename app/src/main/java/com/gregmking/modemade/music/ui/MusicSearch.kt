@@ -22,7 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gregmking.modemade.common.matchRanges
 import com.gregmking.modemade.design.api.*
+import com.gregmking.modemade.design.api.bleed
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.library.model.TagNormalizer
 import com.gregmking.modemade.music.playback.PlaybackState
@@ -146,7 +148,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
 
 private class SearchRows(val library: MusicLibraryUiState, val playback: PlaybackState, val actions: MusicActions, val nav: MusicNavigation,
     val words: List<String>, val hideKeyboard: () -> Unit) {
-    @Composable fun matches(text: String) = remember(text, words) { searchMatchRanges(text, words) }
+    @Composable fun matches(text: String) = remember(text, words) { matchRanges(text, words) }
 }
 
 private fun LazyListScope.songRows(tracks: List<MusicTrackUi>, more: Boolean, rows: SearchRows) {

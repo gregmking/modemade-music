@@ -4,6 +4,7 @@ import android.util.JsonReader
 import android.util.JsonToken
 import android.util.JsonWriter
 import androidx.room.withTransaction
+import com.gregmking.modemade.common.searchKey
 import com.gregmking.modemade.music.library.db.PlayEntity
 import com.gregmking.modemade.music.library.db.MusicDatabase
 import com.gregmking.modemade.music.library.db.SongEntity
@@ -178,7 +179,7 @@ internal class SongMatcher(songs: List<SongEntity>, keys: Map<Long, SongKeyEntit
     }
 
     private fun names(title: String, artist: String, album: String) =
-        listOf(title, artist, album).joinToString("\u001F") { TagNormalizer.searchKey(it) }
+        listOf(title, artist, album).joinToString("\u001F") { searchKey(it) }
 
 }
 

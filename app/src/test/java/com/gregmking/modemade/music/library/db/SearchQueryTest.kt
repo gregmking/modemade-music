@@ -3,6 +3,7 @@ package com.gregmking.modemade.music.library.db
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gregmking.modemade.common.searchKey
 import com.gregmking.modemade.music.library.model.TagNormalizer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -42,7 +43,7 @@ class SearchQueryTest {
             )
         }
         db.songs().upsertAll(songs)
-        db.search().insertAll(songs.mapIndexed { i, s -> SearchEntry(i + 1, TagNormalizer.searchKey("${s.title} ${s.artist}"), "song", s.id) })
+        db.search().insertAll(songs.mapIndexed { i, s -> SearchEntry(i + 1, searchKey("${s.title} ${s.artist}"), "song", s.id) })
     }
 
     @After

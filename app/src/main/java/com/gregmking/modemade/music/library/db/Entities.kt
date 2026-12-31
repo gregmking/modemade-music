@@ -70,7 +70,7 @@ data class ArtistEntity(
 )
 
 /**
- * The search text of artists, albums and songs, folded by TagNormalizer.searchKey (lowercase, no
+ * The search text of artists, albums and songs, folded by searchKey (lowercase, no
  * accents) and matched anywhere with LIKE (see SearchQuery). Still an FTS table, as in earlier
  * versions, so the schema didn't have to change; its word index isn't used.
  */

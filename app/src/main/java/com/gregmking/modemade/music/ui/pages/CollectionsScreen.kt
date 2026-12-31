@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.gregmking.modemade.common.searchKey
 import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.library.SmartList
@@ -454,7 +455,7 @@ internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, c
         value = withContext(Dispatchers.Default) {
             val words = TagNormalizer.searchWords(query.trim())
             query to songs.filter { track ->
-                track.id !in existing && (words.isEmpty() || TagNormalizer.searchKey("${track.title} ${track.artist} ${track.album}")
+                track.id !in existing && (words.isEmpty() || searchKey("${track.title} ${track.artist} ${track.album}")
                     .let { key -> words.all { it in key } })
             }
         }

@@ -57,6 +57,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation("com.gregmking.modemade:common")
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":baselineprofile"))
     implementation(libs.androidx.core.ktx)

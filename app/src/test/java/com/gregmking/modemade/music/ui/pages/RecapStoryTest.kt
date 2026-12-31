@@ -2,6 +2,7 @@ package com.gregmking.modemade.music.ui.pages
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.gregmking.modemade.common.ListenPatterns
 import com.gregmking.modemade.music.library.*
 import com.gregmking.modemade.music.library.db.*
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
