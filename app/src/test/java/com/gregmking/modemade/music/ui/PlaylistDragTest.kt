@@ -11,9 +11,9 @@ import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicPlaylistDetailUiState
 import com.gregmking.modemade.music.presentation.MusicPlaylistEntryUi
 import com.gregmking.modemade.music.presentation.MusicTrackUi
-import com.gregmking.modemade.music.ui.parity.MusicParityActions
-import com.gregmking.modemade.music.ui.parity.MusicParityState
-import com.gregmking.modemade.music.ui.parity.MusicPlaylistDetailScreen
+import com.gregmking.modemade.music.ui.pages.MusicPageActions
+import com.gregmking.modemade.music.ui.pages.MusicPagesState
+import com.gregmking.modemade.music.ui.pages.MusicPlaylistDetailScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -44,11 +44,11 @@ class PlaylistDragTest {
         }
         val playlist = MusicPlaylistDetailUiState(5L, "Road trip", loading = false,
             entries = tracks.mapIndexed { i, track -> MusicPlaylistEntryUi(i, track) }, editable = true, slotIds = tracks.map { it.id })
-        val state = MusicParityState(collections = MusicCollectionsUiState(loading = false), playlist = playlist)
+        val state = MusicPagesState(collections = MusicCollectionsUiState(loading = false), playlist = playlist)
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
                 MusicPlaylistDetailScreen(5L, state, MusicLibraryUiState(tracks = tracks), PlaybackState(connected = true),
-                    recording<MusicActions>(), recording<MusicParityActions>(), {}, {}, { _, _ -> })
+                    recording<MusicActions>(), recording<MusicPageActions>(), {}, {}, { _, _ -> })
             }
         }
         rule.dragFirstHandleDown(rows = 1.2f)

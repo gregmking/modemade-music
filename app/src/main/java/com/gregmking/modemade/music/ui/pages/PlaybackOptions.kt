@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -54,22 +54,22 @@ internal fun MusicSleepTimerPanel(
     }
     val remaining = ((endsAt - now).coerceAtLeast(0L) + 999L) / 1000L
     val status = when {
-        endOfSong -> stringResource(R.string.ui_parity_sleep_end_status)
-        endsAt > 0L -> stringResource(R.string.ui_parity_sleep_countdown,
+        endOfSong -> stringResource(R.string.ui_sleep_end_status)
+        endsAt > 0L -> stringResource(R.string.ui_sleep_countdown,
             String.format(locale, "%d:%02d", remaining / 60L, remaining % 60L))
-        else -> stringResource(R.string.ui_parity_sleep_description)
+        else -> stringResource(R.string.ui_sleep_description)
     }
     // Screen readers get the actual deadline only when the timer changes, not every tick.
-    val announcement = if (endsAt > 0L) stringResource(R.string.ui_parity_sleep_deadline,
+    val announcement = if (endsAt > 0L) stringResource(R.string.ui_sleep_deadline,
         DateFormat.getTimeFormat(context).format(Date(endsAt))) else status
     val labels = listOf(
-        15 to pluralStringResource(R.plurals.ui_parity_minutes, 15, 15),
-        30 to pluralStringResource(R.plurals.ui_parity_minutes, 30, 30),
-        45 to pluralStringResource(R.plurals.ui_parity_minutes, 45, 45),
-        60 to stringResource(R.string.ui_parity_hour),
-        -1 to stringResource(R.string.ui_parity_sleep_end),
+        15 to pluralStringResource(R.plurals.ui_minutes, 15, 15),
+        30 to pluralStringResource(R.plurals.ui_minutes, 30, 30),
+        45 to pluralStringResource(R.plurals.ui_minutes, 45, 45),
+        60 to stringResource(R.string.ui_hour),
+        -1 to stringResource(R.string.ui_sleep_end),
     )
-    MusicModalPanel(stringResource(R.string.ui_parity_sleep_timer), onDismiss) {
+    MusicModalPanel(stringResource(R.string.ui_sleep_timer), onDismiss) {
         LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item("status") {
                 PlatformSleepStatus(status, timerOn, Modifier.clearAndSetSemantics {
@@ -78,8 +78,8 @@ internal fun MusicSleepTimerPanel(
             }
             if (endsAt > 0L) item("extend") {
                 AppActionPair(
-                    LabeledAction(stringResource(R.string.ui_parity_sleep_extend, 5), { haptic(UiHaptic.Select); setTimer(-5) }),
-                    LabeledAction(stringResource(R.string.ui_parity_sleep_extend, 15), { haptic(UiHaptic.Select); setTimer(-15) }),
+                    LabeledAction(stringResource(R.string.ui_sleep_extend, 5), { haptic(UiHaptic.Select); setTimer(-5) }),
+                    LabeledAction(stringResource(R.string.ui_sleep_extend, 15), { haptic(UiHaptic.Select); setTimer(-15) }),
                 )
             }
             item("choices") {
@@ -93,7 +93,7 @@ internal fun MusicSleepTimerPanel(
                 }
             }
             if (timerOn) item("off") {
-                AppButton(stringResource(R.string.ui_parity_sleep_off), { setTimer(0); onDismiss() },
+                AppButton(stringResource(R.string.ui_sleep_off), { setTimer(0); onDismiss() },
                     Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
             }
         }
@@ -113,10 +113,10 @@ internal fun MusicPlaybackPreferences(
     val value = crossfadeSeconds.coerceIn(0, 12)
     val shown = preview?.let { (it * 12f).roundToInt() } ?: value
     val count = if (lyricsOnline != null) 3 else 2
-    PlatformMusicSection(stringResource(R.string.ui_parity_playback))
+    PlatformMusicSection(stringResource(R.string.ui_playback))
     AppListGroup {
-        AppToggle(stringResource(R.string.ui_parity_normalization), normalizationEnabled, setNormalization,
-            detail = stringResource(R.string.ui_parity_normalization_description), groupPosition = GroupPosition(0, count),
+        AppToggle(stringResource(R.string.ui_normalization), normalizationEnabled, setNormalization,
+            detail = stringResource(R.string.ui_normalization_description), groupPosition = GroupPosition(0, count),
             leading = { AppSettingIcon(UiSymbol.Volume, SettingTone.Warm) })
         AppContentRow(GroupPosition(1, count)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -124,26 +124,26 @@ internal fun MusicPlaybackPreferences(
                     AppSettingIcon(UiSymbol.Songs, SettingTone.Warm)
                     Column(Modifier.weight(1f)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            AppText(stringResource(R.string.ui_parity_crossfade), Modifier.weight(1f), TextRole.RowTitle)
-                            AppText(if (shown == 0) stringResource(R.string.ui_parity_off) else pluralStringResource(R.plurals.ui_parity_seconds, shown, shown),
+                            AppText(stringResource(R.string.ui_crossfade), Modifier.weight(1f), TextRole.RowTitle)
+                            AppText(if (shown == 0) stringResource(R.string.ui_off) else pluralStringResource(R.plurals.ui_seconds, shown, shown),
                                 role = TextRole.Numeric, tone = TextTone.Accent)
                         }
-                        AppText(stringResource(R.string.ui_parity_crossfade_description), role = TextRole.Supporting, tone = TextTone.Secondary)
+                        AppText(stringResource(R.string.ui_crossfade_description), role = TextRole.Supporting, tone = TextTone.Secondary)
                     }
                 }
                 // Commit-only setting interaction. Preview updates the display without launching
                 // a DataStore write per pixel; accessibility announces actual seconds, not percent.
-                AppSeekBar(position = { value / 12f }, label = stringResource(R.string.ui_parity_crossfade),
+                AppSeekBar(position = { value / 12f }, label = stringResource(R.string.ui_crossfade),
                     onCommit = { setCrossfade((it * 12f).roundToInt().coerceIn(0,12)) },
                     onPreviewChange = { preview = it }, positionLabel = {
                         val seconds = (it * 12f).roundToInt()
-                        if (seconds == 0) resources.getString(R.string.ui_parity_off)
-                        else resources.getQuantityString(R.plurals.ui_parity_seconds, seconds, seconds)
+                        if (seconds == 0) resources.getString(R.string.ui_off)
+                        else resources.getQuantityString(R.plurals.ui_seconds, seconds, seconds)
                     })
             }
         }
-        if (lyricsOnline != null) AppToggle(stringResource(R.string.ui_parity_lyrics_online), lyricsOnline, setLyricsOnline,
-            detail = stringResource(R.string.ui_parity_lyrics_online_privacy), groupPosition = GroupPosition(2, count),
+        if (lyricsOnline != null) AppToggle(stringResource(R.string.ui_lyrics_online), lyricsOnline, setLyricsOnline,
+            detail = stringResource(R.string.ui_lyrics_online_privacy), groupPosition = GroupPosition(2, count),
             leading = { AppSettingIcon(UiSymbol.Lyrics, SettingTone.Warm) })
     }
     MusicEqualizerAction(audioSessionId)
@@ -153,18 +153,18 @@ internal fun MusicPlaybackPreferences(
 internal fun MusicThemePreferences(
     mode: ThemeMode, onMode: (ThemeMode) -> Unit,
 ) {
-    PlatformMusicSection(stringResource(R.string.ui_parity_appearance))
+    PlatformMusicSection(stringResource(R.string.ui_appearance))
     AppListGroup {
         AppContentRow(GroupPosition(0, 1)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppText(stringResource(R.string.ui_parity_theme), role = TextRole.RowTitle)
+                AppText(stringResource(R.string.ui_theme), role = TextRole.RowTitle)
                 AppThemePreview(
                     mode = mode,
                     onMode = onMode,
                     labels = listOf(
-                        stringResource(R.string.ui_parity_theme_system),
-                        stringResource(R.string.ui_parity_theme_light),
-                        stringResource(R.string.ui_parity_theme_dark),
+                        stringResource(R.string.ui_theme_system),
+                        stringResource(R.string.ui_theme_light),
+                        stringResource(R.string.ui_theme_dark),
                     ),
                 )
             }
@@ -186,11 +186,11 @@ internal fun MusicEqualizerAction(audioSessionId: Int) {
     val available = remember(context, audioSessionId) { audioSessionId > 0 && intent.resolveActivity(context.packageManager) != null }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     if (available) {
-        AppListRow(stringResource(R.string.ui_parity_equalizer), leading = { AppSettingIcon(UiSymbol.Equalizer, SettingTone.Warm) },
+        AppListRow(stringResource(R.string.ui_equalizer), leading = { AppSettingIcon(UiSymbol.Equalizer, SettingTone.Warm) },
             trailing = { AppSymbol(UiSymbol.ChevronRight) }, onClick = {
                 failed = try { launcher.launch(intent); false } catch (_: ActivityNotFoundException) { true } catch (_: SecurityException) { true }
             })
-        if (failed) AppText(stringResource(R.string.ui_parity_equalizer_unavailable), role = TextRole.Supporting, tone = TextTone.Error)
+        if (failed) AppText(stringResource(R.string.ui_equalizer_unavailable), role = TextRole.Supporting, tone = TextTone.Error)
     }
 }
 
@@ -202,8 +202,8 @@ internal fun MusicNoticesContent() {
         value = withContext(Dispatchers.IO) { runCatching { selectedSkinNotices(context) }.getOrDefault("") }
     }
     when {
-        text == null -> MusicPanelLoading(stringResource(R.string.ui_parity_notices_loading))
-        text.isNullOrBlank() -> AppStatus(StatusKind.Error, stringResource(R.string.ui_parity_notices_unavailable))
+        text == null -> MusicPanelLoading(stringResource(R.string.ui_notices_loading))
+        text.isNullOrBlank() -> AppStatus(StatusKind.Error, stringResource(R.string.ui_notices_unavailable))
         else -> SelectionContainer { AppText(text.orEmpty(), Modifier.fillMaxWidth().padding(16.dp), TextRole.Body) }
     }
 }

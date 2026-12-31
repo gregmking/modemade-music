@@ -1,6 +1,5 @@
 package com.gregmking.modemade.music.ui
 
-import com.gregmking.modemade.music.presentation.MusicViewModel
 import com.gregmking.modemade.music.library.model.AlbumSort
 import com.gregmking.modemade.music.library.model.ArtistSort
 import com.gregmking.modemade.music.library.model.SongSort
@@ -32,34 +31,6 @@ internal interface MusicActions {
     fun cycleRepeat()
     fun enqueue(id: Long, next: Boolean = false)
     fun clearUpNext()
-}
-
-internal class ViewModelMusicActions(private val model: MusicViewModel) : MusicActions {
-    override fun refresh() { model.refresh() }
-    override fun rescan() { model.rescan() }
-    override fun setFolderEnabled(path: String, enabled: Boolean) { model.setFolderEnabled(path, enabled) }
-    override fun finishFolderSetup() { model.finishFolderSetup() }
-    override fun cancelFolderSetup() { model.cancelFolderSetup() }
-    override fun setArtistSort(sort: ArtistSort) { model.setArtistSort(sort) }
-    override fun setAlbumSort(sort: AlbumSort) { model.setAlbumSort(sort) }
-    override fun setSongSort(sort: SongSort) { model.setSongSort(sort) }
-    override fun connectPlayback() { model.connectPlayback() }
-    override fun albumsAsGrid(grid: Boolean) { model.setAlbumsAsGrid(grid) }
-    override fun setSearchQuery(query: String) { model.setSearchQuery(query) }
-    override fun playTrack(id: Long, albumId: Long?) { model.playTrack(id, albumId) }
-    override fun playArtistTrack(artistId: Long, songId: Long) { model.playArtistTrack(artistId, songId) }
-    override fun playAlbum(id: Long, shuffle: Boolean) { model.playAlbum(id, shuffle) }
-    override fun playArtist(id: Long, shuffle: Boolean) { model.playArtist(id, shuffle) }
-    override fun shuffleAll() { model.shuffleAll() }
-    override fun setLiked(id: Long, liked: Boolean) { model.setLiked(id, liked) }
-    override fun togglePlaying() { model.togglePlaying() }
-    override fun seekTo(positionMs: Long) { model.seekTo(positionMs) }
-    override fun previous() { model.previous() }
-    override fun next() { model.next() }
-    override fun toggleShuffle() { model.toggleShuffle() }
-    override fun cycleRepeat() { model.cycleRepeat() }
-    override fun enqueue(id: Long, next: Boolean) { model.enqueue(id, next) }
-    override fun clearUpNext() { model.clearUpNext() }
 }
 
 /** A row tap (or its menu Play action) starts at the song in exactly the displayed collection. */

@@ -1,8 +1,8 @@
 package com.gregmking.modemade.music.ui
 
 import android.app.Application
-import com.gregmking.modemade.music.ui.parity.hourFormat
-import com.gregmking.modemade.music.ui.parity.weekFrom
+import com.gregmking.modemade.music.ui.pages.hourFormat
+import com.gregmking.modemade.music.ui.pages.weekFrom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

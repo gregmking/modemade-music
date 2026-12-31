@@ -1,6 +1,6 @@
 // Signature magnetic haptics adapted from Refrain (MIT), v1.9.3
 // commit 711d7d3b56832b8f6f97a116242ef65b163a1960, core/haptics/Haptics.kt.
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import android.os.VibrationAttributes
 import android.os.VibrationEffect

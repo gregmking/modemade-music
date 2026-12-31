@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.ImeAction
@@ -48,7 +48,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 internal fun MusicCollectionsScreen(
-    state: MusicParityState, actions: MusicParityActions,
+    state: MusicPagesState, actions: MusicPageActions,
     openPlaylist: (Long) -> Unit, openGenres: () -> Unit, openFolder: (String) -> Unit,
     openStats: () -> Unit, openSettings: () -> Unit, onMessage: (String) -> Unit,
 ) {
@@ -58,9 +58,9 @@ internal fun MusicCollectionsScreen(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) actions.importPlaylist(uri) { result ->
             onMessage(when {
-                result == null -> resources.getString(R.string.ui_parity_import_failed)
-                result.playlistId == null -> resources.getString(R.string.ui_parity_import_no_match, result.name)
-                else -> resources.getQuantityString(R.plurals.ui_parity_imported, result.total, result.matched, result.total, result.name)
+                result == null -> resources.getString(R.string.ui_import_failed)
+                result.playlistId == null -> resources.getString(R.string.ui_import_no_match, result.name)
+                else -> resources.getQuantityString(R.plurals.ui_imported, result.total, result.matched, result.total, result.name)
             })
             result?.playlistId?.let(openPlaylist)
         }
@@ -73,7 +73,7 @@ internal fun MusicCollectionsScreen(
     AppLoadable(collections.takeUnless { it.loading }, loading = { AppLoadingPage(stringResource(R.string.ui_music_opening_library)) }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
         item("header") {
             PlatformMusicHeading(stringResource(R.string.ui_music_library),
-                pluralStringResource(R.plurals.ui_parity_playlist_count, own.size, own.size))
+                pluralStringResource(R.plurals.ui_playlist_count, own.size, own.size))
         }
         itemsIndexed(smart, key = { _, list -> "smart-${list.id}" }) { index, list ->
             val symbol = when(list.smart) {
@@ -87,38 +87,38 @@ internal fun MusicCollectionsScreen(
                 groupPosition = GroupPosition(index, smart.size), onClick = { openPlaylist(list.id) })
             MusicRowGap(index, smart.size)
         }
-        item("browse-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_browse)) }
+        item("browse-heading") { PlatformMusicSection(stringResource(R.string.ui_browse)) }
         item("browse") {
             AppListGroup {
-                AppListRow(stringResource(R.string.ui_parity_listening),
-                    subtitle = state.stats.recapReadyYear?.let { stringResource(R.string.ui_parity_recap_ready, it) }
-                        ?: state.stats.weeklyMinutes?.let { stringResource(R.string.ui_parity_weekly_minutes, it) },
+                AppListRow(stringResource(R.string.ui_listening),
+                    subtitle = state.stats.recapReadyYear?.let { stringResource(R.string.ui_recap_ready, it) }
+                        ?: state.stats.weeklyMinutes?.let { stringResource(R.string.ui_weekly_minutes, it) },
                     leading = { AppSymbol(UiSymbol.History) }, trailing = { AppSymbol(UiSymbol.ChevronRight) },
                     groupPosition = GroupPosition(0,browse), onClick = openStats)
-                AppListRow(stringResource(R.string.ui_parity_genres),
-                    subtitle = pluralStringResource(R.plurals.ui_parity_genre_count, collections.genres.size, collections.genres.size),
+                AppListRow(stringResource(R.string.ui_genres),
+                    subtitle = pluralStringResource(R.plurals.ui_genre_count, collections.genres.size, collections.genres.size),
                     leading = { AppSymbol(UiSymbol.Equalizer) }, trailing = { AppSymbol(UiSymbol.ChevronRight) },
                     groupPosition = GroupPosition(1,browse), onClick = openGenres)
-                AppListRow(stringResource(R.string.ui_parity_folders_browse), leading = { AppSymbol(UiSymbol.Folder) },
+                AppListRow(stringResource(R.string.ui_folders_browse), leading = { AppSymbol(UiSymbol.Folder) },
                     trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(2,browse),
                     onClick = { openFolder(collections.rootFolder) })
-                if (settingsHere) AppListRow(stringResource(R.string.ui_parity_settings), leading = { AppSymbol(UiSymbol.Settings) },
+                if (settingsHere) AppListRow(stringResource(R.string.ui_settings), leading = { AppSymbol(UiSymbol.Settings) },
                     trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(3,browse), onClick = openSettings)
             }
         }
         item("own-heading") {
-            PlatformMusicSection(stringResource(R.string.ui_parity_your_playlists))
+            PlatformMusicSection(stringResource(R.string.ui_your_playlists))
             FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppButton(stringResource(R.string.ui_parity_new_playlist), { naming = true }, kind = ButtonKind.Secondary)
-                AppButton(stringResource(R.string.ui_parity_import_playlist), {
+                AppButton(stringResource(R.string.ui_new_playlist), { naming = true }, kind = ButtonKind.Secondary)
+                AppButton(stringResource(R.string.ui_import_playlist), {
                     try { picker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) {
-                        onMessage(resources.getString(R.string.ui_parity_import_failed))
+                        onMessage(resources.getString(R.string.ui_import_failed))
                     }
                 }, enabled = !state.playlistFileBusy, kind = ButtonKind.Text)
             }
         }
         if (own.isEmpty()) item("empty") {
-            AppText(stringResource(R.string.ui_parity_no_playlists), Modifier.padding(8.dp), TextRole.Body, TextTone.Secondary)
+            AppText(stringResource(R.string.ui_no_playlists), Modifier.padding(8.dp), TextRole.Body, TextTone.Secondary)
         }
         itemsIndexed(own, key = { _, list -> "playlist-${list.id}" }) { i, list ->
             AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_song_count,list.trackCount,list.trackCount),
@@ -127,11 +127,11 @@ internal fun MusicCollectionsScreen(
             MusicRowGap(i,own.size)
         }
     } }
-    if (naming) MusicNameDialog(stringResource(R.string.ui_parity_new_playlist), "",
-        stringResource(R.string.ui_parity_create), close = { naming = false }) {
+    if (naming) MusicNameDialog(stringResource(R.string.ui_new_playlist), "",
+        stringResource(R.string.ui_create), close = { naming = false }) {
         naming = false
         actions.createPlaylist(it) { id ->
-            if (id != null) openPlaylist(id) else onMessage(resources.getString(R.string.ui_parity_operation_failed))
+            if (id != null) openPlaylist(id) else onMessage(resources.getString(R.string.ui_operation_failed))
         }
     }
 }
@@ -139,13 +139,13 @@ internal fun MusicCollectionsScreen(
 /** The actual user playlist, including slot positions that survive missing/unavailable files. */
 @Composable
 internal fun MusicPlaylistDetailScreen(
-    id: Long, state: MusicParityState, library: MusicLibraryUiState, playback: PlaybackState,
-    basic: MusicActions, actions: MusicParityActions, onDeleted: () -> Unit,
+    id: Long, state: MusicPagesState, library: MusicLibraryUiState, playback: PlaybackState,
+    basic: MusicActions, actions: MusicPageActions, onDeleted: () -> Unit,
     onMessage: (String) -> Unit, onMoreTrack: (MusicTrackUi, () -> Unit) -> Unit,
 ) {
     val detail = state.playlist?.takeIf { it.id == id }
     if (detail == null && !state.collections.loading && state.collections.playlists.none { it.id == id }) {
-        Box(Modifier.fillMaxSize().padding(musicPagePadding()), Alignment.Center) { AppStatus(StatusKind.Empty, stringResource(R.string.ui_parity_empty_playlist)) }
+        Box(Modifier.fillMaxSize().padding(musicPagePadding()), Alignment.Center) { AppStatus(StatusKind.Empty, stringResource(R.string.ui_empty_playlist)) }
         return
     }
     AppLoadable(detail?.takeUnless { it.loading }, loading = { AppLoadingPage(stringResource(R.string.ui_music_loading_songs), scene = EmptyScene.Queue) }) {
@@ -155,8 +155,8 @@ internal fun MusicPlaylistDetailScreen(
 
 @Composable
 private fun PlaylistDetail(
-    detail: MusicPlaylistDetailUiState, state: MusicParityState, library: MusicLibraryUiState, playback: PlaybackState,
-    basic: MusicActions, actions: MusicParityActions, onDeleted: () -> Unit,
+    detail: MusicPlaylistDetailUiState, state: MusicPagesState, library: MusicLibraryUiState, playback: PlaybackState,
+    basic: MusicActions, actions: MusicPageActions, onDeleted: () -> Unit,
     onMessage: (String) -> Unit, onMoreTrack: (MusicTrackUi, () -> Unit) -> Unit,
 ) {
     val id = detail.id
@@ -197,7 +197,7 @@ private fun PlaylistDetail(
     }
     val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
         if (uri != null) actions.exportPlaylist(id,uri) { ok ->
-            onMessage(resources.getString(if (ok) R.string.ui_parity_exported else R.string.ui_parity_export_failed))
+            onMessage(resources.getString(if (ok) R.string.ui_exported else R.string.ui_export_failed))
         }
     }
     fun saveOrder(expectedSlots: List<Long>) {
@@ -205,7 +205,7 @@ private fun PlaylistDetail(
         if (order == loaded.map { it.position }) return
         busy = true
         actions.reorderPlaylist(id,order,expectedSlots) { ok ->
-            if (!ok) { busy = false; rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
+            if (!ok) { busy = false; rows = latestLoaded; onMessage(resources.getString(R.string.ui_operation_failed)) }
         }
     }
     fun move(from: Int, to: Int) {
@@ -220,18 +220,18 @@ private fun PlaylistDetail(
         val position = entry.position
         val snapshot = detail.slotIds
         if (snapshot.getOrNull(position) != entry.track.id) {
-            busy = false; rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)); return
+            busy = false; rows = latestLoaded; onMessage(resources.getString(R.string.ui_operation_failed)); return
         }
         actions.removePlaylistTrack(id,position,snapshot) { songId ->
             if (songId != null && songId == entry.track.id) {
                 val expected = snapshot.toMutableList().apply { removeAt(position) }
-                notices?.show(UiMessage(resources.getString(R.string.ui_parity_removed_playlist),LabeledAction(resources.getString(R.string.ui_parity_undo),{
+                notices?.show(UiMessage(resources.getString(R.string.ui_removed_playlist),LabeledAction(resources.getString(R.string.ui_undo),{
                     actions.undoRemove(id,position,songId,expected) { ok ->
-                        if (!ok) onMessage(resources.getString(R.string.ui_parity_operation_failed))
+                        if (!ok) onMessage(resources.getString(R.string.ui_operation_failed))
                     }
                 })))
             }
-            else { busy = false; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
+            else { busy = false; onMessage(resources.getString(R.string.ui_operation_failed)) }
         }
     }
     MusicSwipeList(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
@@ -242,12 +242,12 @@ private fun PlaylistDetail(
         }
         item("buttons") {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                if (detail.editable) AppButton(stringResource(R.string.ui_parity_add_songs), { picking = true }, kind = ButtonKind.Secondary, enabled = !locked)
+                if (detail.editable) AppButton(stringResource(R.string.ui_add_songs), { picking = true }, kind = ButtonKind.Secondary, enabled = !locked)
                 Spacer(Modifier.weight(1f))
-                if (detail.editable || rows.isNotEmpty()) MusicIconButton(UiSymbol.More, stringResource(R.string.ui_parity_more_options)) { menu = true }
+                if (detail.editable || rows.isNotEmpty()) MusicIconButton(UiSymbol.More, stringResource(R.string.ui_more_options)) { menu = true }
             }
         }
-        if (rows.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_empty_playlist)) }
+        if (rows.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_empty_playlist)) }
         itemsIndexed(rows,key = { _, entry -> entry.position }) { index, entry ->
             val row = entry.track
             val play = {
@@ -268,7 +268,7 @@ private fun PlaylistDetail(
                                     dragging = false
                                     val snapshot = dragSlots
                                     if (snapshot != null && dragBase == latestLoaded && snapshot == latestSlots) saveOrder(snapshot)
-                                    else { rows = latestLoaded; onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
+                                    else { rows = latestLoaded; onMessage(resources.getString(R.string.ui_operation_failed)) }
                                     dragBase = null; dragSlots = null; haptics(UiHaptic.Confirm)
                                 }),
                                 { move(index,index-1) }.takeIf { still && index > 0 }, { move(index,index+1) }.takeIf { still && index < rows.lastIndex })
@@ -282,29 +282,29 @@ private fun PlaylistDetail(
         fun pick(action: () -> Unit): () -> Unit = { menu = false; action() }
         if (rows.isNotEmpty() && canEnqueueCollection(playback)) AppListRow(stringResource(R.string.ui_music_queue_add), leading = { AppSymbol(UiSymbol.Queue) },
             onClick = pick { actions.enqueuePlaylist(id) })
-        if (detail.editable) AppListRow(stringResource(R.string.ui_parity_rename), leading = { AppSymbol(UiSymbol.Edit) }, enabled = !locked, onClick = pick { naming = true })
-        if (rows.isNotEmpty()) AppListRow(stringResource(R.string.ui_parity_export_playlist), leading = { AppSymbol(UiSymbol.Share) }, enabled = !state.playlistFileBusy, onClick = pick {
+        if (detail.editable) AppListRow(stringResource(R.string.ui_rename), leading = { AppSymbol(UiSymbol.Edit) }, enabled = !locked, onClick = pick { naming = true })
+        if (rows.isNotEmpty()) AppListRow(stringResource(R.string.ui_export_playlist), leading = { AppSymbol(UiSymbol.Share) }, enabled = !state.playlistFileBusy, onClick = pick {
             try { exportFile.launch(safePlaylistFileName(detail.name) + ".m3u8") }
-            catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_parity_export_failed)) }
+            catch (_: ActivityNotFoundException) { onMessage(resources.getString(R.string.ui_export_failed)) }
         })
-        if (detail.editable) AppListRow(stringResource(R.string.ui_parity_delete_playlist), leading = { AppSymbol(UiSymbol.Delete) }, enabled = !locked, onClick = pick { deleting = true })
+        if (detail.editable) AppListRow(stringResource(R.string.ui_delete_playlist), leading = { AppSymbol(UiSymbol.Delete) }, enabled = !locked, onClick = pick { deleting = true })
     }
-    if (naming) MusicNameDialog(stringResource(R.string.ui_parity_rename),detail.name,stringResource(R.string.ui_parity_save),{ naming = false }) {
+    if (naming) MusicNameDialog(stringResource(R.string.ui_rename),detail.name,stringResource(R.string.ui_save),{ naming = false }) {
         naming = false
-        actions.renamePlaylist(id,it) { ok -> if (!ok) onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
+        actions.renamePlaylist(id,it) { ok -> if (!ok) onMessage(resources.getString(R.string.ui_operation_failed)) }
     }
-    if (deleting) AppDialog(stringResource(R.string.ui_parity_delete_playlist),
-        stringResource(R.string.ui_parity_delete_playlist_confirm,detail.name),
-        stringResource(R.string.ui_parity_delete), stringResource(R.string.ui_parity_cancel),
+    if (deleting) AppDialog(stringResource(R.string.ui_delete_playlist),
+        stringResource(R.string.ui_delete_playlist_confirm,detail.name),
+        stringResource(R.string.ui_delete), stringResource(R.string.ui_cancel),
         onConfirm = {
             deleting = false
-            actions.deletePlaylist(id) { ok -> if (ok) onDeleted() else onMessage(resources.getString(R.string.ui_parity_operation_failed)) }
+            actions.deletePlaylist(id) { ok -> if (ok) onDeleted() else onMessage(resources.getString(R.string.ui_operation_failed)) }
         }, onDismiss = { deleting = false })
     if (picking) MusicAddSongsPanel(library.tracks,rows.mapTo(HashSet()) { it.track.id },{ picking = false }) { ids ->
         picking = false
         actions.addPlaylistTracks(id,ids) { count ->
-            onMessage(if (count == null) resources.getString(R.string.ui_parity_operation_failed)
-                else resources.getQuantityString(R.plurals.ui_parity_added_tracks,count,count))
+            onMessage(if (count == null) resources.getString(R.string.ui_operation_failed)
+                else resources.getQuantityString(R.plurals.ui_added_tracks,count,count))
         }
     }
 }
@@ -313,9 +313,9 @@ private fun PlaylistDetail(
 internal fun MusicGenresScreen(collections: MusicCollectionsUiState, openGenre: (Long) -> Unit) = AppLoadable(collections.takeUnless { it.loading },
     loading = { AppLoadingPage(stringResource(R.string.ui_music_loading_genres)) }) { state ->
     LazyColumn(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
-        item("header") { PlatformMusicHeading(stringResource(R.string.ui_parity_genres),
-            pluralStringResource(R.plurals.ui_parity_genre_count,state.genres.size,state.genres.size)) }
-        if (state.genres.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_parity_empty_genres)) }
+        item("header") { PlatformMusicHeading(stringResource(R.string.ui_genres),
+            pluralStringResource(R.plurals.ui_genre_count,state.genres.size,state.genres.size)) }
+        if (state.genres.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_empty_genres)) }
         itemsIndexed(state.genres,key = { _, genre -> genre.id }) { i, genre ->
             AppListRow(genre.name,subtitle = pluralStringResource(R.plurals.ui_music_song_count,genre.trackCount,genre.trackCount),
                 artwork = { MusicArtwork(genre.artworkPath,Modifier.fillMaxSize(),UiSymbol.Equalizer,genre.name) },
@@ -327,7 +327,7 @@ internal fun MusicGenresScreen(collections: MusicCollectionsUiState, openGenre: 
 
 @Composable
 internal fun MusicGenreDetailScreen(id: Long, detail: MusicGenreDetailUiState?, library: MusicLibraryUiState,
-    playback: PlaybackState, basic: MusicActions, actions: MusicParityActions, onMoreTrack: (MusicTrackUi, () -> Unit) -> Unit) {
+    playback: PlaybackState, basic: MusicActions, actions: MusicPageActions, onMoreTrack: (MusicTrackUi, () -> Unit) -> Unit) {
     AppLoadable(detail?.takeIf { it.id == id }, loading = { AppLoadingPage(stringResource(R.string.ui_music_loading_songs)) }) { genre ->
         CollectionDetail(genre.name,genre.tracks,library,playback,basic,
             playAll = { shuffle -> actions.playGenre(id,shuffle) },
@@ -337,13 +337,13 @@ internal fun MusicGenreDetailScreen(id: Long, detail: MusicGenreDetailUiState?, 
 
 @Composable
 internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiState?, library: MusicLibraryUiState,
-    playback: PlaybackState, basic: MusicActions, actions: MusicParityActions,
+    playback: PlaybackState, basic: MusicActions, actions: MusicPageActions,
     openFolder: (String) -> Unit, onMoreTrack: (MusicTrackUi, () -> Unit) -> Unit) = AppLoadable(detail?.takeIf { it.path == path },
     loading = { AppLoadingPage(stringResource(R.string.ui_music_loading_songs)) }) { folder ->
     val count = folder.tracks.size + folder.folders.sumOf { it.trackCount }
     MusicSwipeList(Modifier.fillMaxSize(),contentPadding = musicPagePadding()) {
         item("header") {
-            PlatformMusicHeading(folder.name.ifBlank { stringResource(R.string.ui_parity_folders_browse) },
+            PlatformMusicHeading(folder.name.ifBlank { stringResource(R.string.ui_folders_browse) },
                 pluralStringResource(R.plurals.ui_music_song_count,count,count))
             PlatformMusicNote(folder.path)
             AppActionPair(
@@ -354,7 +354,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
                 AppButton(stringResource(R.string.ui_music_queue_add),{ actions.enqueueFolder(path) },kind = ButtonKind.Text)
         }
         if (folder.folders.isNotEmpty()) {
-            item("folders-heading") { PlatformMusicSection(stringResource(R.string.ui_parity_folders_browse)) }
+            item("folders-heading") { PlatformMusicSection(stringResource(R.string.ui_folders_browse)) }
             itemsIndexed(folder.folders,key = { _, entry -> "folder-${entry.path}" }) { i, entry ->
                 AppListRow(entry.name,subtitle = pluralStringResource(R.plurals.ui_music_song_count,entry.trackCount,entry.trackCount),
                     artwork = { MusicArtwork(entry.artworkPath,Modifier.fillMaxSize(),UiSymbol.Folder) },
@@ -410,7 +410,7 @@ internal fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiStat
         onClick = if (playback.connected && enableSwipes) ({ if (ready) play() }) else null, onLongClick = if (enableSwipes) ({ if (ready) more() }) else null, interactionKey = interactionKey,
         swipeStart = if (enableSwipes) LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
             { if (ready) basic.setLiked(track.id,!liked) },icon = { AppSymbol(if (liked) UiSymbol.Like else UiSymbol.LikeFilled) }) else null,
-        swipeEnd = if (remove != null) LabeledAction(stringResource(R.string.ui_parity_remove_from_playlist), { if (ready) remove() },
+        swipeEnd = if (remove != null) LabeledAction(stringResource(R.string.ui_remove_from_playlist), { if (ready) remove() },
             icon = { AppSymbol(UiSymbol.QueueRemove) }, removes = true)
             else if (enableSwipes && canEnqueueCollection(playback)) LabeledAction(stringResource(R.string.ui_music_queue_add),
             { if (ready) basic.enqueue(track.id,false) },icon = { AppSymbol(UiSymbol.Queue) }) else null,
@@ -430,13 +430,13 @@ internal fun MusicNameDialog(title: String, initial: String, confirm: String, cl
         AppSurface(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppText(title,Modifier.semantics { heading() },TextRole.Headline)
-                AppTextField(field,stringResource(R.string.ui_parity_playlist_name),Modifier.focusRequester(focus)
+                AppTextField(field,stringResource(R.string.ui_playlist_name),Modifier.focusRequester(focus)
                     .semantics { maxTextLength = MAX_NAME },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences,imeAction = ImeAction.Done),
                     onKeyboardAction = done)
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 AppActionPair(LabeledAction(confirm,done,name.isNotEmpty()),
-                    LabeledAction(stringResource(R.string.ui_parity_cancel),close))
+                    LabeledAction(stringResource(R.string.ui_cancel),close))
             }
         }
     }
@@ -459,12 +459,12 @@ internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, c
             }
         }
     }
-    MusicModalPanel(stringResource(R.string.ui_parity_add_songs),close) {
+    MusicModalPanel(stringResource(R.string.ui_add_songs),close) {
         AppTextField(field,stringResource(R.string.ui_music_search_hint),placeholder = stringResource(R.string.ui_music_search_hint),showLabel = false,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search))
         val rows = matched?.takeIf { it.first == query }?.second
         if (rows == null) MusicPanelLoading(stringResource(R.string.ui_music_search_loading))
-        else if (rows.isEmpty()) AppStatus(StatusKind.Empty,stringResource(if (query.isBlank()) R.string.ui_parity_all_songs_added else R.string.ui_music_no_results))
+        else if (rows.isEmpty()) AppStatus(StatusKind.Empty,stringResource(if (query.isBlank()) R.string.ui_all_songs_added else R.string.ui_music_no_results))
         else LazyColumn(Modifier.weight(1f,fill = false)) {
             itemsIndexed(rows,key = { _, track -> track.id }) { i, track ->
                 val checked = track.id in selection
@@ -476,7 +476,7 @@ internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, c
                 MusicRowGap(i,rows.size)
             }
         }
-        AppButton(pluralStringResource(R.plurals.ui_parity_add_selected,selected.size,selected.size),
+        AppButton(pluralStringResource(R.plurals.ui_add_selected,selected.size,selected.size),
             { add(selected.toList()) },Modifier.fillMaxWidth(),enabled = selected.isNotEmpty())
     }
 }

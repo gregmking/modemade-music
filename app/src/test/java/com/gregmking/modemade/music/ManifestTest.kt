@@ -20,7 +20,7 @@ import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
-class ManifestParityTest {
+class ManifestTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test fun recapGrantIsNonexportedAndOnlyCoversDedicatedCacheDirectory() {

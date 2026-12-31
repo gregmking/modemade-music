@@ -95,7 +95,7 @@ class QueueBuilder @Inject constructor(
             is PlayContext.Genre -> R.string.playing_from_genre to
                 (Genres.nameOf(db.songs().getAll(), playContext.id) ?: "")
             is PlayContext.Folder -> R.string.playing_from_folder to
-                (folderPath?.let(Folders::name)?.ifEmpty { null } ?: context.getString(R.string.ui_parity_folders_browse))
+                (folderPath?.let(Folders::name)?.ifEmpty { null } ?: context.getString(R.string.ui_folders_browse))
         }
         MediaMetadata.Builder()
             .setTitle(name)

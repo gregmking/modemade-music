@@ -17,7 +17,7 @@ import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicTrackMetadata
 import com.gregmking.modemade.music.presentation.MusicTrackUi
-import com.gregmking.modemade.music.ui.parity.LocalMusicParity
+import com.gregmking.modemade.music.ui.pages.LocalMusicPages
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -56,10 +56,10 @@ internal fun MusicRowGap(index: Int, count: Int) {
 /** "FLAC 24/96", when every song could be asked, going by the first one. */
 @Composable
 internal fun albumQuality(tracks: List<MusicTrackUi>): String? {
-    val parity = LocalMusicParity.current
+    val pages = LocalMusicPages.current
     val first = tracks.firstOrNull()?.id
-    val metadata by produceState<MusicTrackMetadata?>(null, first, parity.actions) {
-        value = first?.let { parity.actions.metadata(it) }
+    val metadata by produceState<MusicTrackMetadata?>(null, first, pages.actions) {
+        value = first?.let { pages.actions.metadata(it) }
     }
     val info = metadata?.takeIf { it.track.id == first } ?: return null
     return listOfNotNull(audioFormatName(info.mime, info.fileName, info.bitsPerSample), audioQuality(info.bitsPerSample, info.sampleRateHz, info.bitrate))

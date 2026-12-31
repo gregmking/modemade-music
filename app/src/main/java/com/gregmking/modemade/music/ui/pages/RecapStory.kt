@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import android.content.res.Resources
 import android.text.format.DateFormat
@@ -43,7 +43,7 @@ internal fun recapTime(resources: Resources, ms: Long, whole: Boolean = false): 
     val minutes = playedMinutes(ms)
     val hours = minutes / 60
     return when {
-        hours == 0L -> resources.getString(R.string.ui_parity_minutes_short, minutes)
+        hours == 0L -> resources.getString(R.string.ui_minutes_short, minutes)
         whole || minutes % 60 == 0L -> resources.getString(R.string.ui_recap_hours_short, hours)
         else -> resources.getString(R.string.ui_recap_hours_minutes_short, hours, minutes % 60)
     }

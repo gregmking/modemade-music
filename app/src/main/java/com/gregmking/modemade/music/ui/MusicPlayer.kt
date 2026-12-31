@@ -9,7 +9,7 @@ import com.gregmking.modemade.design.api.*
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
-import com.gregmking.modemade.music.ui.parity.*
+import com.gregmking.modemade.music.ui.pages.*
 import java.util.Locale
 
 /** A queue occurrence, not just the song's library ID, owns a gesture. */

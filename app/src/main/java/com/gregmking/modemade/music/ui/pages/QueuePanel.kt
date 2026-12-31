@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -27,7 +27,7 @@ internal fun savableQueueIds(playback: PlaybackState): List<Long> =
 /** The queue UI holds only a drag projection; the Media3 service owns its real canonical queue. */
 @Composable
 internal fun MusicQueuePanel(
-    playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicParityActions,
+    playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicPageActions,
     onMessage: (String)->Unit, close: ()->Unit,
 ) {
     val resources = LocalResources.current
@@ -94,10 +94,10 @@ internal fun MusicQueuePanel(
     // Taken when asked: the queue may move on while a name is typed.
     var savedIds by rememberSaveable { mutableStateOf(longArrayOf()) }
     if (naming) {
-        MusicNameDialog(stringResource(R.string.ui_parity_queue_save),"",stringResource(R.string.ui_parity_save),{ naming = false }) { name ->
+        MusicNameDialog(stringResource(R.string.ui_queue_save),"",stringResource(R.string.ui_save),{ naming = false }) { name ->
             naming = false
             actions.createPlaylist(name,savedIds.toList()) { id ->
-                onMessage(resources.getString(if (id == null) R.string.ui_parity_operation_failed else R.string.ui_parity_playlist_created))
+                onMessage(resources.getString(if (id == null) R.string.ui_operation_failed else R.string.ui_playlist_created))
             }
             close()
         }
@@ -115,7 +115,7 @@ internal fun MusicQueuePanel(
                 val actionEnabled = playback.connected && !busy && !dragging
                 // A row that loses its tap or swipe handler while touched cancels every touch inside
                 // it, the drag included. So a drag leaves both in place, and they do nothing.
-                val remove = if (playback.connected) LabeledAction(stringResource(R.string.ui_parity_queue_remove),
+                val remove = if (playback.connected) LabeledAction(stringResource(R.string.ui_queue_remove),
                     { if (!busy && !dragging) actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },
                     icon = { AppSymbol(UiSymbol.QueueRemove) }, removes = true) else null
                 ReorderableItem(reorder,key = key(row)) {
@@ -143,7 +143,7 @@ internal fun MusicQueuePanel(
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (saveable.isNotEmpty()) AppButton(stringResource(R.string.ui_parity_queue_save),
+            if (saveable.isNotEmpty()) AppButton(stringResource(R.string.ui_queue_save),
                 { savedIds = saveable.toLongArray(); naming = true },
                 kind = ButtonKind.Text,enabled = !busy && !dragging)
             val messages = LocalUiMessages.current

@@ -15,7 +15,7 @@ import com.gregmking.modemade.music.lyrics.LyricsPresentation
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.*
-import com.gregmking.modemade.music.ui.parity.*
+import com.gregmking.modemade.music.ui.pages.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -59,18 +59,18 @@ class MusicNoticesTest {
     private var now by mutableStateOf(PlaybackState())
 
     private fun show(playback: PlaybackState = PlaybackState(connected = true), launch: Boolean = false) {
-        val state = MusicParityState(
+        val state = MusicPagesState(
             collections = MusicCollectionsUiState(loading = false, playlists = listOf(MusicPlaylistSummaryUi(5L, "Road trip", 60, null))),
             playlist = MusicPlaylistDetailUiState(5L, "Road trip", loading = false,
                 entries = songs.mapIndexed { i, s -> MusicPlaylistEntryUi(i, s) }, editable = true, slotIds = songs.map { it.id }))
         now = playback
-        val parity = recording<MusicParityActions>()
+        val pages = recording<MusicPageActions>()
         val basic = recording<MusicActions>()
         rule.mainClock.autoAdvance = false
         rule.setContent {
             ModemadeTheme(SelectedSkin, ThemeMode.Light, dynamicColor = false) {
-                val host = MusicParityHost(state, parity, LyricsPresentation(), {}, {}, {}, {}, message, { message = it }, { message = null })
-                CompositionLocalProvider(LocalMusicParity provides host) {
+                val host = MusicPagesHost(state, pages, LyricsPresentation(), {}, {}, {}, {}, message, { message = it }, { message = null })
+                CompositionLocalProvider(LocalMusicPages provides host) {
                     MusicScreen(library, now, basic, {}, {}, openPlayerIfPlaying = launch)
                 }
             }

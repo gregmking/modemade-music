@@ -1,4 +1,4 @@
-package com.gregmking.modemade.music.ui.parity
+package com.gregmking.modemade.music.ui.pages
 
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -71,15 +71,15 @@ private data class Output(val name: String?, val fallback: Int)
 private fun readOutput(audio: AudioManager): Output {
     val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
     val device = audio.getAudioDevicesForAttributes(media).firstOrNull()
-        ?: return Output(null, R.string.ui_parity_output_phone)
+        ?: return Output(null, R.string.ui_output_phone)
     val name = device.productName?.toString()?.removePrefix("USB-Audio - ")?.trim()?.takeIf { it.isNotEmpty() }
     return when (device.type) {
-        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> Output(null, R.string.ui_parity_output_phone)
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> Output(null, R.string.ui_output_phone)
         // On the headphone jack, Android gives the phone's own name.
-        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> Output(null, R.string.ui_parity_output_headphones)
-        AudioDeviceInfo.TYPE_USB_HEADSET -> Output(name, R.string.ui_parity_output_headphones)
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> Output(null, R.string.ui_output_headphones)
+        AudioDeviceInfo.TYPE_USB_HEADSET -> Output(name, R.string.ui_output_headphones)
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_HEARING_AID ->
-            Output(name, R.string.ui_parity_output_bluetooth)
-        else -> Output(name, R.string.ui_parity_output_speaker)
+            Output(name, R.string.ui_output_bluetooth)
+        else -> Output(name, R.string.ui_output_speaker)
     }
 }

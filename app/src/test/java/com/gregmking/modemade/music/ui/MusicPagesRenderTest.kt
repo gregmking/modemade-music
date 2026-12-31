@@ -41,7 +41,7 @@ import com.gregmking.modemade.music.lyrics.*
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.presentation.*
-import com.gregmking.modemade.music.ui.parity.*
+import com.gregmking.modemade.music.ui.pages.*
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -55,11 +55,11 @@ import org.robolectric.annotation.GraphicsMode
 import java.lang.reflect.Proxy
 import java.time.LocalDate
 
-/** Test-only presenter values exercise actual parity composables, never production fake data. */
+/** Test-only presenter values exercise actual pages composables, never production fake data. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36],application = Application::class,qualifiers = "w411dp-h914dp-notnight-420dpi")
-class MusicParityRenderTest {
+class MusicPagesRenderTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun fullPlayerPortrait() = fullPlayer("portrait", 1f)
@@ -77,7 +77,7 @@ class MusicParityRenderTest {
         rule.mainClock.autoAdvance = false
         val calls = mutableListOf<Pair<String, List<Any?>>>()
         val actions = recording<MusicActions>(calls)
-        val host = MusicParityHost(MusicParityState(), recording<MusicParityActions>(calls),
+        val host = MusicPagesHost(MusicPagesState(), recording<MusicPageActions>(calls),
             LyricsPresentation(), {}, {}, {}, {}, null, {}, {})
         val song = MusicTrackUi(1L, "Morning Light", "Juniper Vale", "Northline", 10L, 20L, 252000L,
             "content://test/1", null, 0xFFB56A35.toInt(), 1, 1)
@@ -92,7 +92,7 @@ class MusicParityRenderTest {
         var fold by mutableStateOf<IntRect?>(null)
         rule.setContent {
             val density = Density(LocalDensity.current.density, scale)
-            CompositionLocalProvider(LocalMusicParity provides host, LocalDensity provides density) {
+            CompositionLocalProvider(LocalMusicPages provides host, LocalDensity provides density) {
                 ModemadeTheme(SelectedSkin, if (scene == "wide") ThemeMode.Dark else ThemeMode.Light, dynamicColor = false) {
                     PaneWindow(fold) { MusicScreen(library, playback, actions, {}, {}) }
                 }
@@ -183,10 +183,10 @@ class MusicParityRenderTest {
     @Test fun aPageOpenedFromSearchReturnsToItsResults() {
         val calls=mutableListOf<Pair<String,List<Any?>>>()
         val artist=MusicArtistUi(20L,"Olaf",0,4,null)
-        val host=MusicParityHost(MusicParityState(),recording<MusicParityActions>(calls),LyricsPresentation(),{}, {}, {}, {},null,{}, {})
+        val host=MusicPagesHost(MusicPagesState(),recording<MusicPageActions>(calls),LyricsPresentation(),{}, {}, {}, {},null,{}, {})
         rule.setContent {
             ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
-                CompositionLocalProvider(LocalMusicParity provides host) {
+                CompositionLocalProvider(LocalMusicPages provides host) {
                     var shortcut by remember { mutableStateOf<String?>(com.gregmking.modemade.music.AppShortcuts.ACTION_OPEN_SEARCH) }
                     MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,artists=listOf(artist)),
                         PlaybackState(connected=true),recording<MusicActions>(calls),{}, {},searchState=MusicSearchUiState(query="olaf",artists=listOf(artist)),
@@ -207,15 +207,15 @@ class MusicParityRenderTest {
     @Test fun artistPreviewUsesThreeActualLikedTracksAndTheirContext() {
         val songs=(1L..4L).map { id -> MusicTrackUi(id,"Liked preview $id","Artist","Album",10L,20L,60000L,"content://test/$id",null,null,null,null) }
         val calls=mutableListOf<Pair<String,List<Any?>>>()
-        val proxy=recording<MusicParityActions>(calls)
-        val parity=object:MusicParityActions by proxy {
+        val proxy=recording<MusicPageActions>(calls)
+        val pages=object:MusicPageActions by proxy {
             override fun artistLikedTracks(id:Long)=flowOf(songs)
         }
         val basic=recording<MusicActions>(calls)
-        val host=MusicParityHost(MusicParityState(),parity,LyricsPresentation(),{}, {}, {}, {},null,{}, {})
+        val host=MusicPagesHost(MusicPagesState(),pages,LyricsPresentation(),{}, {}, {}, {},null,{}, {})
         rule.setContent {
             ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
-                CompositionLocalProvider(LocalMusicParity provides host) {
+                CompositionLocalProvider(LocalMusicPages provides host) {
                     MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,tracks=songs,
                         artists=listOf(MusicArtistUi(20L,"Artist",0,4,null)),likedIds=songs.map{it.id}.toSet()),
                         PlaybackState(connected=true),basic,{}, {})
@@ -280,15 +280,15 @@ class MusicParityRenderTest {
             "content://test/1",null,null,1,1)
         val playlist = MusicPlaylistDetailUiState(5L,"Road trip",loading=false,
             entries=listOf(MusicPlaylistEntryUi(0,track),MusicPlaylistEntryUi(3,track)),editable=true,slotIds=listOf(1L,-5L,-6L,1L))
-        val state = MusicParityState(collections=MusicCollectionsUiState(loading=false,
+        val state = MusicPagesState(collections=MusicCollectionsUiState(loading=false,
             playlists=listOf(MusicPlaylistSummaryUi(5L,"Road trip",2,null))),playlist=playlist)
         val calls = mutableListOf<Pair<String,List<Any?>>>()
         val basic = recording<MusicActions>(calls)
-        val parity = recording<MusicParityActions>(calls)
-        val host = MusicParityHost(state,parity,LyricsPresentation(),{}, {}, {}, {},null,{}, {})
+        val pages = recording<MusicPageActions>(calls)
+        val host = MusicPagesHost(state,pages,LyricsPresentation(),{}, {}, {}, {},null,{}, {})
         rule.setContent {
             ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
-                CompositionLocalProvider(LocalMusicParity provides host) {
+                CompositionLocalProvider(LocalMusicPages provides host) {
                     MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false,tracks=listOf(track)),
                         PlaybackState(connected=true),basic,{}, {})
                 }
@@ -298,10 +298,10 @@ class MusicParityRenderTest {
         rule.onNodeWithText("Library").performClick()
         settle()
         rule.onNodeWithText("Road trip").assertIsDisplayed()
-        capture("parity-library-light")
+        capture("library-light")
         rule.onNodeWithText("Road trip").performClick()
         settle()
-        capture("parity-playlist-light")
+        capture("playlist-light")
         // Hero controls can fill the first viewport; reach the later duplicate, not its first ID match.
         rule.onNode(hasScrollAction()).performScrollToKey(3)
         settle()
@@ -344,7 +344,7 @@ class MusicParityRenderTest {
         rule.onNodeWithText("Shared audio").assertIsDisplayed()
         rule.onNodeWithContentDescription("Up next").assertDoesNotExist()
         rule.onNodeWithText("Allow access").assertDoesNotExist()
-        capture("parity-external-player-light")
+        capture("external-player-light")
         rule.onNodeWithContentDescription("Close player").performClick()
         settle()
         rule.onNodeWithText("Allow access").assertIsDisplayed()
@@ -378,7 +378,7 @@ class MusicParityRenderTest {
         val frame=rule.onRoot().captureToImage().asAndroidBitmap()
         val backgroundPixel=frame.getPixel((frame.width/50).coerceAtLeast(1),frame.height/2)
         assertTrue("Dark lyrics require a dark page surface",android.graphics.Color.luminance(backgroundPixel)<0.25f)
-        capture("parity-lyrics-dark")
+        capture("lyrics-dark")
     }
 
     @Test fun lyricsDisabledRequiresExplicitSettingChangeConfirmation() {
@@ -432,13 +432,13 @@ class MusicParityRenderTest {
 
     @Test fun heavyStatisticsSubscribeOnlyWhileRouteIsComposed() {
         val flow = MutableStateFlow(MusicStatisticsUiState())
-        val actions = recording<MusicParityActions>(mutableListOf())
+        val actions = recording<MusicPageActions>(mutableListOf())
         val basic = recording<MusicActions>(mutableListOf())
-        val host = MusicParityHost(MusicParityState(collections=MusicCollectionsUiState(loading=false)),
+        val host = MusicPagesHost(MusicPagesState(collections=MusicCollectionsUiState(loading=false)),
             actions,LyricsPresentation(),{}, {}, {}, {},null,{}, {},statsFlow=flow)
         rule.setContent {
             ModemadeTheme(SelectedSkin,ThemeMode.Light,dynamicColor=false) {
-                CompositionLocalProvider(LocalMusicParity provides host) {
+                CompositionLocalProvider(LocalMusicPages provides host) {
                     MusicScreen(MusicLibraryUiState(permissionGranted=true,onboarded=true,loading=false),
                         PlaybackState(connected=true),basic,{}, {})
                 }
@@ -462,7 +462,7 @@ class MusicParityRenderTest {
                 List(12){ if(it==11)600000L else 0L },1,1,LocalDate.of(2026,12,20),600000L),1)
         val state = MusicStatisticsUiState(period=StatsPeriod.Year,summary=summary,years=listOf(2026),recapYear=2026,recap=summary)
         val calls = mutableListOf<Pair<String,List<Any?>>>()
-        val actions = recording<MusicParityActions>(calls)
+        val actions = recording<MusicPageActions>(calls)
         val basic = recording<MusicActions>(calls)
         var recap by mutableStateOf(false)
         rule.setContent {
@@ -473,14 +473,14 @@ class MusicParityRenderTest {
         }
         settle()
         rule.onNodeWithText("2026 Recap").assertIsDisplayed()
-        capture("parity-listening-light")
+        capture("listening-light")
         rule.onNodeWithText("2026 Recap").performClick()
         settle()
         rule.onNodeWithText("December 20",substring=true,useUnmergedTree=true).assertExists()
-        capture("parity-recap-light")
+        capture("recap-light")
     }
 
-    private fun likedState(songs: List<MusicTrackUi>) = MusicParityState(collections = MusicCollectionsUiState(loading = false),
+    private fun likedState(songs: List<MusicTrackUi>) = MusicPagesState(collections = MusicCollectionsUiState(loading = false),
         playlist = MusicPlaylistDetailUiState(SmartList.Liked.id, "Liked songs", loading = false,
             entries = songs.mapIndexed { i, song -> MusicPlaylistEntryUi(i, song) }))
 

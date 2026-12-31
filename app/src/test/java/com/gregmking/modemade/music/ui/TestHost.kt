@@ -7,24 +7,24 @@ import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.lyrics.LyricsPresentation
 import com.gregmking.modemade.music.presentation.MusicCollectionsUiState
-import com.gregmking.modemade.music.ui.parity.LocalMusicParity
-import com.gregmking.modemade.music.ui.parity.MusicParityActions
-import com.gregmking.modemade.music.ui.parity.MusicParityHost
-import com.gregmking.modemade.music.ui.parity.MusicParityState
+import com.gregmking.modemade.music.ui.pages.LocalMusicPages
+import com.gregmking.modemade.music.ui.pages.MusicPageActions
+import com.gregmking.modemade.music.ui.pages.MusicPagesHost
+import com.gregmking.modemade.music.ui.pages.MusicPagesState
 import kotlinx.coroutines.flow.emptyFlow
 import java.lang.reflect.Proxy
 
 /** The app's theme and host around a screen, for tests that are about neither. [calls] collects "name:arguments". */
 @Composable
-internal fun MusicTestTheme(mode: ThemeMode = ThemeMode.Light, state: MusicParityState = MusicParityState(collections = MusicCollectionsUiState(loading = false)),
+internal fun MusicTestTheme(mode: ThemeMode = ThemeMode.Light, state: MusicPagesState = MusicPagesState(collections = MusicCollectionsUiState(loading = false)),
     calls: MutableList<String> = mutableListOf(), content: @Composable () -> Unit) {
     ModemadeTheme(SelectedSkin, mode, dynamicColor = false) {
-        CompositionLocalProvider(LocalMusicParity provides testHost(state, calls), content = content)
+        CompositionLocalProvider(LocalMusicPages provides testHost(state, calls), content = content)
     }
 }
 
-internal fun testHost(state: MusicParityState, calls: MutableList<String>): MusicParityHost {
-    val actions = Proxy.newProxyInstance(MusicParityActions::class.java.classLoader, arrayOf(MusicParityActions::class.java)) { proxy, method, args ->
+internal fun testHost(state: MusicPagesState, calls: MutableList<String>): MusicPagesHost {
+    val actions = Proxy.newProxyInstance(MusicPageActions::class.java.classLoader, arrayOf(MusicPageActions::class.java)) { proxy, method, args ->
         when (method.name) {
             "equals" -> proxy === args?.firstOrNull()
             "hashCode" -> System.identityHashCode(proxy)
@@ -33,6 +33,6 @@ internal fun testHost(state: MusicParityState, calls: MutableList<String>): Musi
             "backUp", "restore" -> false
             else -> { calls += (listOf(method.name) + args.orEmpty()).joinToString(":"); null }
         }
-    } as MusicParityActions
-    return MusicParityHost(state, actions, LyricsPresentation(), {}, {}, {}, {}, null, {}, {})
+    } as MusicPageActions
+    return MusicPagesHost(state, actions, LyricsPresentation(), {}, {}, {}, {}, null, {}, {})
 }
