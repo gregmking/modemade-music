@@ -4,7 +4,7 @@ This records the architecture and project boundaries; see the parity checklist f
 
 ## Repository and dependency boundaries
 
-Modemade Music, Modemade Podcasts and [Modemade UI](https://github.com/gregmking/modemade-ui) are three independent repositories with fresh histories and independently installable apps. Refrain and Earnest remain intact.
+Modemade Music, Modemade Podcasts and [Modemade UI](https://github.com/gregmking/modemade-ui) are three independent repositories with fresh histories and independently installable apps. The apps started from Refrain and Earnest, whose repositories have since been deleted.
 
 The app owns application composition, permissions, feature state/actions, Android lifecycle, library indexing and persistence, settings, and playback. The UI library owns semantic design tokens, reusable composable controls, and separate Material 3 Expressive and Nothing OS-inspired implementations. A design contract accepts display state and callbacks, not repositories, MediaStore cursors, Media3 players, or ViewModels owned by the app. Do not force distinct feature layouts into a universal abstraction; use narrowly scoped skin renderers only when the same feature requires meaningfully different layout.
 
@@ -18,7 +18,7 @@ The shared UI integration pins a public Modemade UI commit via the `modemade-ui`
 - Both production flavors use `com.gregmking.modemade.music`; test flavors use distinct IDs so both may be evaluated on one device. A future signed in-place flavor switch requires the same signer, compatible version and app data schema. The design is selected by APK; there is no runtime skin selector.
 - The fresh app has no path into the private data of Refrain. Portable backup/import is user-initiated; no direct access to Refrain private storage or implicit migration.
 - Keep per-app domain and persistence separate from the shared UI package. A single Media3 playback service/session owns playback; one repository/database owns library state. Feature UI emits actions and renders observable state.
-- Retain the proven Refrain scanner, identity resolution, queue, storage and user-data invariants and regression coverage when porting. Confirm behavior against its pinned baseline rather than assuming a copy is correct.
+- Retain the proven Refrain scanner, identity resolution, queue, storage and user-data invariants and regression coverage. Confirm behavior with tests rather than assuming a copy is correct.
 - Build dependency declarations use the known stable project baseline from Refrain v1.9.3; dependencies are declared for implemented features and their tests, with no Material renderer dependence in Nothing.
 
 ## Design and licensing

@@ -1,6 +1,6 @@
 # Refrain feature parity scope
 
-Reference: Refrain v1.9.3, commit `711d7d3b56832b8f6f97a116242ef65b163a1960`. Existing Refrain and its user data remain independent. Items distinguish implementation scope from verification. Actual device behavior and full parity remain outstanding.
+Reference: Refrain v1.9.3, commit `711d7d3b56832b8f6f97a116242ef65b163a1960`. Refrain's repository has since been deleted; its app and user data stay separate from this one. Items distinguish implementation scope from verification. Actual device behavior and full parity remain outstanding.
 
 ## Initial vertical slice (source complete; both-flavor host/CI verification completed)
 
