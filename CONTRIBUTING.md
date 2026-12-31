@@ -46,7 +46,7 @@ The last command runs the device tests on every phone that is connected. Either 
 
 CI uses the same checks, validates the wrapper, verifies runtime graph isolation and tracked Room schemas, and keeps failure reports, test results, host renders when produced and successful debug APK artifacts. Debug variants support pseudolocales; test English (XA), Arabic (XB), light/dark, large fonts and narrow/expanded widths. Keep all UI text in string resources.
 
-Release builds are made only for a release, by the Release check workflow: start it from the Actions tab on `main`, or push a version tag. It signs and publishes nothing. It also checks the application IDs, manifests, playback permissions and exact skin-specific licenses of all four packaged APKs.
+Release builds are made only for a release, by the Release check workflow: start it from the Actions tab on `main`, or push a version tag. It signs and publishes nothing. It also checks the application IDs, versions, permissions and exact skin-specific licenses of all four packaged APKs, with `modemade-ui/scripts/check_release.py`. When a permission is meant to change, change `tools/permissions.txt` (or `tools/permissions-material.txt`) with it.
 
 Do not treat a successful build or unit test as physical-device playback validation.
 
