@@ -1,6 +1,7 @@
 package com.gregmking.modemade.music.library
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -11,6 +12,7 @@ import com.gregmking.modemade.music.library.db.FolderEntity
 import com.gregmking.modemade.music.library.db.LikedEntity
 import com.gregmking.modemade.music.library.db.PlayEntity
 import com.gregmking.modemade.music.library.db.PlaylistEntity
+import com.gregmking.modemade.music.library.db.PlaylistSongEntity
 import com.gregmking.modemade.music.library.db.MusicDatabase
 import com.gregmking.modemade.music.library.db.SongEntity
 import com.gregmking.modemade.music.library.db.SongKeyEntity
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -48,6 +51,8 @@ class BackupTest {
     @After fun tearDown() {
         opened.forEach { it.close() }
         scope.cancel()
+        copy.delete()
+        mark.delete()
     }
 
     /** One phone: its database, settings and backup. */
@@ -478,5 +483,106 @@ class BackupTest {
             assertEquals(refs.map { it.durationMs to it.durationRounded }.toSet(), phone.backup.collect().likes.map { it.song.durationMs to it.song.durationRounded }.toSet())
             assertEquals(RestoreResult(0,0,0,false,emptyList()), phone.backup.restore(backup))
         }
+    }
+
+    private fun snapshot(phone: Phone) = LibrarySnapshot(context, scope, phone.backup)
+    private val copy get() = LibrarySnapshot.snapshotFile(context)
+    private val mark get() = LibrarySnapshot.pendingMark(context)
+
+    /** What Android leaves on a new phone: the backed up file, and the agent's word that it's back. */
+    private fun androidRestored() {
+        val agent = LibraryBackupAgent()
+        ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java)
+            .apply { isAccessible = true }.invoke(agent, context)
+        agent.onRestoreFinished()
+    }
+
+    @Test fun androidsBackupBringsTheLibraryBack_beforeTheMusicIsCopiedOver() = runBlocking {
+        val old = Phone("old")
+        old.scan(song(1, "a.flac", "Lanternlight"), song(2, "b.flac", "Moth"))
+        old.db.folders().upsertAll(listOf(FolderEntity("Music", true, 2), FolderEntity("Voice Memos", false, 1)))
+        old.db.userData().like(LikedEntity(2, 100))
+        old.db.userData().insertPlay(PlayEntity(songId = 1, playedAt = 50, msPlayed = 60_000, title = "Lanternlight", artist = "Juniper Vale", album = "Paper Lanterns"))
+        val evening = old.db.userData().insertPlaylist(PlaylistEntity(name = "Evening", createdAt = 10, updatedAt = 20))
+        old.db.userData().insertPlaylistSongs(listOf(PlaylistSongEntity(evening, 0, 2), PlaylistSongEntity(evening, 1, 1)))
+        old.settings.setThemeMode(ThemeMode.Dark)
+        snapshot(old).save()
+
+        androidRestored()
+        val new = Phone("new")
+        // Nothing's back yet, so this mustn't replace the file with an empty library.
+        snapshot(new).save()
+        snapshot(new).restoreIfPending()
+        assertFalse(mark.exists())
+        // Android restores the settings file by itself, so they aren't taken from here.
+        assertEquals(ThemeMode.System, new.settings.themeMode.first())
+        assertEquals(mapOf("Music" to true, "Voice Memos" to false), new.db.folders().getAll().associate { it.path to it.enabled })
+
+        // The copy made before the music arrives still holds everything, for the phone after this one.
+        snapshot(new).save()
+        androidRestored()
+        val next = Phone("next")
+        snapshot(next).restoreIfPending()
+        next.scan(song(71, "a.flac", "Lanternlight"), song(72, "b.flac", "Moth"))
+        assertEquals(listOf(72L), next.db.userData().observeLikedSongs().first().map { it.id })
+        assertEquals(listOf(71L), next.db.userData().allPlays().map { it.songId })
+        assertEquals(listOf(72L, 71L), next.db.userData().playlistSongIds(next.db.userData().allPlaylists().single().id))
+
+        // Later starts add nothing, and what's changed since stands.
+        next.db.userData().unlike(72)
+        snapshot(next).restoreIfPending()
+        assertTrue(next.db.userData().likedIds().isEmpty())
+        assertEquals(1, next.db.userData().allPlaylists().size)
+    }
+
+    @Test fun anInstallAndroidRestoredNothingTo_readsNoFile() = runBlocking {
+        copy.delete()
+        androidRestored()
+        assertFalse(mark.exists())
+        val phone = Phone("only")
+        phone.scan(song(1, "a.flac", "Lanternlight"))
+        phone.db.userData().like(LikedEntity(1, 100))
+        snapshot(phone).save()
+        phone.db.userData().unlike(1)
+        snapshot(phone).restoreIfPending()
+        assertTrue(phone.db.userData().likedIds().isEmpty())
+    }
+
+    @Test fun aCopyThatCantBeReadIsGivenUp_andBackupsGoOn() = runBlocking {
+        val phone = Phone("only")
+        copy.parentFile!!.mkdirs()
+        copy.writeText("not a library")
+        androidRestored()
+        snapshot(phone).restoreIfPending()
+        assertFalse(mark.exists())
+        snapshot(phone).save()
+        androidRestored()
+        snapshot(phone).restoreIfPending()
+        assertFalse(mark.exists())
+    }
+
+    @Test fun aRestoreThatKeepsCrashingTheAppIsGivenUp() = runBlocking {
+        val old = Phone("old")
+        old.scan(song(1, "a.flac", "Lanternlight"))
+        old.db.userData().like(LikedEntity(1, 100))
+        snapshot(old).save()
+        androidRestored()
+        mark.writeText("3")
+        val new = Phone("new")
+        snapshot(new).restoreIfPending()
+        assertFalse(mark.exists())
+        assertTrue(new.db.userData().likedIds().isEmpty())
+    }
+
+    @Test fun aLongListeningHistoryStaysFarBelowAndroidsLimit() = runBlocking {
+        val phone = Phone("only")
+        val plays = List(100_000) { i ->
+            val n = (i * 7919L % 5_000).toInt()
+            PlayEntity(songId = n.toLong(), playedAt = 1_600_000_000_000 + i * 187_321L, msPlayed = 150_000L + i * 31L % 90_000,
+                title = "Song number $n", artist = "Artist ${n / 40}", album = "Album ${n / 12}", durationMs = 150_000L + n * 13L)
+        }
+        plays.forEach { phone.db.userData().insertPlay(it) }
+        snapshot(phone).save()
+        assertTrue("${copy.length()} bytes", copy.length() in 1..8L * 1024 * 1024)
     }
 }

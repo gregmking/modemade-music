@@ -66,6 +66,7 @@ class LibraryRepository @Inject constructor(
     private val source: MediaStoreSource,
     private val artwork: ArtworkStore,
     private val settings: SettingsRepository,
+    private val snapshot: LibrarySnapshot,
 ) {
     val artists: Flow<List<ArtistEntity>> = db.artists().observeAll()
     val albums: Flow<List<AlbumEntity>> = db.albums().observeAll()
@@ -161,6 +162,8 @@ class LibraryRepository @Inject constructor(
             // Installs from before onboarding existed have synced before: count them as set up.
             if (!settings.onboarded.first() && settings.lastSyncedAt.first() != null) settings.setOnboarded()
             for (request in requests) {
+                // First, so the scan finds the songs a restored library names and keeps its folder switches.
+                snapshot.restoreIfPending()
                 if (!checkPermission()) {
                     refreshPermission()
                     continue

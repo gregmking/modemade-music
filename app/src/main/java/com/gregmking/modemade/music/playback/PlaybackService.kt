@@ -36,6 +36,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.gregmking.modemade.music.MainActivity
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.di.ApplicationScope
+import com.gregmking.modemade.music.library.LibrarySnapshot
 import com.gregmking.modemade.music.library.UserDataRepository
 import com.gregmking.modemade.music.settings.SettingsRepository
 import com.gregmking.modemade.music.playback.loudness.AlbumTrack
@@ -75,6 +76,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var store: QueueStore
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var userData: UserDataRepository
+    @Inject lateinit var snapshot: LibrarySnapshot
     @Inject lateinit var loudness: LoudnessStore
     @Inject lateinit var analyzer: LoudnessAnalyzer
     @Inject lateinit var replayGain: ReplayGainReader
@@ -181,6 +183,8 @@ class PlaybackService : MediaLibraryService() {
         session = null
         player.release()
         scope.cancel()
+        // Listening may have gone on long after the app left the screen.
+        snapshot.saveSoon()
         super.onDestroy()
     }
 

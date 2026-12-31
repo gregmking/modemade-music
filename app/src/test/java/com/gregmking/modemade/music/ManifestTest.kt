@@ -6,6 +6,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
+import com.gregmking.modemade.music.library.LibraryBackupAgent
+import com.gregmking.modemade.music.library.LibrarySnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -45,7 +47,7 @@ class ManifestTest {
         }
     }
 
-    @Test fun systemBackupIncludesOnlyPortableSettings() {
+    @Test fun systemBackupIncludesOnlyPortableSettingsAndTheLibraryCopy() {
         assertTrue(context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
         val includes = mutableListOf<Pair<String?, String?>>()
         context.resources.getXml(R.xml.data_extraction_rules).use { xml ->
@@ -58,8 +60,13 @@ class ManifestTest {
         }
         assertEquals(listOf(
             "file" to "datastore/settings.preferences_pb",
+            "file" to LibrarySnapshot.PATH,
             "file" to "datastore/settings.preferences_pb",
+            "file" to LibrarySnapshot.PATH,
         ), includes)
+        // Without fullBackupOnly, an app with an agent of its own is asked for key-value data instead of files.
+        assertEquals(LibraryBackupAgent::class.java.name, context.applicationInfo.backupAgentName)
+        assertTrue(context.applicationInfo.flags and ApplicationInfo.FLAG_FULL_BACKUP_ONLY != 0)
     }
 
     @Test fun artAndWidgetActionSurfacesHaveIntendedVisibility() {
