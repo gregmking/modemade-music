@@ -131,7 +131,7 @@ internal fun PlatformMusicLyrics(parts: MusicPlayerParts) {
 @Composable
 internal fun PlatformLyricLine(text: String, time: String, place: LyricPlace, modifier: Modifier) {
     val now = place == LyricPlace.Current
-    val alpha by animateFloatAsState(if (now) 1f else 0.65f, tween(240), label = "lyric-ink")
+    val alpha by animateFloatAsState(if (now) 1f else 0.7f, tween(240), label = "lyric-ink")
     AppStyledText(text, MaterialTheme.typography.headlineMedium.copy(lineHeight = 36.sp, fontWeight = FontWeight.Bold),
         modifier.padding(horizontal = 12.dp, vertical = 10.dp), onQuietContainer.copy(alpha = alpha))
 }

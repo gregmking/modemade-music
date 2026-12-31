@@ -472,7 +472,8 @@ internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, c
                 AppListRow(track.title,subtitle = stringResource(R.string.ui_music_two_parts,track.artist,track.album),
                     artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize(),title=track.album) },
                     selected = checked,groupPosition = GroupPosition(i,rows.size),
-                    trailing = if (checked) ({ AppSymbol(UiSymbol.Check) }) else null,
+                    // The tick has its room from the start, so ticking a song doesn't wrap its name differently.
+                    trailing = { Box(Modifier.size(24.dp)) { if (checked) AppSymbol(UiSymbol.Check) } },
                     onClick = { if (checked) selected.remove(track.id) else selected.add(track.id) })
                 MusicRowGap(i,rows.size)
             }
