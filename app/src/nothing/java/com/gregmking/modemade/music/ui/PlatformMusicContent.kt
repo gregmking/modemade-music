@@ -81,7 +81,7 @@ internal fun PlatformMusicDetailHero(hero: MusicHero, play: LabeledAction, shuff
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Modemade.tokens.spacing.textInset)) {
             val shape = Modemade.tokens.shapes.artwork
             val cover: @Composable () -> Unit = {
-                MusicArtwork(hero.artwork, Modifier.size(120.dp).then(if (hero.coverKey != null) Modifier.pageCover(hero.coverKey, shape) else Modifier).clip(shape),
+                MusicArtwork(hero.artwork, Modifier.size(120.dp).clip(shape),
                     if (hero.artist) UiSymbol.Artists else UiSymbol.Albums, hero.title)
             }
             val info: @Composable () -> Unit = {

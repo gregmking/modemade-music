@@ -36,8 +36,6 @@ internal class MusicHero(
     val year: Int? = null,
     val quality: String? = null,
     val artist: Boolean = false,
-    /** Set when the cover is also on the page before this one. */
-    val coverKey: Any? = null,
     val onByline: (() -> Unit)? = null,
 )
 

@@ -765,13 +765,11 @@ private fun MusicEmptyLibrary(tab: MusicTab, library: MusicLibraryUiState, actio
     }
 }
 
-internal fun albumCoverKey(id: Long) = "album-$id"
-
 @Composable
 private fun MusicAlbumTile(album: MusicAlbumUi, detail: String, library: MusicLibraryUiState, actions: MusicActions, nav: MusicNavigation, open: () -> Unit) {
     val pages = LocalMusicPages.current
     AppMediaTile(album.title, subtitle = detail, onClick = open, titles = Modemade.decisions.coverGrid.titles,
-        artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize().pageCover(albumCoverKey(album.id), Modemade.tokens.shapes.artwork), title = album.title) },
+        artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) },
         onLongClick = { nav.groupMenu = albumGroup(album, library, actions, pages.actions, nav) })
 }
 
@@ -793,7 +791,7 @@ private fun LazyListScope.albumRows(albums: List<MusicAlbumUi>, nav: MusicNaviga
     open: (Long) -> Unit = { nav.open(MusicRoute.Album, it) }) {
     itemsIndexed(albums, key = { _, a -> "album-${a.id}" }) { i, album ->
         val pages = LocalMusicPages.current
-        AppListRow(album.title, subtitle = album.artist, artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize().pageCover(albumCoverKey(album.id), Modemade.tokens.shapes.artwork), title = album.title) },
+        AppListRow(album.title, subtitle = album.artist, artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) },
             groupPosition = GroupPosition(i, albums.size + if(extraRow)1 else 0), onClick = { open(album.id) },
             onLongClick = { nav.groupMenu = albumGroup(album,library,actions,pages.actions,nav) })
         MusicRowGap(i, albums.size + if(extraRow)1 else 0)
@@ -862,7 +860,7 @@ private fun MusicDetail(page: MusicPage, list: LazyListState, library: MusicLibr
             else MusicSwipeList(Modifier.fillMaxSize(), list, contentPadding = musicPagePadding()) {
                 item("album-hero") {
                     PlatformMusicDetailHero(MusicHero(album.title, album.artist, album.largeArtworkPath ?: album.artworkPath, tracks.size, album.durationMs,
-                        year = album.year, quality = albumQuality(tracks), coverKey = albumCoverKey(album.id), onByline = { nav.open(MusicRoute.Artist, album.artistId) }),
+                        year = album.year, quality = albumQuality(tracks), onByline = { nav.open(MusicRoute.Artist, album.artistId) }),
                         LabeledAction(stringResource(R.string.ui_music_play), { actions.playAlbum(album.id) }, playback.connected && tracks.isNotEmpty(), { AppSymbol(UiSymbol.Play) }),
                         LabeledAction(stringResource(R.string.ui_music_shuffle), { actions.playAlbum(album.id, true) }, playback.connected && tracks.isNotEmpty(), { AppSymbol(UiSymbol.Shuffle) }))
                 }
