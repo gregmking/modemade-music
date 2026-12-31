@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FilterOutputStream
+import java.io.OutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
@@ -60,7 +61,7 @@ class LibrarySnapshot @Inject constructor(
                     val saved = GZIPInputStream(AtomicFile(snapshotFile(context)).openRead()).use(BackupFile::read)
                     // Done once the library is in, whatever comes after: a second time would bring back
                     // likes and playlists changed since.
-                    backup.restore(saved) { mark.delete() }
+                    backup.restore(if (tries == 0) saved else saved.withoutFoldersHere()) { mark.delete() }
                 } else mark.delete()
             } catch (e: CancellationException) {
                 throw e
@@ -74,26 +75,46 @@ class LibrarySnapshot @Inject constructor(
     internal suspend fun save(): Unit = lock.withLock {
         withContext(Dispatchers.IO) {
             if (pendingMark(context).exists()) return@withContext
-            val library = backup.collect()
-            // A history past a backup file's limits mustn't keep likes and playlists out of the backup.
-            val contents = library.copy(settings = emptyMap(), plays = library.plays.sortedByDescending { it.playedAt }.take(MAX_LISTENS))
-            val file = snapshotFile(context)
-            file.parentFile?.mkdirs()
-            val target = AtomicFile(file)
-            val out = target.startWrite()
+            write(backup.collect().copy(settings = emptyMap()), BackupFile::write)
+        }
+    }
+
+    /** A history too long for a backup file mustn't keep likes and playlists out: the oldest listens go first. */
+    internal fun write(library: BackupContents, write: (OutputStream, BackupContents) -> Unit) {
+        var contents = library
+        while (true) {
             try {
-                // Closing the compressor closes the file too, so it's finished by hand instead.
-                val zip = GZIPOutputStream(out)
-                BackupFile.write(object : FilterOutputStream(zip) {
-                    override fun write(b: ByteArray, off: Int, len: Int) = zip.write(b, off, len)
-                    override fun close() = zip.finish()
-                }, contents)
-                target.finishWrite(out)
-            } catch (e: Throwable) {
-                target.failWrite(out)
-                throw e
+                return writeOnce(contents, write)
+            } catch (e: BackupTooLargeException) {
+                if (contents.plays.isEmpty()) throw e
+                contents = contents.copy(plays = contents.plays.sortedByDescending { it.playedAt }.take(contents.plays.size / 2))
             }
         }
+    }
+
+    private fun writeOnce(contents: BackupContents, write: (OutputStream, BackupContents) -> Unit) {
+        val file = snapshotFile(context)
+        file.parentFile?.mkdirs()
+        val target = AtomicFile(file)
+        val out = target.startWrite()
+        try {
+            // Closing the compressor closes the file too, so it's finished by hand instead.
+            val zip = GZIPOutputStream(out)
+            write(object : FilterOutputStream(zip) {
+                override fun write(b: ByteArray, off: Int, len: Int) = zip.write(b, off, len)
+                override fun close() = zip.finish()
+            }, contents)
+            target.finishWrite(out)
+        } catch (e: Throwable) {
+            target.failWrite(out)
+            throw e
+        }
+    }
+
+    /** For a later try: folders may have been chosen here since the first one, and those choices stand. */
+    private suspend fun BackupContents.withoutFoldersHere(): BackupContents {
+        val here = backup.collect().folders.mapTo(HashSet()) { it.path }
+        return copy(folders = folders.filter { it.path !in here })
     }
 
     /** [save] once [writing] is done, without waiting for it. Not managing to leaves the last copy in place. */
@@ -114,7 +135,6 @@ class LibrarySnapshot @Inject constructor(
         /** In the app's files; named in data_extraction_rules.xml. */
         const val PATH = "backup/library.json.gz"
         private const val MAX_TRIES = 3
-        private const val MAX_LISTENS = 150_000
         private const val TAG = "LibrarySnapshot"
 
         fun snapshotFile(context: Context) = File(context.filesDir, PATH)

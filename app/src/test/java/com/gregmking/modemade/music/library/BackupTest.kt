@@ -591,4 +591,26 @@ class BackupTest {
         snapshot(phone).save()
         assertTrue("${copy.length()} bytes", copy.length() in 1..8L * 1024 * 1024)
     }
+
+    @Test fun aHistoryPastTheLimitsLosesItsOldestListens_notTheLikes() {
+        val song = SongRef("music/a.flac", "Lanternlight", "Juniper Vale", "Paper Lanterns", 200_000)
+        val plays = (1L..100L).map { HistoryEntry(it, 60_000, "Lanternlight", "Juniper Vale", null, null, 200_000, "music/a.flac") }
+        val library = BackupContents(1, emptyMap(), emptyList(), listOf(LikeEntry(5, song)), emptyList(), plays)
+        snapshot(Phone("only")).write(library) { out, b -> BackupFile.writeBounded(out, b, 1L shl 20, maxEntries = 30) }
+        val saved = java.util.zip.GZIPInputStream(copy.inputStream()).use(BackupFile::read)
+        assertEquals(library.likes, saved.likes)
+        assertEquals((100L downTo 76L).toList(), saved.plays.map { it.playedAt })
+    }
+
+    @Test fun aLaterTryKeepsFoldersChosenSinceTheFirst() = runBlocking {
+        val old = Phone("old")
+        old.db.folders().upsertAll(listOf(FolderEntity("Music", false, 1), FolderEntity("Card", false, 1)))
+        snapshot(old).save()
+        androidRestored()
+        mark.writeText("1")
+        val new = Phone("new")
+        new.db.folders().upsertAll(listOf(FolderEntity("Music", true, 1)))
+        snapshot(new).restoreIfPending()
+        assertEquals(mapOf("Music" to true, "Card" to false), new.db.folders().getAll().associate { it.path to it.enabled })
+    }
 }

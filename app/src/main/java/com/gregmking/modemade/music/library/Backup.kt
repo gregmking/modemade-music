@@ -87,7 +87,7 @@ object BackupFile {
         validateBackupFields(b)
         val entryCount = b.settings.size.toLong() + b.folders.size + b.likes.size + b.playlists.size +
             b.plays.size + b.playlists.sumOf { it.songs.size.toLong() }
-        if (entryCount > maxEntries) throw IOException("Backup has too many entries")
+        if (entryCount > maxEntries) throw BackupTooLargeException()
         JsonWriter(BackupOutput(out, maxBytes).bufferedWriter()).use { w ->
             w.setIndent("  ")
             w.beginObject()
@@ -324,16 +324,19 @@ private class BackupInput(private val source: InputStream, private var remaining
     override fun close() = source.close()
 }
 
+/** What was to be written is past the limits a backup file can be read back within. */
+internal class BackupTooLargeException : IOException("Backup is too large")
+
 /** Enforce the same byte budget when writing, so a successful export can always be read. */
 private class BackupOutput(private val destination: OutputStream, private var remaining: Long) : OutputStream() {
     override fun write(value: Int) {
-        if (remaining <= 0) throw IOException("Backup is too large")
+        if (remaining <= 0) throw BackupTooLargeException()
         destination.write(value)
         remaining--
     }
 
     override fun write(buffer: ByteArray, offset: Int, length: Int) {
-        if (length > remaining) throw IOException("Backup is too large")
+        if (length > remaining) throw BackupTooLargeException()
         destination.write(buffer, offset, length)
         remaining -= length
     }
