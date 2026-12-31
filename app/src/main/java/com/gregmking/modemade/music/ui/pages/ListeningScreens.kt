@@ -98,9 +98,6 @@ internal fun MusicStatisticsScreen(
                 item("patterns") { ListeningPatterns(summary, newArtists = state.period != StatsPeriod.AllTime) }
             }
         }
-        item("privacy") {
-            PlatformMusicNote(stringResource(R.string.ui_listening_private),Modifier.padding(vertical = 16.dp))
-        }
     }
 }
 

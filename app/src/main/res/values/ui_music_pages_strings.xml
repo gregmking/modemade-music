@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_sleep_timer">Sleep timer</string>
-    <string name="ui_sleep_description">Music stops when the time is up</string>
     <string name="ui_sleep_end">End of this song</string>
     <string name="ui_sleep_end_status">Stops after this song</string>
     <string name="ui_sleep_countdown">Stops in %1$s</string>
@@ -16,7 +15,7 @@
     <string name="ui_crossfade">Crossfade</string>
     <string name="ui_crossfade_description">Blend the end of one song into the start of the next</string>
     <string name="ui_lyrics_online">Online lyrics</string>
-    <string name="ui_lyrics_online_privacy">While lyrics are open, each song’s title, artist, album and length are sent to LRCLIB to find its lyrics. Nothing is sent while they’re closed.</string>
+    <string name="ui_lyrics_online_privacy">While lyrics are open, each song’s title, artist, album and length are sent to LRCLIB to find its lyrics.</string>
     <string name="ui_appearance">Appearance</string>
     <string name="ui_theme">Theme</string>
     <string name="ui_theme_system">System</string>
@@ -135,8 +134,7 @@
     <string name="ui_recap">Recap</string>
     <string name="ui_recap_year">%1$d Recap</string>
     <string name="ui_no_listening">Nothing here yet</string>
-    <string name="ui_listening_private">Play some music and your top songs will show up here. Your history stays on this phone.</string>
-    <string name="ui_listening_empty">Play some music and your top songs will show up here. Your history stays on this phone.</string>
+    <string name="ui_listening_empty">Play some music and your top songs will show up here.</string>
     <string name="ui_top_songs">Top songs</string>
     <string name="ui_top_artists">Top artists</string>
     <string name="ui_top_albums">Top albums</string>
