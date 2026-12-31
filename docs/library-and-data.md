@@ -22,7 +22,7 @@ Music has its own package, settings and database. It never reads or migrates Ref
 - Limits: 64 MiB of plain UTF-8 JSON, 250,000 list and settings entries together, and one complete document. A backup outside them fails instead of writing a file that can't be read back. M3U files can be up to 5 MiB.
 - Paths keep the storage volume they are on. An old path without one needs unique matching metadata, and the same path on another known volume doesn't stand in for a missing card. Entries that can't be matched stay unresolved instead of being guessed.
 - Android's own backup and phone-to-phone transfer include `datastore/settings.preferences_pb` and `backup/library.json.gz`, and nothing else: not device state, the media index, database, artwork, lyrics cache, queue or temporary file access.
-- `LibrarySnapshot` writes the library file: a compressed backup file without settings, saved when the app leaves the screen and when playback's service ends. 100,000 listens take about 2.3 MB, against Android's 25 MB limit.
+- `LibrarySnapshot` writes the library file: a compressed backup file without settings, saved when the app leaves the screen, when music is paused and when playback's service ends. 100,000 listens take about 2.3 MB, against Android's 25 MB limit. It holds the newest 150,000.
 - When Android puts the file back, `LibraryBackupAgent` leaves a mark in the no-backup folder, and the library is read from the file once, before the first scan. The app doesn't go by the file being there when it starts, because from Android 16 on it can be started for the restore itself, before the file is back. While the mark is there the file isn't overwritten. A restore that fails is tried on the next two starts, then given up.
 
 ## Lyrics

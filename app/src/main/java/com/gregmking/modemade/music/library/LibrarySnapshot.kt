@@ -12,6 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,15 +57,11 @@ class LibrarySnapshot @Inject constructor(
                 // Counted before trying, so a file that crashes the app can't do it on every start.
                 mark.writeText("${tries + 1}")
                 if (tries < MAX_TRIES) {
-                    val saved = try {
-                        GZIPInputStream(AtomicFile(snapshotFile(context)).openRead()).use(BackupFile::read)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Couldn't read the library Android restored", e)
-                        null // It won't read any better next time.
-                    }
-                    if (saved != null) backup.restore(saved)
-                }
-                mark.delete()
+                    val saved = GZIPInputStream(AtomicFile(snapshotFile(context)).openRead()).use(BackupFile::read)
+                    // Done once the library is in, whatever comes after: a second time would bring back
+                    // likes and playlists changed since.
+                    backup.restore(saved) { mark.delete() }
+                } else mark.delete()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -77,7 +74,9 @@ class LibrarySnapshot @Inject constructor(
     internal suspend fun save(): Unit = lock.withLock {
         withContext(Dispatchers.IO) {
             if (pendingMark(context).exists()) return@withContext
-            val contents = backup.collect().copy(settings = emptyMap())
+            val library = backup.collect()
+            // A history past a backup file's limits mustn't keep likes and playlists out of the backup.
+            val contents = library.copy(settings = emptyMap(), plays = library.plays.sortedByDescending { it.playedAt }.take(MAX_LISTENS))
             val file = snapshotFile(context)
             file.parentFile?.mkdirs()
             val target = AtomicFile(file)
@@ -97,10 +96,11 @@ class LibrarySnapshot @Inject constructor(
         }
     }
 
-    /** [save], without waiting for it. Not managing to leaves the last copy in place. */
-    fun saveSoon() {
+    /** [save] once [writing] is done, without waiting for it. Not managing to leaves the last copy in place. */
+    fun saveSoon(writing: Job? = null) {
         scope.launch {
             try {
+                writing?.join()
                 save()
             } catch (e: CancellationException) {
                 throw e
@@ -114,6 +114,7 @@ class LibrarySnapshot @Inject constructor(
         /** In the app's files; named in data_extraction_rules.xml. */
         const val PATH = "backup/library.json.gz"
         private const val MAX_TRIES = 3
+        private const val MAX_LISTENS = 150_000
         private const val TAG = "LibrarySnapshot"
 
         fun snapshotFile(context: Context) = File(context.filesDir, PATH)

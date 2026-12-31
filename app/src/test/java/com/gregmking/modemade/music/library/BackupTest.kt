@@ -553,6 +553,12 @@ class BackupTest {
         copy.parentFile!!.mkdirs()
         copy.writeText("not a library")
         androidRestored()
+        // Reading may fail for a passing reason, so it's tried on three starts, keeping the file until then.
+        repeat(3) {
+            snapshot(phone).restoreIfPending()
+            snapshot(phone).save()
+            assertEquals("not a library", copy.readText())
+        }
         snapshot(phone).restoreIfPending()
         assertFalse(mark.exists())
         snapshot(phone).save()

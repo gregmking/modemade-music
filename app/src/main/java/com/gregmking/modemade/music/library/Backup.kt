@@ -439,8 +439,10 @@ class Backup @Inject constructor(
      * Songs are found as a listening history import finds them: by path, then by unambiguous
      * names and length. A missing or ambiguous song keeps its place under an id of its own,
      * with a key that lets the next scan move it when its file turns up (see relinkSongs).
+     *
+     * [onAdded] is called as soon as all of it is stored, before the settings.
      */
-    internal suspend fun restore(b: BackupContents): RestoreResult {
+    internal suspend fun restore(b: BackupContents, onAdded: () -> Unit = {}): RestoreResult {
         validateBackupFields(b)
         val result = db.withTransaction {
             // Preflight the entire selected file before any database or preference mutation.
@@ -549,6 +551,7 @@ class Backup @Inject constructor(
             })
             RestoreResult(likes.size, playlists, plays, settings = b.settings.isNotEmpty(), folderChanges)
         }
+        onAdded()
         if (b.settings.isNotEmpty()) settings.restoreChoices(b.settings)
         // Room now owns all restored choices, including absent folders. Older pending entries
         // for those paths are superseded; other pending preferences remain intact.

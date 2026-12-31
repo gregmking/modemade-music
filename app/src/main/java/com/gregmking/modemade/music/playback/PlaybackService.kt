@@ -172,7 +172,8 @@ class PlaybackService : MediaLibraryService() {
         positionSaving?.cancel()
         listening?.cancel()
         timeListen()
-        saveListen()
+        // Listening may have gone on long after the app left the screen.
+        snapshot.saveSoon(saveListen())
         sleeping?.cancel()
         crossfader.release()
         if (announcedSession != C.AUDIO_SESSION_ID_UNSET) Equalizer.announce(this, announcedSession, open = false)
@@ -183,8 +184,6 @@ class PlaybackService : MediaLibraryService() {
         session = null
         player.release()
         scope.cancel()
-        // Listening may have gone on long after the app left the screen.
-        snapshot.saveSoon()
         super.onDestroy()
     }
 
@@ -658,7 +657,8 @@ class PlaybackService : MediaLibraryService() {
         listening?.cancel()
         timeListen()
         listenClock = if (playing) SystemClock.elapsedRealtime() else null
-        if (!playing) saveListen()
+        // Android can end the app without telling the service, so pausing also updates its backup.
+        if (!playing) snapshot.saveSoon(saveListen())
         listening = if (!playing) null else scope.launch {
             var ticks = 0
             while (true) {
@@ -706,10 +706,10 @@ class PlaybackService : MediaLibraryService() {
             ?: player.currentMediaItem?.mediaMetadata?.durationMs?.takeIf { it > 0 } ?: 0L
     }
 
-    private fun saveListen() {
-        val row = listenRow ?: return
+    private fun saveListen(): Job? {
+        val row = listenRow ?: return null
         val playedMs = listen.playedMs
-        appScope.launch(Dispatchers.IO) {
+        return appScope.launch(Dispatchers.IO) {
             try { row.await()?.let { userData.extendPlay(it, playedMs) } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { Log.w("MusicPlayback", "Couldn't extend listen") }
