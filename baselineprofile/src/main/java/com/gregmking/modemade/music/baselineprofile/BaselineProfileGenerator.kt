@@ -172,7 +172,8 @@ class BaselineProfileGenerator {
         } catch (_: StaleObjectException) {
             // Redrawn while scrolling: the tap below still finds the row if it's on screen.
         }
-        expect(tap(By.text("Your listening"))) { "Your listening isn't in the library" }
+        // One UI only says Listening.
+        expect(tap(By.text(Pattern.compile("Your listening|Listening")))) { "Your listening isn't in the library" }
         expect(device.wait(Until.hasObject(By.text("Week")), 10_000)) { "Your listening didn't open" }
         for (range in listOf("Month", "Year", "All time", "Week")) {
             tap(By.text(range))
@@ -194,7 +195,7 @@ class BaselineProfileGenerator {
     }
 
     private fun MacrobenchmarkScope.openSettings() {
-        // Beside the search field, or the last row of the Library tab.
+        // Beside the search field, the last row of the Library tab, or behind the sign for more.
         if (!tap(By.desc("Settings"), timeout = 2_000)) {
             tap(By.text("Library"))
             device.waitForIdle()
@@ -203,7 +204,7 @@ class BaselineProfileGenerator {
             } catch (_: StaleObjectException) {
                 // Redrawn while scrolling: the tap below still finds the row if it's on screen.
             }
-            expect(tap(By.text("Settings"))) { "Settings didn't open" }
+            expect(tap(By.text("Settings"), timeout = 2_000) || tap(By.desc("More options")) && tap(By.text("Settings"))) { "Settings didn't open" }
         }
         device.wait(Until.hasObject(By.text("Library")), 5_000)
         flingList()
