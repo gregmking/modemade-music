@@ -93,7 +93,8 @@ class MusicWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         if (appWidgetIds.isEmpty()) return
-        val pending = goAsync()
+        // There is none outside a broadcast.
+        val pending: PendingResult? = goAsync()
         val appContext = context.applicationContext
         val ids = appWidgetIds.copyOf()
         widgetScope.launch {
@@ -107,7 +108,7 @@ class MusicWidget : AppWidgetProvider() {
             } catch (e: Exception) {
                 Log.w(TAG, "Widget update failed", e)
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }
@@ -506,7 +507,8 @@ class MusicWidgetActionReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         val command = MusicWidget.commandForAction(action) ?: return
         val args = MusicWidget.argsFor(intent) ?: return
-        val pending = goAsync()
+        // There is none outside a broadcast.
+        val pending: PendingResult? = goAsync()
         val appContext = context.applicationContext
         MusicWidget.widgetScope.launch {
             try {
@@ -514,7 +516,7 @@ class MusicWidgetActionReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 Log.w("MusicWidget", "Widget action $action failed", e)
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }

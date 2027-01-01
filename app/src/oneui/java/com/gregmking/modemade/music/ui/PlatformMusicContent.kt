@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -147,22 +147,21 @@ internal fun PlatformPlaylistsHeading(create: LabeledAction, import: LabeledActi
 
 /** More is in the bar at the top. A playlist with songs has its button under play and shuffle. */
 @Composable
-internal fun PlatformPlaylistTools(add: LabeledAction?, more: (() -> Unit)?, empty: Boolean) {
-    val bar = LocalMusicPageBar.current
-    if (bar != null) {
-        SideEffect { bar.more = more }
-    }
+internal fun PlatformPlaylistTools(add: LabeledAction?, @Suppress("UNUSED_PARAMETER") more: (() -> Unit)?, empty: Boolean) {
     val plus = add?.copy(icon = { AppSymbol(UiSymbol.Add) })
     if (empty) AppStatus(StatusKind.Empty, stringResource(R.string.ui_empty_playlist), Modifier.padding(top = 148.dp), action = plus)
     else if (add != null) Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), Alignment.Center) { AppButton(add.label, add.onClick, kind = ButtonKind.Text, enabled = add.enabled) }
 }
 
-/** Over the player a menu of what it has no buttons for. Elsewhere all of it, in a panel low on the screen. */
+/** Over the player a menu, without what the player has buttons for where there's room for them. Elsewhere a panel low on the screen. */
 @Composable
 internal fun PlatformSongMenu(title: String, tools: List<SongTool>, overPlayer: Boolean, close: () -> Unit) {
     if (!overPlayer) return MusicSongPanel(title, tools, close)
-    Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.TopEnd) {
-        Box { OneUiMenu(listOf(tools.filter { !it.inPlayer }.map { OneUiMenuItem(it.label, it.onClick, removes = it.removes, enabled = it.enabled) }), close) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val buttons = roomyPlayer(maxWidth, maxHeight, LocalDensity.current.fontScale)
+        Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding()) {
+            OneUiMenu(listOf(tools.filter { !it.inPlayer || !buttons }.map { OneUiMenuItem(it.label, it.onClick, removes = it.removes, enabled = it.enabled, detail = it.detail) }), close)
+        }
     }
 }
 
@@ -215,7 +214,7 @@ internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, titl
 
 internal val PlatformFolderSide = 12.dp
 
-internal val PlatformWays = MusicWays(lengthsInLists = false, letterHeadings = false, rowCover = 48.dp, leadsOn = false, themeHeading = false, queueInMini = true)
+internal val PlatformWays = MusicWays(lengthsInLists = false, letterHeadings = false, rowCover = 48.dp, leadsOn = false, themeHeading = false, queueInMini = true, moreInBar = true)
 
 @Composable
 internal fun PlatformFolderIntro(title: String, intro: String) = Column(Modifier.fillMaxWidth().padding(horizontal = Modemade.tokens.spacing.textInset).padding(bottom = 20.dp)) {

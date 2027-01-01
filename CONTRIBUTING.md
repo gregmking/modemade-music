@@ -9,9 +9,10 @@ Use Android Studio with Android SDK 37.2 installed (the Gradle Android plugin ma
 ```sh
 ./gradlew :app:installMaterialDebug
 ./gradlew :app:installNothingDebug
+./gradlew :app:installOneuiDebug
 ```
 
-On Windows, use `gradlew.bat` (PowerShell: `.\gradlew.bat`). In Android Studio select `materialDebug` or `nothingDebug` or `oneuiDebug` from Build Variants before running.
+On Windows, use `gradlew.bat` (PowerShell: `.\gradlew.bat`). In Android Studio select `materialDebug`, `nothingDebug` or `oneuiDebug` from Build Variants before running.
 
 | Variant | Application ID | Signing |
 | --- | --- | --- |

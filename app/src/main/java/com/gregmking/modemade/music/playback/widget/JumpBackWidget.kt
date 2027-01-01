@@ -36,14 +36,15 @@ class JumpBackWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         val app = context.applicationContext as? MusicApplication ?: return
-        val pending = goAsync()
+        // There is none outside a broadcast.
+        val pending: PendingResult? = goAsync()
         MusicWidget.widgetScope.launch {
             try {
                 updateAll(app, albums(app.library, app.userData).first())
             } catch (e: Exception) {
                 Log.w(TAG, "Widget update failed", e)
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }

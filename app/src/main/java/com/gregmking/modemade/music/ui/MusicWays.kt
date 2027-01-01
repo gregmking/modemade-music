@@ -22,6 +22,8 @@ internal class MusicWays(
     val themeHeading: Boolean = true,
     /** The mini player has a button for what plays next. */
     val queueInMini: Boolean = false,
+    /** What else can be done with a playlist opens from the bar over it, and not from a button in the page. */
+    val moreInBar: Boolean = false,
 )
 
 /** What stands at the end of a setting that opens a page. */

@@ -39,6 +39,7 @@ import com.gregmking.modemade.music.library.SmartList
 import com.gregmking.modemade.music.library.model.TagNormalizer
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.*
+import com.gregmking.modemade.music.ui.LocalMusicPageBar
 import com.gregmking.modemade.music.ui.PlatformWays
 import com.gregmking.modemade.music.ui.*
 import com.gregmking.modemade.music.ui.BrowseRow
@@ -230,6 +231,10 @@ private fun PlaylistDetail(
             else { busy = false; onMessage(resources.getString(R.string.ui_operation_failed)) }
         }
     }
+    val more: (() -> Unit)? = if (detail.editable || rows.isNotEmpty()) ({ menu = true }) else null
+    val bar = LocalMusicPageBar.current
+    // Not from an item of the list, which isn't there when a page comes back scrolled.
+    if (PlatformWays.moreInBar && bar != null) DisposableEffect(bar, more != null) { bar.more = more; onDispose { bar.more = null } }
     MusicSwipeList(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
         item("hero") {
             PlatformMusicDetailHero(MusicHero(detail.name, null, rows.firstOrNull()?.track?.run { largeArtworkPath ?: artworkPath }, rows.size, rows.sumOf { it.track.durationMs }),
@@ -238,7 +243,7 @@ private fun PlaylistDetail(
         }
         item("buttons") {
             PlatformPlaylistTools(if (detail.editable) LabeledAction(stringResource(R.string.ui_add_songs), { picking = true }, enabled = !locked) else null,
-                if (detail.editable || rows.isNotEmpty()) ({ menu = true }) else null, empty = rows.isEmpty())
+                more, empty = rows.isEmpty())
         }
         itemsIndexed(rows,key = { _, entry -> entry.position }) { index, entry ->
             val row = entry.track

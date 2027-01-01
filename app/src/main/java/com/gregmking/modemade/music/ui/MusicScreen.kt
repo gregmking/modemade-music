@@ -79,8 +79,8 @@ internal class MusicNavigation(val search: AppSearchState) {
     var lyricsOpen by mutableStateOf(false)
     var timerOpen by mutableStateOf(false)
     var playerMore by mutableStateOf(false)
-    /** The playlists the song that plays can go in, opened by a button of the player. */
-    var playerAdding by mutableStateOf(false)
+    /** The song whose playlists are being chosen, from a button of the player. The player may move on meanwhile. */
+    var playerAdding by mutableStateOf<Long?>(null)
     var trackMenu by mutableStateOf<TrackMenuRequest?>(null)
     var groupMenu by mutableStateOf<MusicGroupTarget?>(null)
     /** The song an album's page is to show when it opens. */
@@ -90,7 +90,7 @@ internal class MusicNavigation(val search: AppSearchState) {
     val page get() = route?.let { MusicPage(it, id, path, history.size + 1) } ?: MusicPage.Root
     val behind get() = history.lastOrNull()?.let { MusicPage(it.route, it.id, it.path, history.size) } ?: MusicPage.Root
     /** Something over the page takes Back first. */
-    val overlaid get() = groupMenu != null || trackMenu != null || playerMore || playerAdding || timerOpen || queueOpen || lyricsOpen || playerOpen
+    val overlaid get() = groupMenu != null || trackMenu != null || playerMore || playerAdding != null || timerOpen || queueOpen || lyricsOpen || playerOpen
     fun selectTab(tab: MusicTab) { this.tab = tab; route = null; path = ""; history.clear(); search.close() }
     fun open(route: MusicRoute, id: Long = 0L, path: String = "") {
         if (this.route == route && this.id == id && this.path == path) return
@@ -113,14 +113,14 @@ internal class MusicNavigation(val search: AppSearchState) {
     /** The search is a window of its own, which the player would open under. */
     fun openPlayer() { if (search.isOpen) search.close(); playerOpen = true }
     fun closePlayer() {
-        playerOpen = false; queueOpen = false; lyricsOpen = false; timerOpen = false; playerMore = false; playerAdding = false
+        playerOpen = false; queueOpen = false; lyricsOpen = false; timerOpen = false; playerMore = false; playerAdding = null
     }
     fun back() {
         when {
             groupMenu != null -> groupMenu = null
             trackMenu != null -> trackMenu = null
             playerMore -> playerMore = false
-            playerAdding -> playerAdding = false
+            playerAdding != null -> playerAdding = null
             timerOpen -> timerOpen = false
             queueOpen -> queueOpen = false
             lyricsOpen -> lyricsOpen = false
@@ -334,9 +334,9 @@ private fun MusicPageOverlays(library: MusicLibraryUiState, playback: PlaybackSt
         val timer = playback.sleepTimer
         MusicSleepTimerPanel(timer.endsAt,timer.endOfSong,timer.on,pages.actions::setSleepTimer) { nav.timerOpen = false }
     }
-    val adding = playback.current?.id?.takeIf { nav.playerOpen && nav.playerAdding && playback.current?.isExternal != true }
+    val adding = nav.playerAdding?.takeIf { nav.playerOpen }
     if (adding != null) {
-        val done = { nav.playerAdding = false }
+        val done = { nav.playerAdding = null }
         MusicPlaylistPicker(listOf(adding),pages.state,pages.actions,done,done,pages.onMessage)
     }
     val menu = nav.trackMenu

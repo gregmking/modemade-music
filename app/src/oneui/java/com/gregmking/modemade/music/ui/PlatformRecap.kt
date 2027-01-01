@@ -2,8 +2,10 @@ package com.gregmking.modemade.music.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +53,9 @@ private val RecapStory.sky: OneUiSky
 internal fun PlatformRecapPage(story: RecapStory, index: Int, count: Int, year: Int, shown: () -> Float, open: LabeledAction?, close: () -> Unit,
     card: @Composable (Modifier) -> Unit) = OneUiStoryPage(story.sky, index, count, stringResource(R.string.ui_music_close), close) {
     Column(Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 72.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.weight(1f), Arrangement.Center, Alignment.CenterHorizontally) {
+        if (story is RecapStory.Share) Box(Modifier.weight(1f), Alignment.Center) { card(Modifier.aspectRatio(9f / 16f).clip(CoverShape)) }
+        // Scrolls where large text needs more than the page.
+        else Box(Modifier.weight(1f), Alignment.Center) { Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             when (story) {
                 is RecapStory.Time -> {
                     Said(year.toString())
@@ -68,9 +72,9 @@ internal fun PlatformRecapPage(story: RecapStory, index: Int, count: Int, year: 
                     Hours(story, shown)
                     Said(story.days, Modifier.padding(top = 32.dp))
                 }
-                is RecapStory.Share -> Box(Modifier.weight(1f), Alignment.Center) { card(Modifier.aspectRatio(9f / 16f).clip(CoverShape)) }
+                is RecapStory.Share -> Unit
             }
-        }
+        } }
         // The sign says what kind of thing the button does: it plays, sends, or opens a page.
         open?.let {
             OneUiStoryButton(when (story) {

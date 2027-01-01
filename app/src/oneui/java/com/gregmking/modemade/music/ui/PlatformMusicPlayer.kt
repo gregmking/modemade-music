@@ -80,7 +80,7 @@ internal fun PlatformMusicPlayer(parts: MusicPlayerParts) {
                     enabled = parts.playback.queue.isNotEmpty(), selected = stage == Stage.Queue)
                 AppIconButton(UiSymbol.Lyrics, stringResource(R.string.ui_lyrics), { nav.lyricsOpen = stage != Stage.Lyrics; nav.queueOpen = false }, selected = stage == Stage.Lyrics)
                 parts.Like()
-                if (parts.known != null) AppIconButton(UiSymbol.Add, stringResource(R.string.ui_add_to_playlist), { nav.playerAdding = true })
+                parts.known?.let { AppIconButton(UiSymbol.Add, stringResource(R.string.ui_add_to_playlist), { nav.playerAdding = it.id }) }
             }
             parts.Seek(Modifier.fillMaxWidth().padding(top = 20.dp))
             // Up against the line, whose touch area reaches further than it shows.

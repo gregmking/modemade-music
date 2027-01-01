@@ -59,14 +59,15 @@ internal fun MusicSearchPage(found: MusicSearchUiState, library: MusicLibraryUiS
         resultCount = found.takeIf { it.query == query.trim() && it.query.isNotEmpty() && !it.loading }?.count,
     ) {
         val keyboard = LocalSoftwareKeyboardController.current
-        Box(Modifier.fillMaxSize()) {
-            val player = Modemade.decisions.playerInSearch
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             var playerHeight by remember { mutableIntStateOf(0) }
             val above = LocalDockPadding.current
+            // Beside a keyboard on a low screen the results come first.
+            val player = Modemade.decisions.playerInSearch && maxHeight - above >= 240.dp
             CompositionLocalProvider(LocalDockPadding provides above + with(LocalDensity.current) { playerHeight.toDp() }) {
                 MusicSearchResults(found, library, playback, actions, nav, query, hideKeyboard = { keyboard?.hide() })
             }
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = above)) {
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = above), horizontalAlignment = Alignment.CenterHorizontally) {
                 AppMessageBar(stringResource(R.string.ui_music_close))
                 if (player) Box(Modifier.onSizeChanged { playerHeight = it.height }.padding(horizontal = 14.dp).widthIn(max = 540.dp)) {
                     MusicMiniPlayer(library, playback, actions, nav, position)
