@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The shared icons, under the names the widgets and launcher shortcuts use in both skins. -->
+    <!-- The shared icons, under the names the widgets and launcher shortcuts use in every skin. -->
     <drawable name="music_widget_ic_favorite">@drawable/modemade_ic_favorite</drawable>
     <drawable name="music_widget_ic_favorite_filled">@drawable/modemade_ic_favorite_filled</drawable>
     <drawable name="music_widget_ic_music_note">@drawable/modemade_ic_music_note</drawable>

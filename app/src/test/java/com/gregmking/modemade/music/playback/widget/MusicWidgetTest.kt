@@ -98,9 +98,9 @@ class MusicWidgetTest {
         fun shown(tier: WidgetTier, state: WidgetState, id: Int) = draw(tier, state, look()).findViewById<View>(id)?.visibility == View.VISIBLE
         for (tier in listOf(WidgetTier.Row, WidgetTier.LowRow)) for (state in listOf(song, idle)) for (id in listOf(R.id.music_widget_next, R.id.music_widget_progress))
             assertFalse("$tier", shown(tier, state, id))
-        // Nothing's strip has neither, and says how far along it is around the cover.
-        val pixel = BuildConfig.FLAVOR == "material"
-        for (id in listOf(R.id.music_widget_next, R.id.music_widget_progress)) assertEquals(pixel, shown(WidgetTier.Strip, song, id))
+        // Nothing's strip has neither, and says how far along it is around the cover. One UI's has buttons instead of the progress.
+        assertEquals(BuildConfig.FLAVOR != "nothing", shown(WidgetTier.Strip, song, R.id.music_widget_next))
+        assertEquals(BuildConfig.FLAVOR == "material", shown(WidgetTier.Strip, song, R.id.music_widget_progress))
     }
 
     @Test fun `with nothing playing Play shuffles, once there are songs to shuffle`() {

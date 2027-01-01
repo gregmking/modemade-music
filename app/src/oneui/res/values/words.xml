@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What this look says in its own way. -->
+<resources>
+    <string name="ui_listening">Listening</string>
+    <string name="ui_music_sort_title">Name</string>
+    <string name="ui_music_rescan">Refresh library</string>
+    <string name="ui_add_playlist">Add playlist</string>
+    <plurals name="ui_music_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="ui_music_hours">
+        <item quantity="one">%d hr</item>
+        <item quantity="other">%d hr</item>
+    </plurals>
+    <string name="ui_recap_hours_short">%1$d hr</string>
+    <string name="ui_recap_hours_minutes_short">%1$d hr %2$d min</string>
+</resources>

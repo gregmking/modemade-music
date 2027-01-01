@@ -26,8 +26,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -49,16 +49,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
+import com.gregmking.modemade.design.api.SkinDecisions
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.playback.PlaybackTrack
 import com.gregmking.modemade.music.playback.RepeatMode
-import com.gregmking.modemade.music.presentation.MusicTrackMetadata
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
+import com.gregmking.modemade.music.presentation.MusicTrackMetadata
 import com.gregmking.modemade.music.presentation.MusicTrackUi
 import com.gregmking.modemade.music.ui.pages.LocalMusicPages
 import com.gregmking.modemade.music.ui.pages.MusicLyricsStage
 import com.gregmking.modemade.music.ui.pages.MusicOutput
+import com.gregmking.modemade.music.ui.pages.MusicQueue
 import com.gregmking.modemade.music.ui.pages.rememberMusicOutput
 import kotlin.math.roundToLong
 
@@ -91,6 +93,7 @@ internal fun MusicCover(cover: SongCover, modifier: Modifier = Modifier) = Music
 internal class MusicPlayerParts(
     val track: PlaybackTrack,
     val known: MusicTrackUi?,
+    private val library: MusicLibraryUiState,
     val playback: PlaybackState,
     val actions: MusicActions,
     val nav: MusicNavigation,
@@ -112,12 +115,15 @@ internal class MusicPlayerParts(
     val elapsed get() = elapsedText.value
     /** Null when the length isn't known. */
     val remaining get() = remainingText.value
+    /** How long all of it is. */
+    val total get() = playback.durationMs.takeIf { it > 0L }?.let(::mediaTime)
 
     val cover = SongCover(track.id, playback.playOrder.indexOf(playback.currentIndex), artworkPath, track.album ?: track.title)
 
     @Composable
     fun Close(modifier: Modifier = Modifier) {
-        val action = if (nav.lyricsOpen) PlayerAction(stringResource(R.string.ui_music_close_lyrics), UiSymbol.Down, { nav.lyricsOpen = false })
+        val action = if (nav.queueOpen) PlayerAction(stringResource(R.string.ui_music_close_queue), UiSymbol.Down, { nav.queueOpen = false })
+            else if (nav.lyricsOpen) PlayerAction(stringResource(R.string.ui_music_close_lyrics), UiSymbol.Down, { nav.lyricsOpen = false })
             else PlayerAction(stringResource(R.string.ui_music_close_player), UiSymbol.Down, nav::closePlayer)
         AppIconGroup(listOf(action), modifier)
     }
@@ -212,6 +218,21 @@ internal class MusicPlayerParts(
 
     @Composable
     fun Lyrics(modifier: Modifier = Modifier) = MusicLyricsStage(playback, position, actions, modifier)
+
+    /** What plays next, for a skin with [SkinDecisions.listsInPlayer]. */
+    @Composable
+    fun Queue(modifier: Modifier = Modifier) {
+        val pages = LocalMusicPages.current
+        MusicQueue(playback, library, actions, pages.actions, pages.onMessage, { nav.queueOpen = false }) { title, count, body ->
+            Column(modifier) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    AppText(title, Modifier.weight(1f).semantics { heading() }, TextRole.Headline)
+                    AppText(count, role = TextRole.Numeric, tone = TextTone.Secondary)
+                }
+                body()
+            }
+        }
+    }
 }
 
 /** Slides from one song's cover to the next, the way the skip went. */
@@ -239,15 +260,15 @@ internal fun MusicPlayerPage(library: MusicLibraryUiState, playback: PlaybackSta
     } }
     val unavailable = LocalResources.current.getString(R.string.ui_output_unavailable)
     val output = rememberMusicOutput { pages.onMessage(unavailable) }
-    val parts = MusicPlayerParts(track, known, playback, actions, nav, rememberSongFacts(track, known, library), track.id in library.likedIds, position,
+    val parts = MusicPlayerParts(track, known, library, playback, actions, nav, rememberSongFacts(track, known, library), track.id in library.likedIds, position,
         rememberSongLevels(playback, position), preview, { preview.value = it }, output, elapsed, remaining)
     val lyrics = nav.lyricsOpen
     PlatformMusicBackdrop(parts, lyrics) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 600.dp && maxWidth > maxHeight
-            val large = LocalDensity.current.fontScale >= 1.3f
-            val roomy = !wide && !large && maxWidth in 340.dp..600.dp && maxHeight >= 700.dp
-            AnimatedContent(lyrics, transitionSpec = { playerFade() }, label = "lyrics") { showLyrics ->
+            val roomy = roomyPlayer(maxWidth, maxHeight, LocalDensity.current.fontScale)
+            // Where lists open inside the player, its controls stay and only what is above them changes.
+            AnimatedContent(lyrics && !(roomy && Modemade.decisions.listsInPlayer), transitionSpec = { playerFade() }, label = "lyrics") { showLyrics ->
                 when {
                     roomy && showLyrics -> PlatformMusicLyrics(parts)
                     roomy -> PlatformMusicPlayer(parts)
@@ -258,6 +279,9 @@ internal fun MusicPlayerPage(library: MusicLibraryUiState, playback: PlaybackSta
         }
     }
 }
+
+/** Whether the skin's own player fits. */
+internal fun roomyPlayer(width: Dp, height: Dp, fontScale: Float): Boolean = fontScale < 1.3f && width in 340.dp..600.dp && height >= 700.dp
 
 private fun playerFade() = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160, 60)) togetherWith
     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))

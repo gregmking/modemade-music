@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="jump_back_heading" type="font">@font/modemade_widget_headline</item>
+    <dimen name="jump_back_heading_text">15sp</dimen>
+    <dimen name="jump_back_top">14dp</dimen>
+    <dimen name="jump_back_bottom">14dp</dimen>
+    <dimen name="jump_back_sides">12dp</dimen>
+    <dimen name="jump_back_under_heading">10dp</dimen>
+    <dimen name="jump_back_under_cover">4dp</dimen>
+    <!-- Behind each album while it has no cover. -->
+    <drawable name="jump_back_shape_1">@drawable/music_widget_square_ground</drawable>
+    <drawable name="jump_back_shape_2">@drawable/music_widget_square_ground</drawable>
+    <drawable name="jump_back_shape_3">@drawable/music_widget_square_ground</drawable>
+</resources>

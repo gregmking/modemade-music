@@ -3,6 +3,7 @@
 package com.gregmking.modemade.music.ui.pages
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
@@ -29,6 +30,14 @@ internal fun savableQueueIds(playback: PlaybackState): List<Long> =
 internal fun MusicQueuePanel(
     playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicPageActions,
     onMessage: (String)->Unit, close: ()->Unit,
+) = MusicQueue(playback,library,basic,actions,onMessage,close,asPanel = true) { title,_,body -> MusicModalPanel(title,close,body) }
+
+/** [frame] puts the queue somewhere. It gets its name, "4/16" for the song that plays, and the list. A panel makes way for the name of a new playlist. */
+@Composable
+internal fun MusicQueue(
+    playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicPageActions,
+    onMessage: (String)->Unit, close: ()->Unit, asPanel: Boolean = false,
+    frame: @Composable (title: String, count: String, body: @Composable ColumnScope.()->Unit)->Unit,
 ) {
     val resources = LocalResources.current
     val current = playback.current ?: return
@@ -101,12 +110,16 @@ internal fun MusicQueuePanel(
             }
             close()
         }
-        return
+        if (asPanel) return
     }
-    MusicModalPanel(stringResource(R.string.ui_music_queue),close) {
+    frame(stringResource(R.string.ui_music_queue),
+        stringResource(R.string.ui_music_queue_place,playback.playOrder.indexOf(playback.currentIndex) + 1,playback.playOrder.size)) {
         AppListRow(current.title,subtitle = current.artist,
             artwork = { MusicArtwork(byId[current.id]?.artworkPath ?: localArtworkPath(current.artworkUri), Modifier.fillMaxSize(), title = current.album ?: current.title) },
-            current = true,playing = playback.playing,
+            artworkSize = if (asPanel) 56.dp else 44.dp,current = true,playing = playback.playing,
+            // Inside the player it can be paused here too.
+            onClick = if (asPanel) null else basic::togglePlaying,
+            trailing = if (asPanel) null else { { AppSymbol(if (playback.showPause) UiSymbol.Pause else UiSymbol.Play) } },
             stateDescription = stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused))
         if (rows.isEmpty()) AppStatus(StatusKind.Empty,stringResource(R.string.ui_music_queue_empty))
         else MusicSwipeList(state = listState,modifier = Modifier.weight(1f,fill = false),verticalArrangement = Arrangement.spacedBy(2.dp)) {

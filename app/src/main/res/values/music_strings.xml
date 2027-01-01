@@ -30,6 +30,8 @@
     <string name="ui_music_open_player">Open player, %1$s</string>
     <string name="ui_music_close_player">Close player</string>
     <string name="ui_music_queue">Up next</string>
+    <!-- Which song of the queue is playing, and how many there are, as in 4/16. -->
+    <string name="ui_music_queue_place">%1$d/%2$d</string>
     <string name="ui_music_queued">Added to queue</string>
     <string name="ui_music_playing_next">Playing next</string>
     <string name="ui_music_queue_empty">Nothing up next</string>
@@ -121,6 +123,7 @@
     </plurals>
     <string name="ui_music_queue_cleared">Queue cleared</string>
     <string name="ui_music_close_lyrics">Close lyrics</string>
+    <string name="ui_music_close_queue">Close Up next</string>
     <string name="ui_music_repeat">Repeat</string>
     <string name="ui_music_repeat_value_all">All</string>
     <string name="ui_music_repeat_value_one">One</string>

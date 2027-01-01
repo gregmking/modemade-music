@@ -345,7 +345,7 @@ class MusicWidget : AppWidgetProvider() {
                 when {
                     tier.low -> fitLow(context.resources.displayMetrics.density)
                     // Beside Next it's wider than two cells on some phones.
-                    tier == WidgetTier.Square -> if (SelectedSkin.widgetPlayShape(false) != null) setViewLayoutWidth(R.id.music_widget_play_pause, 68f, TypedValue.COMPLEX_UNIT_DIP)
+                    tier.layout == R.layout.music_widget_square && tier != WidgetTier.LargeSquare -> if (SelectedSkin.widgetPlayShape(false) != null) setViewLayoutWidth(R.id.music_widget_play_pause, 68f, TypedValue.COMPLEX_UNIT_DIP)
                     tier.tight -> fitTwoCells(context.resources.displayMetrics.density)
                 }
             }
@@ -402,7 +402,7 @@ class MusicWidget : AppWidgetProvider() {
             setViewPadding(R.id.music_widget_line, edge, edge, edge, edge)
             fitButton(R.id.music_widget_play_pause, density)
             setViewLayoutHeight(R.id.music_widget_line_buttons, ViewGroup.LayoutParams.MATCH_PARENT.toFloat(), TypedValue.COMPLEX_UNIT_PX)
-            fitButton(R.id.music_widget_next, density, narrow = true)
+            for (id in intArrayOf(R.id.music_widget_previous, R.id.music_widget_next)) fitButton(id, density, narrow = true)
         }
 
         /** Two cells high there's room for the cover and the buttons, but only just. */
@@ -438,11 +438,15 @@ class MusicWidget : AppWidgetProvider() {
                 else -> open
             })
             button(R.id.music_widget_next, state.canNext, broadcastIntent(context, ACTION_NEXT, 2))
-            when (tier.layout) {
-                R.layout.music_widget_row -> setViewVisibility(R.id.music_widget_next, View.GONE)
-                R.layout.music_widget_strip, R.layout.music_widget_square -> setViewVisibility(R.id.music_widget_next, if (hasSong) View.VISIBLE else View.GONE)
-            }
             button(R.id.music_widget_previous, state.canPrevious, broadcastIntent(context, ACTION_PREVIOUS, 3))
+            val skips = when (tier.layout) {
+                R.layout.music_widget_row -> false
+                R.layout.music_widget_strip, R.layout.music_widget_square -> hasSong
+                else -> true
+            }
+            // A launcher may reuse the views it drew last, so those a size does have are always shown again.
+            setViewVisibility(R.id.music_widget_next, if (skips) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.music_widget_previous, if (skips && tier != WidgetTier.Square) View.VISIBLE else View.GONE)
 
             // Only the largest has a row of buttons that would look broken without it.
             setViewVisibility(R.id.music_widget_like, if (state.canLike || tier == WidgetTier.Tall) View.VISIBLE else View.GONE)

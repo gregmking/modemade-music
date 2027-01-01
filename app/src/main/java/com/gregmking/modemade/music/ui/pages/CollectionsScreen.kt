@@ -2,14 +2,6 @@
 
 package com.gregmking.modemade.music.ui.pages
 
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.semantics.maxTextLength
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.KeyboardOptions
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,29 +10,42 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.maxTextLength
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.gregmking.modemade.common.searchKey
 import com.gregmking.modemade.design.api.*
+import com.gregmking.modemade.design.api.AppFormDialog
+import com.gregmking.modemade.design.api.AppPageScroll
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.library.SmartList
 import com.gregmking.modemade.music.library.model.TagNormalizer
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.*
+import com.gregmking.modemade.music.ui.PlatformWays
 import com.gregmking.modemade.music.ui.*
+import com.gregmking.modemade.music.ui.BrowseRow
+import com.gregmking.modemade.music.ui.PlatformMusicBrowse
+import com.gregmking.modemade.music.ui.PlatformPlaylistTools
+import com.gregmking.modemade.music.ui.PlatformPlaylistsHeading
+import com.gregmking.modemade.music.ui.PlatformSmartCover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -69,9 +74,11 @@ internal fun MusicCollectionsScreen(
     val smart = collections.playlists.filter { it.smart != null }
     // With search beside the tabs there's no bar at the top to hold Settings.
     val settingsHere = Modemade.decisions.search == SearchPlacement.Dock
-    val browse = if (settingsHere) 4 else 3
     val own = collections.playlists.filter { it.smart == null }
-    AppLoadable(collections.takeUnless { it.loading }, loading = { AppLoadingPage(stringResource(R.string.ui_music_opening_library)) }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = musicPagePadding()) {
+    AppLoadable(collections.takeUnless { it.loading }, loading = { AppLoadingPage(stringResource(R.string.ui_music_opening_library)) }) {
+    val list = rememberLazyListState()
+    AppPageScroll(list)
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = musicPagePadding()) {
         item("header") {
             PlatformMusicHeading(stringResource(R.string.ui_music_library),
                 pluralStringResource(R.plurals.ui_playlist_count, own.size, own.size))
@@ -84,46 +91,34 @@ internal fun MusicCollectionsScreen(
                 null -> UiSymbol.Playlists
             }
             AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_song_count, list.trackCount, list.trackCount),
-                artwork = { MusicArtwork(list.artworkPath, Modifier.fillMaxSize(), symbol) },
+                artwork = { PlatformSmartCover(list.smart, list.artworkPath, symbol) }, artworkSize = PlatformWays.rowCover,
                 groupPosition = GroupPosition(index, smart.size), onClick = { openPlaylist(list.id) })
             MusicRowGap(index, smart.size)
         }
-        item("browse-heading") { PlatformMusicSection(stringResource(R.string.ui_browse)) }
         item("browse") {
-            AppListGroup {
-                AppListRow(stringResource(R.string.ui_listening),
-                    subtitle = state.stats.recapReadyYear?.let { stringResource(R.string.ui_recap_ready, it) }
-                        ?: state.stats.weeklyMinutes?.let { stringResource(R.string.ui_weekly_minutes, it) },
-                    leading = { AppSymbol(UiSymbol.History) }, trailing = { AppSymbol(UiSymbol.ChevronRight) },
-                    groupPosition = GroupPosition(0,browse), onClick = openStats)
-                AppListRow(stringResource(R.string.ui_genres),
-                    subtitle = pluralStringResource(R.plurals.ui_genre_count, collections.genres.size, collections.genres.size),
-                    leading = { AppSymbol(UiSymbol.Equalizer) }, trailing = { AppSymbol(UiSymbol.ChevronRight) },
-                    groupPosition = GroupPosition(1,browse), onClick = openGenres)
-                AppListRow(stringResource(R.string.ui_folders_browse), leading = { AppSymbol(UiSymbol.Folder) },
-                    trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(2,browse),
-                    onClick = { openFolder(collections.rootFolder) })
-                if (settingsHere) AppListRow(stringResource(R.string.ui_settings), leading = { AppSymbol(UiSymbol.Settings) },
-                    trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(3,browse), onClick = openSettings)
-            }
+            PlatformMusicBrowse(listOfNotNull(
+                BrowseRow(stringResource(R.string.ui_listening), UiSymbol.History, openStats,
+                    state.stats.recapReadyYear?.let { stringResource(R.string.ui_recap_ready, it) }
+                        ?: state.stats.weeklyMinutes?.let { stringResource(R.string.ui_weekly_minutes, it) }),
+                BrowseRow(stringResource(R.string.ui_genres), UiSymbol.Equalizer, openGenres,
+                    pluralStringResource(R.plurals.ui_genre_count, collections.genres.size, collections.genres.size)),
+                BrowseRow(stringResource(R.string.ui_folders_browse), UiSymbol.Folder, { openFolder(collections.rootFolder) }),
+                if (settingsHere) BrowseRow(stringResource(R.string.ui_settings), UiSymbol.Settings, openSettings) else null))
         }
         item("own-heading") {
-            PlatformMusicSection(stringResource(R.string.ui_your_playlists))
-            FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppButton(stringResource(R.string.ui_new_playlist), { naming = true }, kind = ButtonKind.Secondary)
-                AppButton(stringResource(R.string.ui_import_playlist), {
+            PlatformPlaylistsHeading(LabeledAction(stringResource(R.string.ui_new_playlist), { naming = true }),
+                LabeledAction(stringResource(R.string.ui_import_playlist), {
                     try { picker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) {
                         onMessage(resources.getString(R.string.ui_import_failed))
                     }
-                }, enabled = !state.playlistFileBusy, kind = ButtonKind.Text)
-            }
+                }, enabled = !state.playlistFileBusy))
         }
         if (own.isEmpty()) item("empty") {
             AppText(stringResource(R.string.ui_no_playlists), Modifier.padding(8.dp), TextRole.Body, TextTone.Secondary)
         }
         itemsIndexed(own, key = { _, list -> "playlist-${list.id}" }) { i, list ->
             AppListRow(list.name, subtitle = pluralStringResource(R.plurals.ui_music_song_count,list.trackCount,list.trackCount),
-                artwork = { MusicArtwork(list.artworkPath,Modifier.fillMaxSize(),UiSymbol.Playlists,list.name) },
+                artwork = { MusicArtwork(list.artworkPath,Modifier.fillMaxSize(),UiSymbol.Playlists,list.name) }, artworkSize = PlatformWays.rowCover,
                 groupPosition = GroupPosition(i,own.size), onClick = { openPlaylist(list.id) })
             MusicRowGap(i,own.size)
         }
@@ -242,13 +237,9 @@ private fun PlaylistDetail(
                 LabeledAction(stringResource(R.string.ui_music_shuffle), { actions.playPlaylist(id,true) }, playback.connected && rows.isNotEmpty(), { AppSymbol(UiSymbol.Shuffle) }))
         }
         item("buttons") {
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                if (detail.editable) AppButton(stringResource(R.string.ui_add_songs), { picking = true }, kind = ButtonKind.Secondary, enabled = !locked)
-                Spacer(Modifier.weight(1f))
-                if (detail.editable || rows.isNotEmpty()) MusicIconButton(UiSymbol.More, stringResource(R.string.ui_more_options)) { menu = true }
-            }
+            PlatformPlaylistTools(if (detail.editable) LabeledAction(stringResource(R.string.ui_add_songs), { picking = true }, enabled = !locked) else null,
+                if (detail.editable || rows.isNotEmpty()) ({ menu = true }) else null, empty = rows.isEmpty())
         }
-        if (rows.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_empty_playlist)) }
         itemsIndexed(rows,key = { _, entry -> entry.position }) { index, entry ->
             val row = entry.track
             val play = {
@@ -300,7 +291,7 @@ private fun PlaylistDetail(
         onConfirm = {
             deleting = false
             actions.deletePlaylist(id) { ok -> if (ok) onDeleted() else onMessage(resources.getString(R.string.ui_operation_failed)) }
-        }, onDismiss = { deleting = false })
+        }, onDismiss = { deleting = false }, destructive = true)
     if (picking) MusicAddSongsPanel(library.tracks,rows.mapTo(HashSet()) { it.track.id },{ picking = false }) { ids ->
         picking = false
         actions.addPlaylistTracks(id,ids) { count ->
@@ -319,7 +310,7 @@ internal fun MusicGenresScreen(collections: MusicCollectionsUiState, openGenre: 
         if (state.genres.isEmpty()) item("empty") { AppStatus(StatusKind.Empty,stringResource(R.string.ui_empty_genres)) }
         itemsIndexed(state.genres,key = { _, genre -> genre.id }) { i, genre ->
             AppListRow(genre.name,subtitle = pluralStringResource(R.plurals.ui_music_song_count,genre.trackCount,genre.trackCount),
-                artwork = { MusicArtwork(genre.artworkPath,Modifier.fillMaxSize(),UiSymbol.Equalizer,genre.name) },
+                artwork = { MusicArtwork(genre.artworkPath,Modifier.fillMaxSize(),UiSymbol.Equalizer,genre.name) }, artworkSize = PlatformWays.rowCover,
                 groupPosition = GroupPosition(i,state.genres.size), onClick = { openGenre(genre.id) })
             MusicRowGap(i,state.genres.size)
         }
@@ -358,7 +349,7 @@ internal fun MusicFolderDetailScreen(path: String, detail: MusicFolderDetailUiSt
             item("folders-heading") { PlatformMusicSection(stringResource(R.string.ui_folders_browse)) }
             itemsIndexed(folder.folders,key = { _, entry -> "folder-${entry.path}" }) { i, entry ->
                 AppListRow(entry.name,subtitle = pluralStringResource(R.plurals.ui_music_song_count,entry.trackCount,entry.trackCount),
-                    artwork = { MusicArtwork(entry.artworkPath,Modifier.fillMaxSize(),UiSymbol.Folder) },
+                    artwork = { MusicArtwork(entry.artworkPath,Modifier.fillMaxSize(),UiSymbol.Folder) }, artworkSize = PlatformWays.rowCover,
                     groupPosition = GroupPosition(i,folder.folders.size),onClick = { openFolder(entry.path) })
                 MusicRowGap(i,folder.folders.size)
             }
@@ -406,7 +397,7 @@ internal fun CollectionTrackRow(track: MusicTrackUi, library: MusicLibraryUiStat
     val liked = track.id in library.likedIds
     AppListRow(track.title, modifier=modifier, subtitle = stringResource(R.string.ui_music_two_parts,track.artist,track.album),
         artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize(),title=track.album) }, artworkSize = 48.dp,
-        trailingText = track.lengthLabel(), groupPosition = GroupPosition(index,count),
+        trailingText = if (PlatformWays.lengthsInLists) track.lengthLabel() else null, groupPosition = GroupPosition(index,count),
         current = current, playing = current && playback.playing, liked = liked, stateDescription = songState(track,library,playback),
         onClick = if (playback.connected && enableSwipes) ({ if (ready) play() }) else null, onLongClick = if (enableSwipes) ({ if (ready) more() }) else null, interactionKey = interactionKey,
         swipeStart = if (enableSwipes) LabeledAction(stringResource(if (liked) R.string.ui_music_unlike else R.string.ui_music_like),
@@ -427,19 +418,12 @@ internal fun MusicNameDialog(title: String, initial: String, confirm: String, cl
     val name = field.text.toString().trim()
     val focus = remember { FocusRequester() }
     val done = { if (name.isNotEmpty()) submit(name.take(MAX_NAME)) }
-    Dialog(onDismissRequest = close) {
-        AppSurface(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppText(title,Modifier.semantics { heading() },TextRole.Headline)
-                AppTextField(field,stringResource(R.string.ui_playlist_name),Modifier.focusRequester(focus)
-                    .semantics { maxTextLength = MAX_NAME },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences,imeAction = ImeAction.Done),
-                    onKeyboardAction = done)
-                LaunchedEffect(Unit) { focus.requestFocus() }
-                AppActionPair(LabeledAction(confirm,done,name.isNotEmpty()),
-                    LabeledAction(stringResource(R.string.ui_cancel),close))
-            }
-        }
+    AppFormDialog(title,LabeledAction(confirm,done,name.isNotEmpty()),LabeledAction(stringResource(R.string.ui_cancel),close)) {
+        AppTextField(field,stringResource(R.string.ui_playlist_name),Modifier.focusRequester(focus)
+            .semantics { maxTextLength = MAX_NAME },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences,imeAction = ImeAction.Done),
+            onKeyboardAction = done)
+        LaunchedEffect(Unit) { focus.requestFocus() }
     }
 }
 
@@ -470,7 +454,7 @@ internal fun MusicAddSongsPanel(songs: List<MusicTrackUi>,existing: Set<Long>, c
             itemsIndexed(rows,key = { _, track -> track.id }) { i, track ->
                 val checked = track.id in selection
                 AppListRow(track.title,subtitle = stringResource(R.string.ui_music_two_parts,track.artist,track.album),
-                    artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize(),title=track.album) },
+                    artwork = { MusicArtwork(track.artworkPath,Modifier.fillMaxSize(),title=track.album) }, artworkSize = PlatformWays.rowCover,
                     selected = checked,groupPosition = GroupPosition(i,rows.size),
                     // The tick has its room from the start, so ticking a song doesn't wrap its name differently.
                     trailing = { Box(Modifier.size(24.dp)) { if (checked) AppSymbol(UiSymbol.Check) } },

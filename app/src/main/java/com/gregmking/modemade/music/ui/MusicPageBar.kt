@@ -23,6 +23,8 @@ import com.gregmking.modemade.design.api.TextRole
 internal class MusicPageBar {
     var title by mutableStateOf("")
     var passed by mutableStateOf(false)
+    /** Opens what else can be done with the page, where the page leaves that to the bar. */
+    var more by mutableStateOf<(() -> Unit)?>(null)
 
     /** The page's own heading is what a screen reader finds, so this one is only seen. */
     @Composable

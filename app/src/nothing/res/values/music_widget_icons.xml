@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The shared icons, under the names the widgets and launcher shortcuts use in both skins. Play and pause are the widget's own. -->
+    <!-- The shared icons, under the names the widgets and launcher shortcuts use in every skin. Play and pause are the widget's own. -->
     <drawable name="music_widget_ic_favorite">@drawable/modemade_n_heart</drawable>
     <drawable name="music_widget_ic_favorite_filled">@drawable/modemade_n_heart_filled</drawable>
     <drawable name="music_widget_ic_music_note">@drawable/modemade_n_audio_lines</drawable>

@@ -3,17 +3,26 @@ package com.gregmking.modemade.music.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -24,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gregmking.modemade.common.matchRanges
 import com.gregmking.modemade.design.api.*
+import com.gregmking.modemade.design.api.ArtworkShape
 import com.gregmking.modemade.design.api.bleed
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.library.model.TagNormalizer
@@ -34,14 +44,14 @@ import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicSearchUiState
 import com.gregmking.modemade.music.presentation.MusicTrackUi
 import com.gregmking.modemade.music.ui.pages.LocalMusicPages
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 /** Songs shown before the rest are asked for, so that artists and albums stay in sight. */
 private const val FEW_SONGS = 4
 
 /** The search over the whole library. Its results are what Back returns to from a page opened there. */
 @Composable
-internal fun MusicSearchPage(found: MusicSearchUiState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation) {
+internal fun MusicSearchPage(found: MusicSearchUiState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation,
+    position: () -> Long) {
     val search = nav.search
     val query = search.field.text.toString()
     AppSearchPage(
@@ -50,13 +60,23 @@ internal fun MusicSearchPage(found: MusicSearchUiState, library: MusicLibraryUiS
     ) {
         val keyboard = LocalSoftwareKeyboardController.current
         Box(Modifier.fillMaxSize()) {
-            MusicSearchResults(found, library, playback, actions, nav, query, hideKeyboard = { keyboard?.hide() })
-            AppMessageBar(stringResource(R.string.ui_music_close), Modifier.align(Alignment.BottomCenter).padding(bottom = LocalDockPadding.current))
+            val player = Modemade.decisions.playerInSearch
+            var playerHeight by remember { mutableIntStateOf(0) }
+            val above = LocalDockPadding.current
+            CompositionLocalProvider(LocalDockPadding provides above + with(LocalDensity.current) { playerHeight.toDp() }) {
+                MusicSearchResults(found, library, playback, actions, nav, query, hideKeyboard = { keyboard?.hide() })
+            }
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = above)) {
+                AppMessageBar(stringResource(R.string.ui_music_close))
+                if (player) Box(Modifier.onSizeChanged { playerHeight = it.height }.padding(horizontal = 14.dp).widthIn(max = 540.dp)) {
+                    MusicMiniPlayer(library, playback, actions, nav, position)
+                }
+            }
         }
     }
 }
 
-/** What a search found. Songs lead: they're what people type. A skin shows the rest as faces and covers, or as counted lines. */
+/** What a search found. Songs lead: they're what people type. A skin shows the rest as faces and covers, or as lines. */
 @Composable
 internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions,
     nav: MusicNavigation, raw: String, hideKeyboard: () -> Unit) {
@@ -73,6 +93,7 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
     }
     val pages = LocalMusicPages.current
     val gallery = Modemade.decisions.searchGallery
+    val figures = Modemade.decisions.resultFigures
     val words = remember(search.query) { TagNormalizer.searchWords(search.query) }
     val genres = search.genres
     val playlists = search.playlists
@@ -102,7 +123,8 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
                 }
             } else itemsIndexed(search.artists, key = { _, x -> "search-artist-${x.id}" }) { i, artist ->
                 AppListRow(artist.name, subtitle = pluralStringResource(R.plurals.ui_music_album_count, artist.albumCount, artist.albumCount),
-                    titleMatchRanges = rows.matches(artist.name), trailingText = artist.trackCount.toString(),
+                    artwork = if (figures) null else ({ MusicArtwork(artist.artworkPath, Modifier.fillMaxSize(), UiSymbol.Artists, artist.name) }), artworkSize = 48.dp,
+                    artworkShape = ArtworkShape.Circle, titleMatchRanges = rows.matches(artist.name), trailingText = if (figures) artist.trackCount.toString() else null,
                     groupPosition = GroupPosition(i, search.artists.size), onClick = { nav.open(MusicRoute.Artist, artist.id) },
                     onLongClick = { hideKeyboard(); nav.groupMenu = artistGroup(artist, library, actions, pages.actions) })
                 MusicRowGap(i, search.artists.size)
@@ -119,8 +141,8 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
                     }
                 }
             } else itemsIndexed(search.albums, key = { _, x -> "search-album-${x.id}" }) { i, album ->
-                AppListRow(album.title, subtitle = album.artist, titleMatchRanges = rows.matches(album.title), subtitleMatchRanges = rows.matches(album.artist),
-                    artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) }, artworkSize = 48.dp, trailingText = album.trackCount.toString(),
+                AppListRow(album.title, subtitle = if (figures) album.artist else albumLine(album), titleMatchRanges = rows.matches(album.title), subtitleMatchRanges = rows.matches(album.artist),
+                    artwork = { MusicArtwork(album.artworkPath, Modifier.fillMaxSize(), title = album.title) }, artworkSize = 48.dp, trailingText = if (figures) album.trackCount.toString() else null,
                     groupPosition = GroupPosition(i, search.albums.size), onClick = { nav.open(MusicRoute.Album, album.id) },
                     onLongClick = { hideKeyboard(); nav.groupMenu = albumGroup(album, library, actions, pages.actions, nav) })
                 MusicRowGap(i, search.albums.size)
@@ -158,9 +180,11 @@ private fun LazyListScope.songRows(tracks: List<MusicTrackUi>, more: Boolean, ro
         val actions = rows.actions
         val liked = t.id in rows.library.likedIds
         val current = playback.current?.id == t.id
-        AppListRow(t.title, subtitle = t.artist, titleMatchRanges = rows.matches(t.title), subtitleMatchRanges = rows.matches(t.artist),
+        // Without the length at its end there's room for the album.
+        val detail = if (PlatformWays.lengthsInLists) t.artist else stringResource(R.string.ui_music_two_parts, t.artist, t.album)
+        AppListRow(t.title, subtitle = detail, titleMatchRanges = rows.matches(t.title), subtitleMatchRanges = rows.matches(detail),
             artwork = { MusicArtwork(t.artworkPath, Modifier.fillMaxSize(), title = t.album) }, artworkSize = 48.dp,
-            trailingText = t.lengthLabel(), stateDescription = songState(t, rows.library, playback),
+            trailingText = if (PlatformWays.lengthsInLists) t.lengthLabel() else null, stateDescription = songState(t, rows.library, playback),
             groupPosition = GroupPosition(i, count), current = current, liked = liked,
             playing = current && playback.playing, interactionKey = t.id,
             onClick = if (playback.connected) ({ rows.hideKeyboard(); actions.playTrack(t.id, t.albumId) }) else null,
