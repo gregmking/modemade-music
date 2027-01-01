@@ -56,23 +56,24 @@ jobs:
       - name: Assemble and verify actual instrumentation runner
         id: runner
         run: |
-          ./gradlew :app:assembleMaterialDebugAndroidTest :app:assembleNothingDebugAndroidTest --console=plain
-          for skin in material nothing; do
+          tasks=$(modemade-ui/scripts/skin-tasks.sh :app:assemble%DebugAndroidTest)
+          ./gradlew $tasks --console=plain
+          for skin in $(sed -n 's/^modemade\.skins[[:space:]]*=//p' gradle.properties | tr -d '[:space:]' | tr ',' ' '); do
             apk="$(find app/build/outputs/apk/androidTest/"$skin"/debug -type f -name '*.apk' -print -quit)"
             test -n "$apk"
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex code --class androidx.test.runner.AndroidJUnitRunner "$apk" > /dev/null
           done
-      - name: Real local playback smoke (Material)
-        run: >-
-          ./gradlew :app:modemadeSmokeApi34MaterialDebugAndroidTest --console=plain
-          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-      - name: Real local playback smoke (Nothing)
-        if: always() && steps.runner.outcome == 'success'
-        run: >-
-          ./gradlew :app:modemadeSmokeApi34NothingDebugAndroidTest --console=plain
-          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+      # One emulator at a time, and the next skin even if one fails.
+      - name: Real local playback smoke
+        run: |
+          tasks=$(modemade-ui/scripts/skin-tasks.sh :app:modemadeSmokeApi34%DebugAndroidTest)
+          failed=0
+          for task in $tasks; do
+            ./gradlew "$task" --console=plain -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect || failed=1
+          done
+          exit $failed
       # Gradle can report success even when instrumentation produces testRunFailed.
-      - name: Verify both actual instrumentation results
+      - name: Verify every skin's actual instrumentation results
         if: always() && steps.runner.outcome == 'success'
         run: python3 tools/verify-device-smoke.py app/build/outputs/androidTest-results/managedDevice
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

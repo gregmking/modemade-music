@@ -29,26 +29,24 @@ jobs:
           java-version: 21
       # Also validates the checked-in Gradle wrapper.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - name: Lint, unit tests and debug builds (both flavors)
-        run: >-
-          ./gradlew
-          :app:lintMaterialDebug :app:lintNothingDebug
-          :app:testMaterialDebugUnitTest :app:testNothingDebugUnitTest
-          :app:assembleMaterialDebug :app:assembleNothingDebug
-          :app:assembleMaterialDebugAndroidTest :app:assembleNothingDebugAndroidTest
-          --console=plain
+      - name: Lint, unit tests and debug builds (every skin)
+        run: |
+          tasks=$(modemade-ui/scripts/skin-tasks.sh :app:lint%Debug :app:test%DebugUnitTest :app:assemble%Debug :app:assemble%DebugAndroidTest)
+          ./gradlew $tasks --console=plain
       - name: Verify tracked Room schemas match generated schema
         run: |
           git diff --exit-code -- app/schemas
           test -z "$(git ls-files --others --exclude-standard app/schemas)"
       - name: Verify resolved skin isolation
         run: ./gradlew :app:checkSkinIsolation --no-configuration-cache --console=plain
-      - name: Verify actual Music render coverage in both flavors
+      - name: Verify actual Music render coverage in every skin
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           import struct
           root = Path("app/build/music-renders")
+          skins = [s.strip() for s in re.search(r"^modemade\.skins\s*=(.*)$", Path("gradle.properties").read_text(), re.M).group(1).split(",") if s.strip()]
           expected = ("albums-light", "album-detail-light", "player-playing-light", "player-paused-light",
                       "albums-expanded-dark", "album-detail-expanded-dark", "player-expanded-dark",
                       "albums-large-text", "player-large-text", "controls-large-text", "permission-light", "notification-player",
@@ -56,7 +54,7 @@ jobs:
                       "lyrics-dark", "loading-import", "loading-covers", "listening-light", "recap-light",
                         "full-portrait-initial", "full-portrait-controls", "full-narrow-initial", "full-narrow-controls",
                         "full-wide-initial", "full-wide-controls", "full-folded", "full-unfolded")
-          for skin in ("material", "nothing"):
+          for skin in skins:
               for screen in expected:
                   path = root / skin / f"{screen}.png"
                   data = path.read_bytes()
@@ -65,18 +63,11 @@ jobs:
                   assert width > 0 and height > 0, f"Empty capture: {path}"
                   print(f"{skin}/{path.name}: {width}x{height}, {len(data)} bytes")
           PY
-      - name: Keep Material debug APK
+      - name: Keep installable debug APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: modemade-music-material-debug
-          path: app/build/outputs/apk/material/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-      - name: Keep Nothing debug APK
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: modemade-music-nothing-debug
-          path: app/build/outputs/apk/nothing/debug/*.apk
+          name: modemade-music-debug-apks
+          path: app/build/outputs/apk/*/debug/*.apk
           if-no-files-found: error
           retention-days: 14
       - name: Keep actual host-rendered Music screens

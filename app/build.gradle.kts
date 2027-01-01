@@ -51,7 +51,8 @@ baselineProfile {
 
 // The screenshots the tests draw belong to the test task, one folder per skin, so Gradle keeps them with its results.
 tasks.withType<Test>().configureEach {
-    val renders = layout.buildDirectory.dir("music-renders/${if ("Nothing" in name) "nothing" else "material"}")
+    val skin = android.productFlavors.first { it.name in name.lowercase() }.name
+    val renders = layout.buildDirectory.dir("music-renders/$skin")
     outputs.dir(renders)
     doFirst { renders.get().asFile.deleteRecursively() }
 }
