@@ -25,6 +25,8 @@ internal enum class WidgetTier(
     LowStrip(R.layout.music_widget_strip, 310f, 56f, ringDp = 80, low = true),
     /** Mostly the cover. */
     Square(R.layout.music_widget_square, 130f, 130f, ringDp = 104, tight = true),
+    /** The same, with room for Previous in a skin that has it there. */
+    RoomySquare(R.layout.music_widget_square, 156f, 130f, ringDp = 104, tight = true),
     /** The same, larger. Without it Android takes [Low] for three cells by three. */
     LargeSquare(R.layout.music_widget_square, 190f, 190f, ringDp = 104),
     /** A small cover above the controls. */

@@ -4,14 +4,16 @@ package com.gregmking.modemade.music.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -19,6 +21,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
+import com.gregmking.modemade.design.api.LabeledAction
+import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.design.api.bleed
 import com.gregmking.modemade.design.material.CoverCorner
 import com.gregmking.modemade.design.material.MaterialCoverHead
@@ -26,11 +30,14 @@ import com.gregmking.modemade.design.material.MaterialMenuButton
 import com.gregmking.modemade.design.material.MaterialSection
 import com.gregmking.modemade.design.material.MaterialSheet
 import com.gregmking.modemade.design.material.MaterialTabHead
-import androidx.compose.ui.res.colorResource
 import com.gregmking.modemade.music.R
+import com.gregmking.modemade.music.library.SmartList
 import com.gregmking.modemade.music.playback.PlaybackState
+import com.gregmking.modemade.music.presentation.MusicAlbumUi
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicSearchUiState
+import com.gregmking.modemade.music.ui.pages.MusicSongPanel
+import com.gregmking.modemade.music.ui.pages.SongTool
 
 @Composable
 internal fun PlatformMusicContent(library: MusicLibraryUiState, playback: PlaybackState, actions: MusicActions, nav: MusicNavigation, playbackPosition: () -> Long, searchState: MusicSearchUiState) {
@@ -83,6 +90,29 @@ private fun SortButton(sort: MusicSortMenu) = Box {
     }
 }
 
+/** Beside the search: the way to the settings. */
+@Composable
+internal fun PlatformMusicActions(openSettings: () -> Unit) = MusicIconButton(UiSymbol.Settings, stringResource(R.string.ui_settings), onClick = openSettings)
+
+/** What is said under an album's cover. */
+@Composable
+internal fun PlatformAlbumLine(album: MusicAlbumUi): String = album.artist
+
+@Composable
+internal fun PlatformSmartCover(@Suppress("UNUSED_PARAMETER") list: SmartList?, artwork: String?, symbol: UiSymbol) = MusicArtwork(artwork, Modifier.fillMaxSize(), symbol)
+
+@Composable
+internal fun PlatformMusicBrowse(rows: List<BrowseRow>) = MusicBrowseGroup(rows)
+
+@Composable
+internal fun PlatformPlaylistsHeading(create: LabeledAction, import: LabeledAction) = MusicPlaylistsHeading(create, import)
+
+@Composable
+internal fun PlatformPlaylistTools(add: LabeledAction?, more: (() -> Unit)?, empty: Boolean) = MusicPlaylistTools(add, more, empty)
+
+@Composable
+internal fun PlatformSongMenu(title: String, tools: List<SongTool>, @Suppress("UNUSED_PARAMETER") overPlayer: Boolean, close: () -> Unit) = MusicSongPanel(title, tools, close)
+
 @Composable
 internal fun PlatformMusicSection(title: String, @Suppress("UNUSED_PARAMETER") count: Int? = null) = MaterialSection(title)
 
@@ -126,8 +156,7 @@ internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, titl
 
 internal val PlatformFolderSide = 16.dp
 
-/** Whether a setting has an icon before its name. */
-internal const val PlatformSettingIcons = true
+internal val PlatformWays = MusicWays(settingIcons = true)
 
 @Composable
 internal fun PlatformFolderIntro(title: String, intro: String) = Column(Modifier.padding(bottom = 20.dp)) {

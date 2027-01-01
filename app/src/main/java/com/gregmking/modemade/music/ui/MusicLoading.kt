@@ -99,4 +99,4 @@ internal fun MusicSettingIcon(symbol: UiSymbol, tone: SettingTone, busy: Boolean
 
 /** The same sign at the end of the row, where a setting has no icon to take the place of. */
 internal fun musicSettingEnd(busy: Boolean, progress: (() -> Float)? = null): UiSlot? =
-    if (PlatformSettingIcons || !busy) null else ({ AppBusyMark(progress = progress, size = 20.dp) })
+    if (PlatformWays.settingIcons || !busy) null else ({ AppBusyMark(progress = progress, size = 20.dp) })

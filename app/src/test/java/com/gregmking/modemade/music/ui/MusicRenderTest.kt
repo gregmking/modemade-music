@@ -1,5 +1,6 @@
 package com.gregmking.modemade.music.ui
 
+import androidx.compose.ui.test.hasText
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -148,8 +149,9 @@ class MusicRenderTest {
         rule.onNodeWithClickLabel("Open player, Morning Light").performClick()
         settle()
         val elapsed = rule.onNodeWithText("1:18").fetchSemanticsNode().boundsInRoot
-        val remaining = rule.onNodeWithText("\u22122:54").fetchSemanticsNode().boundsInRoot
-        assertTrue(elapsed.right < remaining.left)
+        // One UI ends with how long the song is, the others with how much is left.
+        val end = rule.onNode(hasText("\u22122:54") or hasText("4:12")).fetchSemanticsNode().boundsInRoot
+        assertTrue(elapsed.right < end.left)
     }
 
     @Test fun largeTextLibraryAndPlayerCanReachSeek() {

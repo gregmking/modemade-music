@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
+import com.gregmking.modemade.music.BuildConfig
 import com.gregmking.modemade.music.presentation.MusicAlbumUi
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicScanUi
@@ -80,7 +81,9 @@ class MusicLoadingTest {
     @Test fun coversTakeThePlaceOfTheCountAndNothingMoves() {
         show(ready)
         val before = rule.onNode(hasTitle("Northline 0")).fetchSemanticsNode().boundsInRoot
-        rule.onNodeWithText("6 albums").assertIsDisplayed()
+        // Samsung's apps don't count what is on a tab, so there only the line has to keep its place.
+        val counts = BuildConfig.FLAVOR != "oneui"
+        if (counts) rule.onNodeWithText("6 albums").assertIsDisplayed()
         library = ready.copy(scanning = true)
         scan.value = MusicScanUi.Artwork(62, 100)
         settle()
@@ -91,7 +94,8 @@ class MusicLoadingTest {
         library = ready
         scan.value = MusicScanUi.Idle
         settle()
-        rule.onNodeWithText("6 albums").assertIsDisplayed()
+        rule.onNodeWithText("Adding covers · 62 of 100").assertDoesNotExist()
+        if (counts) rule.onNodeWithText("6 albums").assertIsDisplayed()
         assertEquals(before, rule.onNode(hasTitle("Northline 0")).fetchSemanticsNode().boundsInRoot)
     }
 

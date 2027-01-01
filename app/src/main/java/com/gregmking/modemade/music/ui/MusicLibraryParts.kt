@@ -1,19 +1,37 @@
 package com.gregmking.modemade.music.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.gregmking.modemade.design.api.AppButton
+import com.gregmking.modemade.design.api.AppListGroup
+import com.gregmking.modemade.design.api.AppListRow
+import com.gregmking.modemade.design.api.AppStatus
+import com.gregmking.modemade.design.api.AppSymbol
+import com.gregmking.modemade.design.api.ButtonKind
+import com.gregmking.modemade.design.api.GroupPosition
+import com.gregmking.modemade.design.api.LabeledAction
 import com.gregmking.modemade.design.api.Modemade
+import com.gregmking.modemade.design.api.StatusKind
 import com.gregmking.modemade.design.api.StripCover
+import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
+import com.gregmking.modemade.music.presentation.MusicAlbumUi
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
 import com.gregmking.modemade.music.presentation.MusicTrackMetadata
 import com.gregmking.modemade.music.presentation.MusicTrackUi
@@ -44,6 +62,47 @@ internal class MusicSortMenu(
     val labels: List<String>, val selected: Int, val onSelect: (Int) -> Unit, val line: String,
     val grid: Boolean? = null, val onGrid: (Boolean) -> Unit = {},
 )
+
+/** Who an album is by, and how many songs of it there are. */
+@Composable
+internal fun albumLine(album: MusicAlbumUi): String =
+    stringResource(R.string.ui_music_two_parts, album.artist, pluralStringResource(R.plurals.ui_music_song_count, album.trackCount, album.trackCount))
+
+/** One way into the library from its tab. */
+internal class BrowseRow(val title: String, val symbol: UiSymbol, val onClick: () -> Unit, val detail: String? = null)
+
+/** The ways into the library under a heading, as rows that lead on. */
+@Composable
+internal fun MusicBrowseGroup(rows: List<BrowseRow>) {
+    PlatformMusicSection(stringResource(R.string.ui_browse))
+    AppListGroup {
+        rows.forEachIndexed { i, row ->
+            AppListRow(row.title, subtitle = row.detail, leading = { AppSymbol(row.symbol) }, trailing = { AppSymbol(UiSymbol.ChevronRight) },
+                groupPosition = GroupPosition(i, rows.size), onClick = row.onClick)
+        }
+    }
+}
+
+/** The heading over someone's own playlists, with buttons for more of them under it. */
+@Composable
+internal fun MusicPlaylistsHeading(create: LabeledAction, import: LabeledAction) {
+    PlatformMusicSection(stringResource(R.string.ui_your_playlists))
+    FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppButton(create.label, create.onClick, kind = ButtonKind.Secondary)
+        AppButton(import.label, import.onClick, enabled = import.enabled, kind = ButtonKind.Text)
+    }
+}
+
+/** What can be done with a playlist, in a row under its name, and that it is empty. */
+@Composable
+internal fun MusicPlaylistTools(add: LabeledAction?, more: (() -> Unit)?, empty: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        if (add != null) AppButton(add.label, add.onClick, kind = ButtonKind.Secondary, enabled = add.enabled)
+        Spacer(Modifier.weight(1f))
+        if (more != null) MusicIconButton(UiSymbol.More, stringResource(R.string.ui_more_options), onClick = more)
+    }
+    if (empty) AppStatus(StatusKind.Empty, stringResource(R.string.ui_empty_playlist))
+}
 
 /** The space the skin leaves between rows of a group. */
 @Composable

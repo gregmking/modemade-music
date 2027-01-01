@@ -136,7 +136,7 @@ data class MusicLibraryUiState(
     val restored: Boolean = false,
 )
 
-/** The two skins receive identical immutable library and playback state, with ID-based actions. */
+/** Every skin receives identical immutable library and playback state, with ID-based actions. */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 internal class MusicViewModel @Inject constructor(

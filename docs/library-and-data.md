@@ -44,7 +44,7 @@ Music has its own package, settings and database. It never reads or migrates Ref
 
 VIBRATE is only in the Pixel version, for touch feedback that follows the phone's settings.
 
-There is no wallpaper color setting on purpose: the Pixel version always follows the wallpaper, and the Nothing version keeps its own colors.
+There is no wallpaper color setting on purpose: the Pixel version always follows the wallpaper, and the Nothing and One UI versions keep their own colors.
 
 ## Still to check on a phone
 

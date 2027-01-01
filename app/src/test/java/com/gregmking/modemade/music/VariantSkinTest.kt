@@ -5,8 +5,8 @@ import org.junit.Test
 
 class VariantSkinTest {
     @Test fun selectedRendererAndWallpaperDefaultMatchBuildFlavor() {
-        val material = BuildConfig.FLAVOR == "material"
-        assertEquals(if (material) "MaterialSkin" else "NothingSkin", SelectedSkin.javaClass.simpleName)
-        assertEquals(material, SelectedSkin.defaultDynamicColor)
+        val skins = mapOf("material" to "MaterialSkin", "nothing" to "NothingSkin", "oneui" to "OneUiSkin")
+        assertEquals(skins.getValue(BuildConfig.FLAVOR), SelectedSkin.javaClass.simpleName)
+        assertEquals(BuildConfig.FLAVOR == "material", SelectedSkin.defaultDynamicColor)
     }
 }

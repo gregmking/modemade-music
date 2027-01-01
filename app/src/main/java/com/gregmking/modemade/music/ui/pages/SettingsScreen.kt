@@ -1,5 +1,7 @@
 package com.gregmking.modemade.music.ui.pages
 
+import com.gregmking.modemade.music.ui.leadsOn
+
 import com.gregmking.modemade.music.ui.durationWords
 import com.gregmking.modemade.music.ui.musicPagePadding
 import android.content.ActivityNotFoundException
@@ -13,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -62,7 +63,7 @@ internal fun MusicSettingsScreen(
             AppAboutCard(
                 name = stringResource(R.string.app_name),
                 version = BuildConfig.VERSION_NAME,
-                mark = { AppIconMark(painterResource(R.drawable.ic_launcher_foreground), colorResource(R.color.icon_background)) },
+                mark = { AppIconMark(painterResource(R.drawable.ic_launcher_foreground), painterResource(R.drawable.ic_launcher_background)) },
                 modifier = Modifier.padding(bottom = 8.dp),
                 summary = summary,
             )
@@ -80,7 +81,7 @@ internal fun MusicSettingsScreen(
             PlatformMusicSection(stringResource(R.string.ui_music_library))
             AppListGroup {
                 AppListRow(stringResource(R.string.ui_music_folders),leading = { AppSettingIcon(UiSymbol.Folder, SettingTone.Green) },
-                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(0,2),onClick = openFolders)
+                    trailing = leadsOn,groupPosition = GroupPosition(0,2),onClick = openFolders)
                 val scan = scanLine()
                 AppListRow(stringResource(R.string.ui_music_rescan),
                     leading = { MusicSettingIcon(UiSymbol.Refresh, SettingTone.Green, scan != null, scan?.progress) },
@@ -114,7 +115,7 @@ internal fun MusicSettingsScreen(
                 if (!aboutCard) AppListRow(stringResource(R.string.app_name),subtitle = summary,trailingText = BuildConfig.VERSION_NAME,
                     groupPosition = GroupPosition(0,4))
                 AppListRow(stringResource(R.string.ui_licenses),leading = { AppSettingIcon(UiSymbol.Info, SettingTone.Neutral) },
-                    trailing = { AppSymbol(UiSymbol.ChevronRight) },groupPosition = GroupPosition(first,first+3),onClick = openNotices)
+                    trailing = leadsOn,groupPosition = GroupPosition(first,first+3),onClick = openNotices)
                 AppListRow(stringResource(R.string.ui_feedback),leading = { AppSettingIcon(UiSymbol.Edit, SettingTone.Neutral) },
                     trailing = { AppSymbol(UiSymbol.OpenLink) },groupPosition=GroupPosition(first+1,first+3),onClick={openLink("https://github.com/gregmking/modemade-music/issues")})
                 AppListRow(stringResource(R.string.ui_privacy),leading = { AppSettingIcon(UiSymbol.Shield, SettingTone.Neutral) },

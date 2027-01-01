@@ -1,5 +1,8 @@
 package com.gregmking.modemade.music.ui.pages
 
+import com.gregmking.modemade.music.ui.PlatformWays
+import com.gregmking.modemade.music.ui.leadsOn
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.audiofx.AudioEffect
@@ -136,7 +139,7 @@ internal fun MusicPlaybackPreferences(
                 }
                 // Commit-only setting interaction. Preview updates the display without launching
                 // a DataStore write per pixel; accessibility announces actual seconds, not percent.
-                AppSeekBar(position = { value / 12f }, label = stringResource(R.string.ui_crossfade),
+                AppValueBar(position = { value / 12f }, label = stringResource(R.string.ui_crossfade),
                     onCommit = { setCrossfade((it * 12f).roundToInt().coerceIn(0,12)) },
                     onPreviewChange = { preview = it }, positionLabel = {
                         val seconds = (it * 12f).roundToInt()
@@ -150,7 +153,7 @@ internal fun MusicPlaybackPreferences(
             leading = { AppSettingIcon(UiSymbol.Lyrics, SettingTone.Warm) })
         if (equalizer != null) AppListRow(stringResource(R.string.ui_equalizer),
             leading = { AppSettingIcon(UiSymbol.Equalizer, SettingTone.Warm) },
-            trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(count - 1, count), onClick = {
+            trailing = leadsOn, groupPosition = GroupPosition(count - 1, count), onClick = {
                 equalizerFailed = try { openEqualizer.launch(equalizer); false } catch (_: ActivityNotFoundException) { true } catch (_: SecurityException) { true }
             })
     }
@@ -161,7 +164,8 @@ internal fun MusicPlaybackPreferences(
 internal fun MusicThemePreferences(
     mode: ThemeMode, onMode: (ThemeMode) -> Unit,
 ) {
-    PlatformMusicSection(stringResource(R.string.ui_appearance))
+    if (PlatformWays.themeHeading) PlatformMusicSection(stringResource(R.string.ui_appearance))
+    else Spacer(Modifier.height(4.dp))
     AppListGroup {
         AppContentRow(GroupPosition(0, 1)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {

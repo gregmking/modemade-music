@@ -1,5 +1,7 @@
 package com.gregmking.modemade.music.ui
 
+import com.gregmking.modemade.music.R
+import androidx.test.core.app.ApplicationProvider
 import com.gregmking.modemade.common.ListenPatterns
 import com.gregmking.modemade.common.StatsPeriod
 import com.gregmking.modemade.design.api.PaneWindow
@@ -37,6 +39,7 @@ import com.gregmking.modemade.design.api.rememberAppSearchState
 import com.gregmking.modemade.design.api.SurfaceTone
 import com.gregmking.modemade.design.api.ModemadeTheme
 import com.gregmking.modemade.design.api.ThemeMode
+import com.gregmking.modemade.music.BuildConfig
 import com.gregmking.modemade.music.ExternalNavigationRequest
 import com.gregmking.modemade.music.SelectedSkin
 import com.gregmking.modemade.music.library.ListeningSummary
@@ -494,7 +497,7 @@ class MusicPagesRenderTest {
         rule.runOnIdle { assertEquals(0,flow.subscriptionCount.value) }
         rule.onNodeWithText("Library").performClick()
         rule.runOnIdle { assertEquals(0,flow.subscriptionCount.value) }
-        rule.onNodeWithText("Your listening").performClick()
+        rule.onNodeWithText(ApplicationProvider.getApplicationContext<android.app.Application>().getString(R.string.ui_listening)).performClick()
         rule.waitUntil { flow.subscriptionCount.value == 1 }
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitUntil { flow.subscriptionCount.value == 0 }
@@ -543,7 +546,8 @@ class MusicPagesRenderTest {
         }
         val lyrics = rule.onNode(hasText("Online lyrics") and isToggleable()).fetchSemanticsNode().boundsInRoot
         val equalizer = rule.onNode(hasText("Equalizer") and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        assertTrue("$lyrics $equalizer", equalizer.top > lyrics.bottom)
+        // One UI's rows touch, as they share a card.
+        assertTrue("$lyrics $equalizer", if (BuildConfig.FLAVOR == "oneui") equalizer.top >= lyrics.bottom else equalizer.top > lyrics.bottom)
         capture("settings-playback")
     }
 

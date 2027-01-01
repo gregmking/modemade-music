@@ -2,7 +2,9 @@
 
 package com.gregmking.modemade.music.ui.pages
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
@@ -12,6 +14,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.*
+import com.gregmking.modemade.design.api.Modemade
 import com.gregmking.modemade.music.R
 import com.gregmking.modemade.music.playback.PlaybackState
 import com.gregmking.modemade.music.presentation.MusicLibraryUiState
@@ -29,6 +32,14 @@ internal fun savableQueueIds(playback: PlaybackState): List<Long> =
 internal fun MusicQueuePanel(
     playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicPageActions,
     onMessage: (String)->Unit, close: ()->Unit,
+) = MusicQueue(playback,library,basic,actions,onMessage,close,asPanel = true) { title,_,body -> MusicModalPanel(title,close,body) }
+
+/** [frame] puts the queue somewhere. It gets its name, "4/16" for the song that plays, and the list. A panel makes way for the name of a new playlist. */
+@Composable
+internal fun MusicQueue(
+    playback: PlaybackState, library: MusicLibraryUiState, basic: MusicActions, actions: MusicPageActions,
+    onMessage: (String)->Unit, close: ()->Unit, asPanel: Boolean = false,
+    frame: @Composable (title: String, count: String, body: @Composable ColumnScope.()->Unit)->Unit,
 ) {
     val resources = LocalResources.current
     val current = playback.current ?: return
@@ -101,12 +112,16 @@ internal fun MusicQueuePanel(
             }
             close()
         }
-        return
+        if (asPanel) return
     }
-    MusicModalPanel(stringResource(R.string.ui_music_queue),close) {
+    frame(stringResource(R.string.ui_music_queue),
+        stringResource(R.string.ui_music_queue_place,playback.playOrder.indexOf(playback.currentIndex) + 1,playback.playOrder.size)) {
         AppListRow(current.title,subtitle = current.artist,
             artwork = { MusicArtwork(byId[current.id]?.artworkPath ?: localArtworkPath(current.artworkUri), Modifier.fillMaxSize(), title = current.album ?: current.title) },
-            current = true,playing = playback.playing,
+            artworkSize = if (asPanel) 56.dp else 44.dp,current = true,playing = playback.playing,
+            // Inside the player it can be paused here too.
+            onClick = if (asPanel || !playback.connected) null else basic::togglePlaying,
+            trailing = if (asPanel) null else { { AppSymbol(if (playback.showPause) UiSymbol.Pause else UiSymbol.Play, stringResource(if (playback.showPause) R.string.ui_music_pause else R.string.ui_music_play)) } },
             stateDescription = stringResource(if (playback.playing) R.string.ui_music_playing else R.string.ui_music_paused))
         if (rows.isEmpty()) AppStatus(StatusKind.Empty,stringResource(R.string.ui_music_queue_empty))
         else MusicSwipeList(state = listState,modifier = Modifier.weight(1f,fill = false),verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -118,8 +133,9 @@ internal fun MusicQueuePanel(
                 val remove = if (playback.connected) LabeledAction(stringResource(R.string.ui_queue_remove),
                     { if (!busy && !dragging) actions.removeQueueIndex(row.canonicalIndex,entry.id,playback.queueRevision) },
                     icon = { AppSymbol(UiSymbol.QueueRemove) }, removes = true) else null
-                ReorderableItem(reorder,key = key(row)) {
-                    AppListRow(entry.title,subtitle = entry.artist,
+                ReorderableItem(reorder,key = key(row)) { held ->
+                    // Inside the player a row has no ground of its own, and would show those it passes over.
+                    AppListRow(entry.title,if (held && !asPanel) Modifier.background(Modemade.tokens.colors.page,Modemade.tokens.shapes.artwork) else Modifier,subtitle = entry.artist,
                         artwork = { MusicArtwork(byId[entry.id]?.artworkPath ?: localArtworkPath(entry.artworkUri), Modifier.fillMaxSize(), title = entry.album ?: entry.title) },
                         artworkSize = 44.dp,groupPosition = GroupPosition(index,rows.size),
                         interactionKey = Triple(row.canonicalIndex,entry.id,playback.queueRevision),

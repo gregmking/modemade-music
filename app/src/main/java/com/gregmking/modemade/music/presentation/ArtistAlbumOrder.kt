@@ -1,6 +1,6 @@
 package com.gregmking.modemade.music.presentation
 
-/** The order of an artist's albums, shared by both skins. */
+/** The order of an artist's albums, shared by every skin. */
 enum class ArtistAlbumOrder { Newest, Oldest, Title }
 
 /** Unknown release dates always come last, regardless of direction. */
