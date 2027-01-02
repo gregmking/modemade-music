@@ -207,7 +207,7 @@
     <string name="ui_oldest">Oldest</string>
     <string name="ui_disc">Disc %1$d</string>
     <string name="ui_fast_scroll">Fast scroll</string>
-    <string name="ui_feedback">Feedback</string>
+    <string name="ui_feedback">Send feedback</string>
     <string name="ui_privacy">Privacy policy</string>
     <string name="ui_unliked">Removed from Liked songs</string>
     <string name="ui_meta_album_artist">Album artist</string>
