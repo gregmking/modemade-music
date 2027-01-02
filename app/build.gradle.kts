@@ -13,8 +13,8 @@ android {
     namespace = "com.gregmking.modemade.music"
     defaultConfig {
         applicationId = "com.gregmking.modemade.music"
-        versionName = "0.2.1"
-        versionCode = 201
+        versionName = "0.3.0"
+        versionCode = 300
     }
 
     buildTypes {
