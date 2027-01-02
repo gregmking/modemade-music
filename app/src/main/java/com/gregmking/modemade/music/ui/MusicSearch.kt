@@ -110,8 +110,10 @@ internal fun MusicSearchResults(latest: MusicSearchUiState, library: MusicLibrar
             item("tracks-heading") { PlatformMusicSection(stringResource(R.string.ui_music_songs), songs.size) }
             songRows(if (all) songs else songs.take(FEW_SONGS), songs.size > FEW_SONGS && !all, rows)
             if (songs.size > FEW_SONGS && !all) item("tracks-all") {
-                AppListRow(pluralStringResource(R.plurals.ui_music_all_songs, songs.size, songs.size), trailing = { AppSymbol(UiSymbol.ChevronRight) },
-                    groupPosition = GroupPosition(FEW_SONGS, FEW_SONGS + 1), onClick = { hideKeyboard(); all = true })
+                val name = pluralStringResource(R.plurals.ui_music_all_songs, songs.size, songs.size)
+                val showAll = { hideKeyboard(); all = true }
+                if (PlatformWays.moreIsButton) AppButton(name, showAll, Modifier.fillMaxWidth(), ButtonKind.Text)
+                else AppListRow(name, trailing = { AppSymbol(UiSymbol.ChevronRight) }, groupPosition = GroupPosition(FEW_SONGS, FEW_SONGS + 1), onClick = showAll)
             }
         }
         if (search.artists.isNotEmpty()) {

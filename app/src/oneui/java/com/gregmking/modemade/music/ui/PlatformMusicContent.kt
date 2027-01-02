@@ -214,7 +214,7 @@ internal fun PlatformMusicEmpty(@Suppress("UNUSED_PARAMETER") page: String, titl
 
 internal val PlatformFolderSide = 12.dp
 
-internal val PlatformWays = MusicWays(lengthsInLists = false, letterHeadings = false, rowCover = 48.dp, leadsOn = false, themeHeading = false, queueInMini = true, moreInBar = true)
+internal val PlatformWays = MusicWays(lengthsInLists = false, letterHeadings = false, rowCover = 48.dp, leadsOn = false, themeHeading = false, queueInMini = true, moreInBar = true, moreIsButton = true)
 
 @Composable
 internal fun PlatformFolderIntro(title: String, intro: String) = Column(Modifier.fillMaxWidth().padding(horizontal = Modemade.tokens.spacing.textInset).padding(bottom = 20.dp)) {

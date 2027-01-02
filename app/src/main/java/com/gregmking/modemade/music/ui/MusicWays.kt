@@ -24,6 +24,8 @@ internal class MusicWays(
     val queueInMini: Boolean = false,
     /** What else can be done with a playlist opens from the bar over it, and not from a button in the page. */
     val moreInBar: Boolean = false,
+    /** The rest of a list opens with a button, where its rows stand on the page and not in a card. */
+    val moreIsButton: Boolean = false,
 )
 
 /** What stands at the end of a setting that opens a page. */
